@@ -1,0 +1,78 @@
+<toolkitControls:SettingsCard
+    x:Class="WinUIModToggler.UI.Views.Controls.ModManagement.CharacterModCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls">
+
+    <toolkitControls:SettingsCard.Resources>
+        <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
+    </toolkitControls:SettingsCard.Resources>
+
+    <toolkitControls:SettingsCard.Header>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Image
+                x:Name="CharacterIcon"
+                Width="40"
+                Height="40"
+                Stretch="UniformToFill"/>
+
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center">
+
+                <TextBlock
+                    x:Name="ModName"
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+
+                <TextBlock
+                    x:Name="Description"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Opacity="0.8"/>
+
+            </StackPanel>
+        </Grid>
+    </toolkitControls:SettingsCard.Header>
+
+    <toolkitControls:SwitchPresenter
+        x:Name="SwitchPresenter"
+        TargetType="x:Boolean"
+        Value="False">
+
+        <toolkitControls:Case Value="True">
+            <Button
+                x:Name="OptionsButton"
+                Width="36"
+                Height="32"
+                Padding="0"
+                ToolTipService.ToolTip="Mod Options">
+                <FontIcon FontSize="14" Glyph="&#xE712;" />
+
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem
+                            Text="Open Folder"
+                            Click="OpenFolder_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE838;"/>
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+
+                        <MenuFlyoutItem
+                            Text="Re-resolve"
+                            Click="Reresolve_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE777;"/>
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </toolkitControls:Case>
+    </toolkitControls:SwitchPresenter>
+</toolkitControls:SettingsCard>

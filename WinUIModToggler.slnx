@@ -1,0 +1,18 @@
+<Solution>
+  <Configurations>
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="WinUIModToggler.AppRuntime/WinUIModToggler.AppRuntime.csproj" />
+  <Project Path="WinUIModToggler.UI/WinUIModToggler.UI (Package)/WinUIModToggler.UI (Package).wapproj" Type="c7167f0d-bc9f-4e6e-afe1-012c56b48db5">
+    <Deploy />
+  </Project>
+  <Project Path="WinUIModToggler.UI/WinUIModToggler.UI/WinUIModToggler.UI.csproj">
+    <Platform Solution="*|ARM64" Project="ARM64" />
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="WinUIModToggler.ViewModels/WinUIModToggler.ViewModels.csproj" />
+  <Project Path="WinUIToggler.UIPrimitives/WinUIModToggler.UIPrimitives.csproj" Id="0ffb48b4-65b4-43a7-9c20-2988b32a9c6a" />
+</Solution>

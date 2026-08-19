@@ -1,0 +1,97 @@
+﻿using System.Collections.ObjectModel;
+using WinUIModToggler.AppRuntime.Models;
+
+namespace WinUIModToggler.AppRuntime.Utilities;
+
+public sealed class ModScanResult
+{
+    public ObservableCollection<Mod> ParsedMods { get; } = [];
+    public ObservableCollection<UnresolvedMod> UnresolvedMods { get; } = [];
+
+    public int TotalFolders => ParsedMods.Count + UnresolvedMods.Count;
+}
+
+public static class ModScanner
+{
+    public static ModScanResult ScanMods(GameProfile gameProfile)
+    {
+        var result = new ModScanResult();
+
+        if (!Directory.Exists(gameProfile.Settings.ModsFolderPath))
+        {
+            return result;
+        }
+
+        foreach (string folderPath in Directory.EnumerateDirectories(gameProfile.Settings.ModsFolderPath))
+        {
+            string? folderName = Path.GetFileName(folderPath);
+            if (folderName is null)
+            {
+                continue;
+            }
+
+            if (!ModFolderParser.TryParse(
+                    folderName,
+                    gameProfile.Settings.DisabledFolderPrefix,
+                    out ModFolderParseResult parsed))
+            {
+                result.UnresolvedMods.Add(new UnresolvedMod
+                {
+                    FolderName = folderName,
+                    FolderPath = folderPath,
+                    IsDisabled = ModFolderParser.IsDisabled(
+                        folderName,
+                        gameProfile.Settings.DisabledFolderPrefix)
+                });
+
+                continue;
+            }
+
+            result.ParsedMods.Add(new Mod
+            {
+                FolderName = parsed.FolderName,
+                FolderPath = folderPath,
+                IsDisabled = parsed.IsDisabled,
+
+                TargetNamespace = parsed.TargetNamespace,
+                Target = parsed.Target,
+
+                ModName = parsed.ModName,
+                Author = parsed.Author,
+                Version = parsed.Version
+            });
+        }
+
+        Sort(result);
+
+        return result;
+    }
+
+    private static void Sort(ModScanResult result)
+    {
+        var parsed = result.ParsedMods
+            .OrderBy(m => m.TargetNamespace, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.Target, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.IsDisabled)
+            .ThenBy(m => m.ModName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        result.ParsedMods.Clear();
+
+        foreach (var mod in parsed)
+        {
+            result.ParsedMods.Add(mod);
+        }
+
+        var unresolved = result.UnresolvedMods
+            .OrderBy(m => m.FolderName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        result.UnresolvedMods.Clear();
+
+        foreach (var mod in unresolved)
+        {
+            result.UnresolvedMods.Add(mod);
+        }
+    }
+}
