@@ -1,0 +1,72 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM/
+ARM64/
+
+# Test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+# Visual Studio generated files
+*.pdb
+*.cache
+*.ilk
+*.log
+
+# Code coverage
+coverage/
+.coverage
+.coveragexml
+
+# ReSharper / Rider
+_ReSharper*/
+*.[Rr]e[Ss]harper
+.idea/
+
+# VS Code
+.vscode/
+
+# Generated source
+Generated/
+generated/
+
+# WinUI / Windows packaging
+AppPackages/
+BundleArtifacts/
+*.appx
+*.appxbundle
+*.msix
+*.msixbundle
+*.appinstaller
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# User-specific files
+*.rsuser
+
+# OS / editor
+.DS_Store
+
+# Local application data
+*.local.json
