@@ -6,7 +6,7 @@ using System;
 
 namespace WinUIModToggler.UI.Views.Controls.Common;
 
-public sealed class SearchTextBox : TextBox
+public sealed partial class SearchTextBox : TextBox
 {
     private const string ClearButtonPartName = "ClearButton";
     private const string ClearButtonVisibleStateName = "ClearButtonVisible";

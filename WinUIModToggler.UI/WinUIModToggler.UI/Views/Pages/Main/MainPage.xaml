@@ -1,8 +1,7 @@
 <Page
-    x:Class="WinUIModToggler.UI.Views.Pages.MainPage"
+    x:Class="WinUIModToggler.UI.Views.Pages.Main.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:animatedVisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:localControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -10,6 +9,7 @@
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:uiModels="using:WinUIModToggler.UIPrimitives.Models"
     xmlns:viewModels="using:WinUIModToggler.ViewModels"
+    xmlns:mainPages="using:WinUIModToggler.UI.Views.Pages.Main"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -137,51 +137,10 @@
             </TitleBar.LeftHeader>
         </TitleBar>
 
-        <NavigationView
-            x:Name="AppNavigationView"
-            Grid.Row="1"
-            IsBackButtonVisible="Collapsed"
-            IsSettingsVisible="False"
-            PaneDisplayMode="Top"
-            SelectionChanged="AppNavigationView_SelectionChanged">
-            <NavigationView.MenuItems>
-                <NavigationViewItem
-                    Content="Browse"
-                    Icon="AllApps"
-                    Tag="Browse" />
-
-                <NavigationViewItem
-                    Content="Enabled"
-                    Icon="Accept"
-                    Tag="Enabled" />
-
-                <NavigationViewItem
-                    Content="Loadouts"
-                    Icon="Library"
-                    IsEnabled="False"
-                    Tag="Loadouts" />
-            </NavigationView.MenuItems>
-
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem
-                    AutomationProperties.Name="Settings"
-                    Tag="Settings"
-                    ToolTipService.ToolTip="Settings">
-                    <NavigationViewItem.Icon>
-                        <AnimatedIcon x:Name="SettingsAnimatedIcon">
-                            <AnimatedIcon.Source>
-                                <animatedVisuals:AnimatedSettingsVisualSource />
-                            </AnimatedIcon.Source>
-                            <AnimatedIcon.FallbackIconSource>
-                                <FontIconSource Glyph="&#xE713;" />
-                            </AnimatedIcon.FallbackIconSource>
-                        </AnimatedIcon>
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-
-            <Frame x:Name="ContentFrame" />
-        </NavigationView>
-
+        <Grid Grid.Row="1">
+            <ContentPresenter>
+                <mainPages:MainCoordinatorPage />
+            </ContentPresenter>
+        </Grid>
     </Grid>
 </Page>

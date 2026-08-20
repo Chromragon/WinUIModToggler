@@ -16,7 +16,7 @@
 	<LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <None Remove="Views\Pages\MainPage.xaml" />
+    <None Remove="Views\Pages\Main\MainPage.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,7 +47,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Page Update="Views\Pages\MainPage.xaml">
+    <Page Update="Views\Pages\Main\MainPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>

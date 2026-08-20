@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading;
 using WinUIModToggler.UI.Models.Navigation;
+using WinUIModToggler.UI.Views.Pages.Main;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -26,7 +27,7 @@ public sealed class AppNavigationService
     public IObservable<NavigationPresentationUpdate> PresentationChanged =>
         _presentationChanged.AsObservable();
 
-    public AppRoute CurrentView => _actionStream.Value?.Target ?? AppRoute.BrowseEnabledMods;
+    public AppRoute CurrentView => _actionStream.Value?.Target ?? AppRoute.Browse;
 
     public NavigationGraph Graph => _graph;
 
@@ -190,19 +191,19 @@ public sealed class AppNavigationService
 
     private void RegisterDefaultPresentation()
     {
-        SetInitialPresentation(AppRoute.BrowseCharacterMods, "Browse");
-        SetInitialPresentation(AppRoute.BrowseEnabledMods, "Enabled");
-        SetInitialPresentation(AppRoute.Loadouts, "Loadouts");
-        SetInitialPresentation(AppRoute.Settings, "Settings");
-        SetInitialPresentation(AppRoute.AppSettings, "App Settings");
-        SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
-        SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
-        SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
-        SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
-        SetInitialPresentation(AppRoute.Characters, "Characters");
-        SetInitialPresentation(AppRoute.CharacterDetails, "Character");
-        SetInitialPresentation(AppRoute.Mods, "Mods");
-        SetInitialPresentation(AppRoute.CharacterModDetails, "Character Mod");
+        //SetInitialPresentation(AppRoute.BrowseCharacterMods, "Browse");
+        //SetInitialPresentation(AppRoute.BrowseEnabledMods, "Enabled");
+        //SetInitialPresentation(AppRoute.Loadouts, "Loadouts");
+        //SetInitialPresentation(AppRoute.Settings, "Settings");
+        //SetInitialPresentation(AppRoute.AppSettings, "App Settings");
+        //SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
+        //SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
+        //SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
+        //SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
+        //SetInitialPresentation(AppRoute.Characters, "Characters");
+        //SetInitialPresentation(AppRoute.CharacterDetails, "Character");
+        //SetInitialPresentation(AppRoute.Mods, "Mods");
+        //SetInitialPresentation(AppRoute.CharacterModDetails, "Character Mod");
     }
 
     private void SetInitialPresentation(AppRoute view, string label)
@@ -226,28 +227,30 @@ public sealed class AppNavigationService
 
     public enum AppRoute
     {
-        // Top-level tabs
-        BrowseCharacterMods,
-        BrowseEnabledMods,
+        // Main coordinator
+        Browse,
+        Enabled,
         Loadouts,
-        Settings,
 
-        // Settings Pages
+        // Settings coordinator
+        SettingsCoordinator,
         AppSettings,
+
+        // Game Profiles coordinator
         GameProfilesCoordinator,
-            GameProfiles,
-            GameProfileDetails,
-                Dimensions,      
-                Characters,
-                    CharacterDetails,
-                Mods,
-                    CharacterModDetails,
+        GameProfiles,
+        GameProfileDetails,
+        Dimensions,
+        Characters,
+        CharacterDetails,
+        Mods,
+        CharacterModDetails,
     }
 
-    /// <summary>
-    /// Holds the complete intent of a navigation request.
-    /// </summary>
-    public sealed class NavigationAction
+/// <summary>
+/// Holds the complete intent of a navigation request.
+/// </summary>
+public sealed class NavigationAction
     {
         public AppRoute Target { get; }
         public AppRoute? Source { get; }
@@ -270,30 +273,57 @@ public sealed class AppNavigationService
 public sealed class NavigationGraph
 {
     // 🎯 Define the explicit app startup landing target
-    public AppRoute InitialTarget => AppRoute.BrowseEnabledMods;
+    public AppRoute InitialTarget => AppRoute.Browse;
 
     // 🌳 Register the structural entry branches (The Forest Roots)
-    private static readonly NavigationNode[] RootBranches =
+    private static readonly NavigationNode[] RootRoutes =
     [
-        //new NavigationNode(AppRoute.BrowseCharacterMods, typeof(BrowsePage)),
-        //new NavigationNode(AppRoute.BrowseEnabledMods, typeof(EnabledPage)),
-        //new NavigationNode(AppRoute.Loadouts, typeof(LoadoutsPage)),
-        //new NavigationNode(AppRoute.Settings, typeof(SettingsPage))
+        new NavigationNode(
+            AppRoute.Browse,
+            typeof(BrowsePage)),
+
+        //new NavigationNode(
+        //    AppRoute.Enabled,
+        //    typeof(EnabledPage)),
+
+        //new NavigationNode(
+        //    AppRoute.Loadouts,
+        //    typeof(LoadoutsPage)),
+
+        //new NavigationNode(
+        //    AppRoute.SettingsCoordinator,
+        //    typeof(SettingsCoordinatorPage))
         //    .WithChildren(
-        //        new NavigationNode(AppRoute.AppSettings, typeof(AppSettingsPage)),
-        //        new NavigationNode(AppRoute.GameProfilesCoordinator, typeof(GameProfilesCoordinatorPage))
+        //        new NavigationNode(
+        //            AppRoute.AppSettings,
+        //            typeof(AppSettingsPage)),
+
+        //        new NavigationNode(
+        //            AppRoute.GameProfilesCoordinator,
+        //            typeof(GameProfilesCoordinatorPage))
         //            .WithChildren(
-        //                new NavigationNode(AppRoute.GameProfiles, typeof(GameProfilesPage))
+        //                new NavigationNode(
+        //                    AppRoute.GameProfiles,
+        //                    typeof(GameProfilesPage)),
+
+        //                new NavigationNode(
+        //                    AppRoute.GameProfileDetails,
+        //                    typeof(GameProfileDetailsPage))
         //                    .WithChildren(
-        //                        new NavigationNode(AppRoute.GameProfileDetails, typeof(GameProfileDetailsPage))
-        //                            .WithChildren(
-        //                                new NavigationNode(AppRoute.Dimensions, typeof(DimensionsPage)),
-        //                                new NavigationNode(AppRoute.Characters, typeof(CharactersPage))
-        //                                    .WithChildren(
-        //                                        new NavigationNode(AppRoute.CharacterDetails, typeof(CharacterDetailsPage))),
-        //                                new NavigationNode(AppRoute.Mods, typeof(ModsPage))
-        //                                    .WithChildren(
-        //                                        new NavigationNode(AppRoute.CharacterModDetails, typeof(CharacterModDetailsPage)))))))
+        //                        new NavigationNode(
+        //                            AppRoute.Dimensions,
+        //                            typeof(DimensionsPage)),
+
+        //                        new NavigationNode(
+        //                            AppRoute.Characters,
+        //                            typeof(CharactersPage)),
+
+        //                        new NavigationNode(
+        //                            AppRoute.Mods,
+        //                            typeof(ModsPage))
+        //                    )
+        //            )
+        //    )
     ];
 
     private readonly Dictionary<AppRoute, NavigationNode> _nodes = new();
@@ -304,9 +334,9 @@ public sealed class NavigationGraph
     public NavigationGraph()
     {
         // Dynamically extract top-level hubs straight from our root branch definitions
-        TopLevelHubs = RootBranches.Select(n => n.View).ToList();
+        TopLevelHubs = RootRoutes.Select(n => n.View).ToList();
 
-        foreach (var branch in RootBranches)
+        foreach (var branch in RootRoutes)
         {
             IndexNode(branch);
         }
