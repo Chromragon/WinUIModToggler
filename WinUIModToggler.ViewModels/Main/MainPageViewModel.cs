@@ -32,7 +32,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
-        GameProfileSelection = new Selection<StringSelectionOption>();
+        GameProfileSelection = new Selection<StringSelectionOption>(SelectGameProfile);
 
         _runtime.AvailableGameProfiles
             .ObserveOnUI(_uiScheduler)

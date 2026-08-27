@@ -15,6 +15,6 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         WindowPlacementHelper.Center(AppWindow, 1346, 952);
 
-        ContentPresenter.Content = new MainPage();
+        ContentPresenter.Content = new MainCoordinatorPage();
     }
 }

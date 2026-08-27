@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,11 +9,14 @@ using System.Threading.Tasks;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.ViewModels;
 
 namespace WinUIModToggler.UI.Views.Pages.Main;
 
 public sealed partial class MainCoordinatorPage : Page
 {
+    public MainPageViewModel ViewModel { get; }
+
     private static readonly NavigationMap NavigationMap = new(
         new Dictionary<AppRoute, string>
         {
@@ -33,6 +37,7 @@ public sealed partial class MainCoordinatorPage : Page
 
     public MainCoordinatorPage()
     {
+        ViewModel = App.Services.GetRequiredService<MainPageViewModel>();
         NavService = App.Services.GetRequiredService<AppNavigationService>();
 
         InitializeComponent();
@@ -47,7 +52,24 @@ public sealed partial class MainCoordinatorPage : Page
     {
         Loaded -= MainCoordinatorPage_Loaded;
 
-        await Task.Delay(500);
+        await Task.Delay(400);
+
+        GameProfileSelector.Visibility = Visibility.Visible;
+
+        var animation = new DoubleAnimation
+        {
+            From = 0,
+            To = 1,
+            Duration = new Duration(TimeSpan.FromMilliseconds(500))
+        };
+
+        Storyboard.SetTarget(animation, GameProfileSelector);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+
+        storyboard.Begin();
 
         Frame.Navigate(NavService.GetPageType(AppRoute.Browse));
         SyncNavigationSelection(AppRoute.Browse);

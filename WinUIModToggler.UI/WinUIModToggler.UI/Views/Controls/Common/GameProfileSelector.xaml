@@ -26,7 +26,7 @@
                             Width="32"
                             Height="32"
                             CornerRadius="4,0,0,4">
-                            <Image VerticalAlignment="Center" Source="{x:Bind IconPath, Converter={StaticResource GameIconConverter}}" />
+                            <Image VerticalAlignment="Center" Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource GameIconConverter}}" />
                         </Border>
                     </Border>
 
@@ -39,7 +39,7 @@
                         Grid.Column="2"
                         Margin="8,0,0,0"
                         VerticalAlignment="Center"
-                        Text="{x:Bind Label}" />
+                        Text="{x:Bind Label, Mode=OneWay}" />
                 </Grid>
             </DataTemplate>
         </ResourceDictionary>
@@ -48,7 +48,7 @@
     <localControls:SplitFlyoutButton Width="220" Height="34">
         <localControls:SplitFlyoutButton.LeftContent>
             <ContentControl
-                Content="{x:Bind SelectedOption, Mode=OneWay}"
+                Content="{x:Bind Selection.SelectedOption, Mode=OneWay}"
                 ContentTemplate="{StaticResource SelectedGameTemplate}" />
         </localControls:SplitFlyoutButton.LeftContent>
 
@@ -56,9 +56,8 @@
             <Flyout x:Name="GameFlyout" Placement="BottomEdgeAlignedLeft">
                 <ListView
                     IsItemClickEnabled="True"
-                    ItemClick="OnGameProfileItemClick"
-                    SelectedItem="{x:Bind SelectedOption, Mode=OneWay}"
-                    ItemsSource="{x:Bind Options, Mode=OneWay}"
+                    SelectedItem="{x:Bind Selection.SelectedOption, Mode=TwoWay}"
+                    ItemsSource="{x:Bind Selection.Options, Mode=OneWay}"
                     SelectionMode="Single">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="uiModels:StringSelectionOption">
@@ -73,12 +72,12 @@
                                     Width="32"
                                     Height="32"
                                     VerticalAlignment="Center"
-                                    Source="{x:Bind IconPath, Converter={StaticResource GameIconConverter}}" />
+                                    Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource GameIconConverter}}" />
 
                                 <TextBlock
                                     Grid.Column="1"
                                     VerticalAlignment="Center"
-                                    Text="{x:Bind Label}" />
+                                    Text="{x:Bind Label, Mode=OneWay}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

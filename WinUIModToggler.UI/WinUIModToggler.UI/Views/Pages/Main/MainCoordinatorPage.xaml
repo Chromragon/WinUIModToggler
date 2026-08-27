@@ -5,56 +5,81 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:animatedVisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
+    xmlns:localControls="using:WinUIModToggler.UI.Views.Controls.Common"
     mc:Ignorable="d">
 
-    <NavigationView
-        x:Name="AppNavigationView"
-        IsBackButtonVisible="Collapsed"
-        IsSettingsVisible="False"
-        PaneDisplayMode="Top"
-        SelectionChanged="AppNavigationView_SelectionChanged">
-        <NavigationView.MenuItems>
-            <NavigationViewItem
-                Content="Browse"
-                Icon="AllApps"
-                Tag="Browse" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <NavigationViewItem
-                Content="Enabled"
-                Icon="Accept"
-                Tag="Enabled" />
+        <TitleBar
+            Grid.Row="0"
+            x:Name="titleBar"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False">
+            <TitleBar.LeftHeader>
+                <StackPanel Margin="12,4,0,0" Orientation="Horizontal">
+                    <localControls:GameProfileSelector
+                        x:Name="GameProfileSelector"
+                        Selection="{x:Bind ViewModel.GameProfileSelection, Mode=OneWay}"
+                        Visibility="Collapsed"/>
+                </StackPanel>
+            </TitleBar.LeftHeader>
+        </TitleBar>
 
-            <NavigationViewItem
-                Content="Loadouts"
-                Icon="Library"
-                Tag="Loadouts"
-                IsEnabled="False" />
-        </NavigationView.MenuItems>
+        <Grid Grid.Row="1">
+            <NavigationView
+                x:Name="AppNavigationView"
+                IsBackButtonVisible="Collapsed"
+                IsSettingsVisible="False"
+                PaneDisplayMode="Top"
+                SelectionChanged="AppNavigationView_SelectionChanged">
+                <NavigationView.MenuItems>
+                    <NavigationViewItem
+                        Content="Browse"
+                        Icon="AllApps"
+                        Tag="Browse" />
 
-        <NavigationView.FooterMenuItems>
-            <NavigationViewItem
-                AutomationProperties.Name="Settings"
-                Tag="Settings"
-                ToolTipService.ToolTip="Settings">
-                <NavigationViewItem.Icon>
-                    <AnimatedIcon x:Name="SettingsAnimatedIcon">
-                        <AnimatedIcon.Source>
-                            <animatedVisuals:AnimatedSettingsVisualSource />
-                        </AnimatedIcon.Source>
-                        <AnimatedIcon.FallbackIconSource>
-                            <FontIconSource Glyph="&#xE713;" />
-                        </AnimatedIcon.FallbackIconSource>
-                    </AnimatedIcon>
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-        </NavigationView.FooterMenuItems>
+                    <NavigationViewItem
+                        Content="Enabled"
+                        Icon="Accept"
+                        Tag="Enabled" />
 
-        <Frame x:Name="Frame">
-            <Frame.ContentTransitions>
-                <TransitionCollection>
-                    <NavigationThemeTransition />
-                </TransitionCollection>
-            </Frame.ContentTransitions>
-        </Frame>
-    </NavigationView>
+                    <NavigationViewItem
+                        Content="Loadouts"
+                        Icon="Library"
+                        Tag="Loadouts"
+                        IsEnabled="False" />
+                </NavigationView.MenuItems>
+
+                <NavigationView.FooterMenuItems>
+                    <NavigationViewItem
+                        AutomationProperties.Name="Settings"
+                        Tag="Settings"
+                        ToolTipService.ToolTip="Settings">
+                        <NavigationViewItem.Icon>
+                            <AnimatedIcon x:Name="SettingsAnimatedIcon">
+                                <AnimatedIcon.Source>
+                                    <animatedVisuals:AnimatedSettingsVisualSource />
+                                </AnimatedIcon.Source>
+                                <AnimatedIcon.FallbackIconSource>
+                                    <FontIconSource Glyph="&#xE713;" />
+                                </AnimatedIcon.FallbackIconSource>
+                            </AnimatedIcon>
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                </NavigationView.FooterMenuItems>
+
+                <Frame x:Name="Frame">
+                    <Frame.ContentTransitions>
+                        <TransitionCollection>
+                            <NavigationThemeTransition />
+                        </TransitionCollection>
+                    </Frame.ContentTransitions>
+                </Frame>
+            </NavigationView>
+        </Grid>
+    </Grid>
 </Page>
