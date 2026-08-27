@@ -7,7 +7,7 @@ public sealed class CharacterListItemViewModel
     // ==========================================
     public string CharacterKey { get; }
     public string DisplayName { get; }
-    public string IconPath { get; }
+    public string? IconPath { get; }
 
     // ==========================================
     // ⚡ Actions
@@ -20,7 +20,7 @@ public sealed class CharacterListItemViewModel
     public CharacterListItemViewModel(
         string characterKey,
         string displayName,
-        string iconPath,
+        string? iconPath,
         Action<string> deleteCharacter)
     {
         CharacterKey = characterKey;

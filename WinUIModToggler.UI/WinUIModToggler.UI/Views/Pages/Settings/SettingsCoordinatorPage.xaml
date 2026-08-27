@@ -1,0 +1,44 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Settings.SettingsCoordinatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    NavigationCacheMode="Required">
+
+    <NavigationView
+        x:Name="SettingsNavigationView"
+        IsSettingsVisible="False"
+        IsBackButtonVisible="Collapsed"
+        PaneDisplayMode="Left"
+        IsPaneOpen="False"
+        SelectionChanged="SettingsNavigationView_SelectionChanged">
+        <NavigationView.MenuItems>
+            <NavigationViewItem
+                Content="App Settings"
+                Icon="Home"
+                Tag="AppSettings" />
+
+            <NavigationViewItem 
+                Content="Game Profiles"
+                Tag="GameProfilesCoordinator">
+                <NavigationViewItem.Icon>
+                    <!-- 'Game' icon -->
+                    <FontIcon Glyph="&#xE7FC;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem
+                Content="Card Styles"
+                Tag="CardStyles">
+                <NavigationViewItem.Icon>
+                    <!-- 'Personalize' icon -->
+                    <FontIcon Glyph="&#xE771;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.MenuItems>
+
+        <Frame x:Name="Frame" />
+    </NavigationView>
+</Page>

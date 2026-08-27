@@ -15,10 +15,7 @@
 	<GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
 	<LangVersion>latest</LangVersion>
   </PropertyGroup>
-  <ItemGroup>
-    <None Remove="Views\Pages\Main\MainPage.xaml" />
-  </ItemGroup>
-
+ 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
@@ -39,17 +36,12 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.11" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2526" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.0" />
+    <PackageReference Include="WinUIEx" Version="2.9.3" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\WinUIModToggler.AppRuntime\WinUIModToggler.AppRuntime.csproj" />
     <ProjectReference Include="..\..\WinUIModToggler.ViewModels\WinUIModToggler.ViewModels.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Page Update="Views\Pages\Main\MainPage.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
   </ItemGroup>
 
     <!-- Publish Properties -->

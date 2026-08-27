@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using System;
+using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
@@ -10,43 +11,37 @@ using WinUIModToggler.ViewModels.Dimensions;
 using WinUIModToggler.ViewModels.ModManagement;
 using WinUIModToggler.ViewModels.Mods;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
-
 namespace WinUIModToggler.UI
 {
-    /// <summary>
-    /// Provides application-specific behavior to supplement the default Application class.
-    /// </summary>
     public partial class App : Application
     {
-        private Window? _window;
         public static Window MainWindow { get; private set; }
         public static IServiceProvider Services { get; private set; }
 
-        /// <summary>
-        /// Initializes the singleton application object.  This is the first line of authored code
-        /// executed, and as such is the logical equivalent of main() or WinMain().
-        /// </summary>
         public App()
         {
             InitializeComponent();
-
+            
             ServiceCollection services = new();
-
             ConfigureServices(services);
-
             Services = services.BuildServiceProvider();
         }
 
-        /// <summary>
-        /// Invoked when the application is launched.
-        /// </summary>
-        /// <param name="args">Details about the launch request and process.</param>
-        protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+        protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
-            _window = new MainWindow();
-            _window.Activate();
+            MainWindow = new MainWindow();
+
+            await InitializeApplicationAsync();
+
+            MainWindow.Activate();
+        }
+
+        private async Task InitializeApplicationAsync()
+        {
+            var runtimeContext = Services.GetRequiredService<AppRuntimeContext>();
+
+            // Offload heavy directory/file scanning to a background thread
+            await Task.Run(() => runtimeContext.Initialize());
         }
 
         private void ConfigureServices(IServiceCollection services)
@@ -57,7 +52,7 @@ namespace WinUIModToggler.UI
             services.AddSingleton<BrowsePageViewModel>();
             services.AddSingleton<AppNavigationService>();
             services.AddSingleton<GameProfilesPageViewModel>();
-            //services.AddSingleton<CharacterIconService>();
+            services.AddSingleton<CharacterIconService>();
             services.AddSingleton<PreviewImageService>();
             services.AddSingleton<GameIconService>();
 

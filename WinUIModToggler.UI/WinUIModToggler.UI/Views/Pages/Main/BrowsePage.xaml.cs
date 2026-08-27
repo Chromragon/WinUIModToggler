@@ -32,8 +32,8 @@ public sealed partial class BrowsePage : Page
     private readonly Subject<ScrollDirection> _scrollIntentSubject = new();
     private readonly Subject<double> _sectionScrollIntentSubject = new();
 
-    private CompositeDisposable _disposables = new();
-    private CompositeDisposable _sectionTrackingDisposables = new();
+    private CompositeDisposable _disposables;
+    private CompositeDisposable _sectionTrackingDisposables;
     public BrowsePageViewModel ViewModel { get; }
 
     private static readonly BrowseGridLayout GridLayout = new(
@@ -62,6 +62,9 @@ public sealed partial class BrowsePage : Page
 
     private void BrowsePage_Loaded(object sender, RoutedEventArgs e)
     {
+        _disposables = new();
+        _sectionTrackingDisposables = new();
+
         ModsScrollView.IgnoredInputKinds = ScrollingInputKinds.All;
         ModsScrollView.Focus(FocusState.Pointer);
 
@@ -73,7 +76,6 @@ public sealed partial class BrowsePage : Page
         var scrollInputs = CreateScrollInputStream();
 
         var scrollStates = scrollInputs
-            .ObserveOnWinUI()
             .Scan(
                 CustomScrollEngine.CreateInitialState(ModsScrollView.VerticalOffset),
                 (state, input) => CustomScrollEngine.ProcessInput(
@@ -107,11 +109,13 @@ public sealed partial class BrowsePage : Page
                 h => ModsScrollView.SizeChanged += h,
                 h => ModsScrollView.SizeChanged -= h);
 
-        CreateWheelScrollInputStream()
-            .ObserveOnWinUI()
-            .Subscribe(_ =>
-                ModsScrollView.Focus(FocusState.Pointer))
-            .DisposeWith(_disposables);
+        //CreateWheelScrollInputStream()
+        //    .ObserveOnWinUI()
+        //    .Subscribe(_ =>
+        //    {
+        //        ModsScrollView.Focus(FocusState.Pointer);
+        //    })
+        //    .DisposeWith(_disposables);
 
         ViewModel
             .ObserveProperty(x => x.IsCharacterFocusMode)
@@ -483,7 +487,10 @@ public sealed partial class BrowsePage : Page
         if (FocusManager.GetFocusedElement(this.XamlRoot) is TextBox or AutoSuggestBox)
             return;
 
-        ModsScrollView.Focus(FocusState.Pointer);
+        if (ModsScrollView.FocusState == FocusState.Unfocused)
+        {
+            ModsScrollView.Focus(FocusState.Pointer);
+        }
     }
 
     private void ModsScrollView_KeyDown(object sender, KeyRoutedEventArgs e)

@@ -6,8 +6,18 @@ namespace WinUIModToggler.UI.Views.Controls.ModManagement;
 
 public sealed partial class ModLinksCard : SettingsExpander
 {
-    private ModLinksViewModel ViewModel =>
-        (DataContext as ModLinksViewModel)!;
+    public static readonly DependencyProperty ViewModelProperty =
+        DependencyProperty.Register(
+            nameof(ViewModel),
+            typeof(ModLinksViewModel),
+            typeof(ModLinksCard),
+            new PropertyMetadata(null));
+
+    public ModLinksViewModel ViewModel
+    {
+        get => (ModLinksViewModel)GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
 
     public ModLinksCard()
     {

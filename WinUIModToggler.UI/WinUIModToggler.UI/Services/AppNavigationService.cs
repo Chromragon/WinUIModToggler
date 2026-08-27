@@ -6,7 +6,10 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading;
 using WinUIModToggler.UI.Models.Navigation;
+using WinUIModToggler.UI.Views.Pages.GameProfiles;
 using WinUIModToggler.UI.Views.Pages.Main;
+using WinUIModToggler.UI.Views.Pages.Mods;
+using WinUIModToggler.UI.Views.Pages.Settings;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -191,19 +194,19 @@ public sealed class AppNavigationService
 
     private void RegisterDefaultPresentation()
     {
-        //SetInitialPresentation(AppRoute.BrowseCharacterMods, "Browse");
-        //SetInitialPresentation(AppRoute.BrowseEnabledMods, "Enabled");
-        //SetInitialPresentation(AppRoute.Loadouts, "Loadouts");
-        //SetInitialPresentation(AppRoute.Settings, "Settings");
-        //SetInitialPresentation(AppRoute.AppSettings, "App Settings");
-        //SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
-        //SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
-        //SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
-        //SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
-        //SetInitialPresentation(AppRoute.Characters, "Characters");
-        //SetInitialPresentation(AppRoute.CharacterDetails, "Character");
-        //SetInitialPresentation(AppRoute.Mods, "Mods");
-        //SetInitialPresentation(AppRoute.CharacterModDetails, "Character Mod");
+        SetInitialPresentation(AppRoute.Browse, "Browse");
+        SetInitialPresentation(AppRoute.Enabled, "Enabled");
+        SetInitialPresentation(AppRoute.Loadouts, "Loadouts");
+        SetInitialPresentation(AppRoute.SettingsCoordinator, "Settings");
+        SetInitialPresentation(AppRoute.AppSettings, "App Settings");
+        SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
+        SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
+        SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
+        SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
+        SetInitialPresentation(AppRoute.Characters, "Characters");
+        SetInitialPresentation(AppRoute.CharacterDetails, "Character");
+        SetInitialPresentation(AppRoute.ModsCoordinator, "Mods");
+        SetInitialPresentation(AppRoute.CharacterModDetails, "Character Mod");
     }
 
     private void SetInitialPresentation(AppRoute view, string label)
@@ -243,7 +246,11 @@ public sealed class AppNavigationService
         Dimensions,
         Characters,
         CharacterDetails,
-        Mods,
+            // Mods Coordinator
+            ModsCoordinator,
+            CharacterMods,
+            OtherMods,
+            UnresolvedMods,
         CharacterModDetails,
     }
 
@@ -275,55 +282,62 @@ public sealed class NavigationGraph
     // 🎯 Define the explicit app startup landing target
     public AppRoute InitialTarget => AppRoute.Browse;
 
-    // 🌳 Register the structural entry branches (The Forest Roots)
+    // Defines the navigation topology used to calculate paths between routes.
+    // This represents how navigation flows through the application, not which
+    // coordinator is responsible for handling each route.
     private static readonly NavigationNode[] RootRoutes =
     [
         new NavigationNode(
             AppRoute.Browse,
             typeof(BrowsePage)),
 
-        //new NavigationNode(
-        //    AppRoute.Enabled,
-        //    typeof(EnabledPage)),
+        new NavigationNode(
+            AppRoute.Enabled,
+            typeof(EnabledPage)),
 
         //new NavigationNode(
         //    AppRoute.Loadouts,
         //    typeof(LoadoutsPage)),
 
-        //new NavigationNode(
-        //    AppRoute.SettingsCoordinator,
-        //    typeof(SettingsCoordinatorPage))
-        //    .WithChildren(
-        //        new NavigationNode(
-        //            AppRoute.AppSettings,
-        //            typeof(AppSettingsPage)),
+        new NavigationNode(
+            AppRoute.SettingsCoordinator,
+            typeof(SettingsCoordinatorPage))
+            .WithChildren(
+                new NavigationNode(
+                    AppRoute.AppSettings,
+                    typeof(AppSettingsPage)).WithChildren(
+                             new NavigationNode(
+                    AppRoute.GameProfilesCoordinator,
+                    typeof(GameProfilesCoordinatorPage))
+                    .WithChildren(
+                        new NavigationNode(
+                            AppRoute.GameProfiles,
+                            typeof(GameProfilesPage)),
 
-        //        new NavigationNode(
-        //            AppRoute.GameProfilesCoordinator,
-        //            typeof(GameProfilesCoordinatorPage))
-        //            .WithChildren(
-        //                new NavigationNode(
-        //                    AppRoute.GameProfiles,
-        //                    typeof(GameProfilesPage)),
+                        new NavigationNode(
+                            AppRoute.GameProfileDetails,
+                            typeof(GameProfileDetailsPage))
+                            .WithChildren(
+                                new NavigationNode(
+                                    AppRoute.Dimensions,
+                                    typeof(DimensionsPage)),
 
-        //                new NavigationNode(
-        //                    AppRoute.GameProfileDetails,
-        //                    typeof(GameProfileDetailsPage))
-        //                    .WithChildren(
-        //                        new NavigationNode(
-        //                            AppRoute.Dimensions,
-        //                            typeof(DimensionsPage)),
+                                new NavigationNode(
+                                    AppRoute.Characters,
+                                    typeof(CharactersPage)).WithChildren(
+                                        new NavigationNode(AppRoute.CharacterDetails, typeof(CharacterDetailsPage))
+                                    ),
 
-        //                        new NavigationNode(
-        //                            AppRoute.Characters,
-        //                            typeof(CharactersPage)),
-
-        //                        new NavigationNode(
-        //                            AppRoute.Mods,
-        //                            typeof(ModsPage))
-        //                    )
-        //            )
-        //    )
+                                new NavigationNode(
+                                    AppRoute.ModsCoordinator,
+                                    typeof(ModsCoordinatorPage)).WithChildren(
+                                        new NavigationNode(AppRoute.CharacterMods, typeof(CharacterModsPage)).WithChildren(
+                                            new NavigationNode(AppRoute.CharacterModDetails, typeof(CharacterModDetailsPage))
+                                        ),
+                                        new NavigationNode(AppRoute.OtherMods, typeof(OtherModsPage)),
+                                        new NavigationNode(AppRoute.UnresolvedMods, typeof(UnresolvedModsPage))
+                                    )
+                            ))))
     ];
 
     private readonly Dictionary<AppRoute, NavigationNode> _nodes = new();

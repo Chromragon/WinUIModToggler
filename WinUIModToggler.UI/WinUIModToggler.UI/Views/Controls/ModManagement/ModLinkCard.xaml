@@ -10,8 +10,8 @@
 
     <toolkitControls:SettingsCard.Header>
         <HyperlinkButton
-            Content="{Binding DisplayName}"
-            NavigateUri="{Binding Url}"
+            Content="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+            NavigateUri="{x:Bind ViewModel.Url, Mode=OneWay}"
             HorizontalAlignment="Left"
             VerticalAlignment="Center" />
     </toolkitControls:SettingsCard.Header>
@@ -62,16 +62,16 @@
 
                         <TextBox
                             Header="Display Name"
-                            Text="{Binding EditLinkForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            Text="{x:Bind ViewModel.EditLinkForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
 
                         <TextBox
                             Header="URL"
-                            Text="{Binding EditLinkForm.Fields.Url.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            Text="{x:Bind ViewModel.EditLinkForm.Fields.Url.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
 
                         <InfoBar
-                            behaviors:ValidationPresentation.Form="{Binding EditLinkForm}"
+                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.EditLinkForm, Mode=OneWay}"
                             behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
                             Style="{StaticResource SettingsFlyoutInfoBarStyle}"
                             IsClosable="False" />
@@ -81,7 +81,7 @@
                             Content="Save Changes"
                             Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Right"
-                            IsEnabled="{Binding EditLinkForm.IsValid, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.EditLinkForm.IsValid, Mode=OneWay}"
                             Click="EditConfirm_Click" />
 
                     </StackPanel>
@@ -123,7 +123,7 @@
                             Are you sure you want to delete
                             <Run
                                 FontWeight="SemiBold"
-                                Text="{Binding DisplayName}" />?
+                                Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" />?
 
                         </TextBlock>
 

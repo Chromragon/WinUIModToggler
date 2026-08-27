@@ -21,8 +21,7 @@ public sealed class GameIconService
             return resource;
 
         resource = new ImageResource(
-            new Uri(imagePath),
-            new ImageDecodeOptions { Height = 32 });
+            new Uri(key));
 
         _cache[key] = resource;
 

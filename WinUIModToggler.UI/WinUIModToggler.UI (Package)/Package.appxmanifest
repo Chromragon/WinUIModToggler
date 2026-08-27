@@ -11,7 +11,7 @@
   <Identity
     Name="17d27af6-2c07-49f1-a159-41bcbfc53bdc"
     Publisher="CN=Chromragon"
-    Version="1.0.0.0" />
+    Version="1.0.2.0" />
 
   <mp:PhoneIdentity PhoneProductId="17d27af6-2c07-49f1-a159-41bcbfc53bdc" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

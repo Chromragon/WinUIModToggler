@@ -22,7 +22,7 @@ public sealed partial class CharacterModCard : SettingsCard
                 // Hide the previous portrait immediately to prevent visual ghosts,
                 // but keep the existing Source to avoid unnecessary image churn.
                 ModName.Text = string.Empty;
-                Description.Text = string.Empty;
+                ModDescription.Text = string.Empty;
                 CharacterIcon.Visibility = Visibility.Collapsed;
                 SwitchPresenter.Value = false;
                 break;
@@ -30,7 +30,7 @@ public sealed partial class CharacterModCard : SettingsCard
             case 1:
                 // Phase 1: Apply lightweight textual content.
                 ModName.Text = viewModel.ModName;
-                Description.Text = viewModel.Description;
+                ModDescription.Text = viewModel.Description;
                 break;
 
             case 2:

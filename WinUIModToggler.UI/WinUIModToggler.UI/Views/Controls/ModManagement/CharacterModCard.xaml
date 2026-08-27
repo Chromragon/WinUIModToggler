@@ -31,7 +31,7 @@
                     Style="{ThemeResource BodyStrongTextBlockStyle}"/>
 
                 <TextBlock
-                    x:Name="Description"
+                    x:Name="ModDescription"
                     Style="{ThemeResource CaptionTextBlockStyle}"
                     Opacity="0.8"/>
 

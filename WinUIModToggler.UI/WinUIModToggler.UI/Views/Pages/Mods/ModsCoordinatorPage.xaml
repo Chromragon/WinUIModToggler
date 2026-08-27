@@ -1,0 +1,68 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Mods.ModsCoordinatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Margin="0,8,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="1" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid
+            Grid.Row="0"
+            HorizontalAlignment="Stretch"
+            MaxWidth="1064">
+            <NavigationView
+                x:Name="nvSample"
+                HorizontalAlignment="Center"
+                MaxWidth="1064"
+                BorderThickness="0"
+                IsBackButtonVisible="Collapsed"
+                IsBackEnabled="False"
+                IsSettingsVisible="False"
+                PaneDisplayMode="Top"
+                SelectionChanged="NavigationView_SelectionChanged">
+
+                <NavigationView.MenuItems>
+
+                    <NavigationViewItem Content="Character Mods" Tag="Character">
+                        <NavigationViewItem.InfoBadge>
+                            <InfoBadge Value="{x:Bind ViewModel.CharacterModsCount, Mode=OneWay}" />
+                        </NavigationViewItem.InfoBadge>
+                    </NavigationViewItem>
+
+                    <NavigationViewItem Content="Other Mods" Tag="Other">
+                        <NavigationViewItem.InfoBadge>
+                            <InfoBadge Value="{x:Bind ViewModel.OtherModsCount, Mode=OneWay}" />
+                        </NavigationViewItem.InfoBadge>
+                    </NavigationViewItem>
+
+                    <NavigationViewItem Content="Unresolved Mods" Tag="Unresolved">
+                        <NavigationViewItem.InfoBadge>
+                            <InfoBadge Value="{x:Bind ViewModel.UnresolvedModsCount, Mode=OneWay}" />
+                        </NavigationViewItem.InfoBadge>
+                    </NavigationViewItem>
+
+                </NavigationView.MenuItems>
+            </NavigationView>
+        </Grid>
+
+        <Grid
+            Grid.Row="1"
+            HorizontalAlignment="Stretch"
+            MaxWidth="1112"
+            Padding="24,0,24,0">
+            <Border
+                Height="1"
+                HorizontalAlignment="Stretch"
+                Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+        </Grid>
+
+        <Frame Grid.Row="2" x:Name="ContentFrame" CacheSize="20"/>
+    </Grid>
+</Page>

@@ -1,16 +1,24 @@
 using CommunityToolkit.WinUI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
-using System;
-using System.Diagnostics;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Documents;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels.Characters;
 
 namespace WinUIModToggler.UI.Views.Controls.Characters;
 
 public sealed partial class CharacterCard : SettingsCard
 {
+    private readonly CharacterIconService _characterIconService;
+
     public CharacterCard()
     {
-        this.InitializeComponent();
+        _characterIconService =
+            App.Services.GetRequiredService<CharacterIconService>();
+
+        InitializeComponent();
     }
 
     public void UpdateProperties(CharacterListItemViewModel viewModel, uint phase)
@@ -23,7 +31,6 @@ public sealed partial class CharacterCard : SettingsCard
                 // but keep the existing Source to avoid unnecessary image churn.
                 CharacterName.Text = string.Empty;
                 CharacterIcon.Visibility = Visibility.Collapsed;
-                SwitchPresenter.Value = false;
                 break;
 
             case 1:
@@ -36,36 +43,94 @@ public sealed partial class CharacterCard : SettingsCard
                 // Phase 2: Attach the cached image resource.
                 // This only swaps an existing BitmapImage reference — no disk I/O or decoding
                 // occurs here. Reveal the image once WinUI reports it is ready.
+                var imageResource =
+                   _characterIconService.Get(viewModel.IconPath);
 
-                // TODO
-                //var icon = viewModel.ResolveIcon();
+                if (imageResource is not null)
+                {
+                    CharacterIcon.Source = imageResource.Image;
 
-                //if (icon is not null)
-                //{
-                //    CharacterIcon.Source = icon.Image;
-
-                //    icon.InvokeWhenLoaded(() =>
-                //    {
-                //        CharacterIcon.Visibility = Visibility.Visible;
-                //    });
-                //}
-
-                SwitchPresenter.Value = true;
+                    imageResource.InvokeWhenLoaded(() =>
+                    {
+                        CharacterIcon.Visibility = Visibility.Visible;
+                    });
+                }
                 break;
         }
     }
 
     private void DeleteCharacter_Click(object sender, RoutedEventArgs e)
     {
-        DeleteConfirmationFlyout.ShowAt(OptionsButton);
+        var confirmationFlyout = new Flyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
+            Content = CreateDeleteConfirmationContent()
+        };
+
+        confirmationFlyout.ShowAt(OptionsButton);
     }
 
-    private void ConfirmDeleteCharacter_Click(object sender, RoutedEventArgs e)
+    private FrameworkElement CreateDeleteConfirmationContent()
     {
-        if (DataContext is CharacterListItemViewModel vm)
+        var panel = new StackPanel
         {
-            DeleteConfirmationFlyout.Hide();
-            vm.DeleteCharacter();
-        }
+            Spacing = 12,
+            Style = (Style)Application.Current.Resources[
+                "SettingsFlyoutStackPanelStyle"]
+        };
+
+        var title = new TextBlock
+        {
+            Text = "Delete this character?",
+            Style = (Style)Application.Current.Resources[
+                "SubtitleTextBlockStyle"]
+        };
+
+        var description = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources[
+                "BodyTextBlockStyle"]
+        };
+
+        description.Inlines.Add(new Run
+        {
+            Text = "Are you sure you want to delete "
+        });
+
+        description.Inlines.Add(new Run
+        {
+            Text = CharacterName.Text,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        description.Inlines.Add(new Run
+        {
+            Text =
+                "? This permanently removes the character, its outfit variants, " +
+                "routing keywords, dimension selections, and icon."
+        });
+
+        var confirmButton = new Button
+        {
+            Content = "Yes, Delete Character",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Style = (Style)Application.Current.Resources[
+                "AccentButtonStyle"]
+        };
+
+        confirmButton.Click += (_, _) =>
+        {
+            if (DataContext is CharacterListItemViewModel vm)
+            {
+                vm.DeleteCharacter();
+            }
+        };
+
+        panel.Children.Add(title);
+        panel.Children.Add(description);
+        panel.Children.Add(confirmButton);
+
+        return panel;
     }
 }

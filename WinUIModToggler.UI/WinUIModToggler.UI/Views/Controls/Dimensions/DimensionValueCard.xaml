@@ -4,54 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
-    Header="{Binding DisplayName, Mode=OneWay}">
+   >
 
-    <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Width="36" Height="32" Padding="0" ToolTipService.ToolTip="Edit Display Name">
-            <FontIcon FontSize="14" Glyph="&#xE70F;" />
-            
-            <Button.Flyout>
-                <Flyout x:Name="EditFlyout" Placement="BottomEdgeAlignedRight">
-                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBox 
-                            Header="Rename Value" 
-                            Text="{Binding EditForm.Fields.ValueName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                        <InfoBar
-                            behaviors:ValidationPresentation.Form="{Binding EditForm}"
-                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                            Style="{StaticResource SettingsFlyoutInfoBarStyle}" 
-                            IsClosable="False" />
-
-                        <Button 
-                            Content="Save" 
-                            Style="{StaticResource AccentButtonStyle}"
-                            HorizontalAlignment="Right" 
-                            IsEnabled="{Binding EditForm.IsValid, Mode=OneWay}"
-                            Click="RenameValueConfirm_Click" />
-                    </StackPanel>
-                </Flyout>
-            </Button.Flyout>
-        </Button>
-
-        <Button Width="36" Height="32" Padding="0" ToolTipService.ToolTip="Remove">
-            <FontIcon FontSize="14" Glyph="&#xE74D;" />
-            <Button.Flyout>
-                <Flyout x:Name="DeleteConfirmationFlyout" Placement="BottomEdgeAlignedRight">
-                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBlock Text="Delete this item?" Style="{StaticResource SubtitleTextBlockStyle}"/>
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}">
-                            Are you sure you want to delete <Run FontWeight="SemiBold" Text="{Binding DisplayName, Mode=OneWay}"/>? 
-                            Characters assigned to this option will revert to <Run FontStyle="Italic">Unselected</Run>.
-                        </TextBlock>
-                        <Button 
-                            Content="Yes, Delete Value" 
-                            Style="{ThemeResource AccentButtonStyle}" 
-                            HorizontalAlignment="Stretch" 
-                            Click="RemoveValueConfirm_Click" />
-                    </StackPanel>
-                </Flyout>
-            </Button.Flyout>
-        </Button>
-    </StackPanel>
+    
 </toolkitControls:SettingsCard>

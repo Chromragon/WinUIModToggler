@@ -83,6 +83,14 @@ public sealed class CustomScrollEngine
                 : currentOffset;
 
             var nextTarget = keyboardTargetCalculator(direction, navigationOffset);
+
+            // If repeated input resolves to the current animation target,
+            // keep the existing animation running instead of restarting it.
+            if (nextTarget == state.TargetOffset)
+            {
+                return state;
+            }
+
             var profile = GetAnimationProfile(ScrollSource.Keyboard);
 
             return new ScrollAnimationState(

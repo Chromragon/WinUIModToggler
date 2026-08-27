@@ -74,9 +74,9 @@ public partial class FormField<T> : ObservableObject, IFormField
         IsPristine = true;
         IsTouched = false;
         HasBecomeInvalidAfterEdit = false;
-        _inlineErrorMessage = null;
+        InlineErrorMessage = null;
 
-        _value = _initialValue;
+        Value = _initialValue;
         OnPropertyChanged(nameof(Value));
 
         EvaluateValidationRules(_initialValue);

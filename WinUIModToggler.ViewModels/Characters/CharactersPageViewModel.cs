@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using System.Collections.ObjectModel;
-using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -112,7 +111,7 @@ public partial class CharactersPageViewModel : ObservableObject
             _allCharacters.Add(new CharacterListItemViewModel(
                 character.Key,
                 character.DisplayName,
-                "iconPath", // TODO
+                _runtime.GetCharacterIconPath(GameProfileId, character.Key),
                 DeleteCharacter));
         }
 
@@ -153,7 +152,7 @@ public partial class CharactersPageViewModel : ObservableObject
         var item = new CharacterListItemViewModel(
             characterKey,
             cleanedName,
-            "iconPath", // TODO
+            null,
             DeleteCharacter);
 
         _allCharacters.Add(item);

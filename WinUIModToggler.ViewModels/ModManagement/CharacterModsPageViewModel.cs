@@ -1,11 +1,10 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
-using Microsoft.UI.Xaml.Media;
 using System.Collections.ObjectModel;
-using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
@@ -39,11 +38,6 @@ public partial class CharacterModsPageViewModel : ObservableObject
     public void Dispose() => _disposables.Dispose();
 
     // ==========================================
-    // 🖼️ UI Asset Cache
-    // ==========================================
-    private readonly Dictionary<string, ImageSource?> _characterIconCache = [];
-
-    // ==========================================
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
     [ObservableProperty]
@@ -56,7 +50,7 @@ public partial class CharacterModsPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
-    public Selection<SelectionOption<CharacterModSortMode>> SortMode { get; private set; } = default!;
+    public Selection<CharacterModSortOption> SortMode { get; private set; } = default!;
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -152,7 +146,7 @@ public partial class CharacterModsPageViewModel : ObservableObject
     // ==========================================
     private void InitializeSortMode()
     {
-        SortMode = new Selection<SelectionOption<CharacterModSortMode>>(
+        SortMode = new Selection<CharacterModSortOption>(
             _ => ApplySorting());
 
         SortMode.Options.Add(new(CharacterModSortMode.ModName, "Mod Name"));
@@ -197,5 +191,17 @@ public partial class CharacterModsPageViewModel : ObservableObject
                     property,
                     SortDirection.Ascending));
         }
+    }
+}
+
+[GeneratedBindableCustomProperty]
+public sealed partial class CharacterModSortOption
+    : SelectionOption<CharacterModSortMode>
+{
+    public CharacterModSortOption(
+        CharacterModSortMode value,
+        string label)
+        : base(value, label)
+    {
     }
 }

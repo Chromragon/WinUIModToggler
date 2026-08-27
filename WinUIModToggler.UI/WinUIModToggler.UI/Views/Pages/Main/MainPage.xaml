@@ -8,139 +8,32 @@
     xmlns:templateSelectors="using:WinUIModToggler.UI.Views.TemplateSelectors"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:uiModels="using:WinUIModToggler.UIPrimitives.Models"
-    xmlns:viewModels="using:WinUIModToggler.ViewModels"
-    xmlns:mainPages="using:WinUIModToggler.UI.Views.Pages.Main"
     mc:Ignorable="d">
-
-    <Page.Resources>
-        <ResourceDictionary>
-
-            <!--  Selected game  -->
-            <DataTemplate
-                x:Key="SelectedGameTemplate"
-                x:DataType="uiModels:StringSelectionOption">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border
-                        Grid.Column="0"
-                        Padding="1,1,0,1">
-                        <Border
-                            Width="32"
-                            Height="32"
-                            CornerRadius="4,0,0,4">
-                            <Image
-                                VerticalAlignment="Center"
-                                Source="{x:Bind IconPath, Converter={StaticResource GameIconConverter}}" />
-                        </Border>
-                    </Border>
-
-                    <Grid
-                        Grid.Column="1"
-                        Width="1"
-                        Background="{StaticResource SplitButtonBorderBrushDivider}" />
-
-                    <TextBlock
-                        Grid.Column="2"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Text="{x:Bind Label}" />
-                </Grid>
-            </DataTemplate>
-
-            <!--  No game  -->
-            <DataTemplate x:Key="NoGameTemplate">
-                <Grid Height="32">
-                    <TextBlock
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Text="No Game Configs" />
-                </Grid>
-            </DataTemplate>
-
-        </ResourceDictionary>
-    </Page.Resources>
-
-    <Grid x:Name="Root">
+    
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="46" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <TitleBar
-            x:Name="titleBar"
             Grid.Row="0"
+            x:Name="titleBar"
             IsBackButtonVisible="False"
             IsPaneToggleButtonVisible="False">
             <TitleBar.LeftHeader>
-                <toolkitControls:SwitchPresenter
-                    TargetType="uiModels:LoadingState"
-                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
-                    <toolkitControls:Case Value="Success">
-                        <StackPanel
-                            Margin="12,4,0,0"
-                            Orientation="Horizontal">
-                            <localControls:SplitFlyoutButton
-                                Width="220"
-                                Height="34">
-                                <localControls:SplitFlyoutButton.LeftContent>
-                                    <ContentControl
-                                        Content="{x:Bind ViewModel.GameProfileSelection.SelectedOption, Mode=OneWay}"
-                                        ContentTemplate="{StaticResource SelectedGameTemplate}" />
-                                </localControls:SplitFlyoutButton.LeftContent>
-
-                                <localControls:SplitFlyoutButton.Flyout>
-                                    <Flyout
-                                        x:Name="GameFlyout"
-                                        Placement="BottomEdgeAlignedLeft">
-                                        <ListView
-                                            IsItemClickEnabled="True"
-                                            ItemClick="GameProfilesList_ItemClick"
-                                            ItemsSource="{x:Bind ViewModel.GameProfileSelection.Options, Mode=OneWay}"
-                                            SelectedItem="{x:Bind ViewModel.GameProfileSelection.SelectedOption, Mode=OneWay}"
-                                            SelectionMode="Single">
-                                            <ListView.ItemTemplate>
-                                                <DataTemplate x:DataType="uiModels:StringSelectionOption">
-                                                    <Grid
-                                                        Height="32"
-                                                        ColumnSpacing="6">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="32" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <Image
-                                                            Grid.Column="0"
-                                                            Width="32"
-                                                            Height="32"
-                                                            VerticalAlignment="Center"
-                                                            Source="{x:Bind IconPath, Converter={StaticResource GameIconConverter}}" />
-
-                                                        <TextBlock
-                                                            Grid.Column="1"
-                                                            VerticalAlignment="Center"
-                                                            Text="{x:Bind Label}" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ListView.ItemTemplate>
-                                        </ListView>
-                                    </Flyout>
-                                </localControls:SplitFlyoutButton.Flyout>
-                            </localControls:SplitFlyoutButton>
-                        </StackPanel>
-                    </toolkitControls:Case>
-                </toolkitControls:SwitchPresenter>
+                <StackPanel Margin="12,4,0,0" Orientation="Horizontal">
+                    <localControls:GameProfileSelector
+                        x:Name="GameProfileSelector"
+                        Options="{x:Bind ViewModel.GameProfileSelection.Options, Mode=OneWay}"
+                        SelectedOption="{x:Bind ViewModel.GameProfileSelection.SelectedOption, Mode=TwoWay}"
+                        Visibility="Collapsed"/>
+                </StackPanel>
             </TitleBar.LeftHeader>
         </TitleBar>
 
         <Grid Grid.Row="1">
-            <ContentPresenter>
-                <mainPages:MainCoordinatorPage />
-            </ContentPresenter>
+            <ContentPresenter x:Name="MainContentPresenter" />
         </Grid>
     </Grid>
 </Page>

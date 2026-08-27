@@ -1,10 +1,12 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using WinRT;
 
 namespace WinUIModToggler.UIPrimitives.Models;
 
 public partial class SelectionOption<T> : ObservableObject
 {
-    public T Value { get; }
+    [ObservableProperty]
+    public partial T Value { get; set; }
 
     [ObservableProperty]
     public partial string Label { get; set; }
@@ -22,8 +24,9 @@ public partial class SelectionOption<T> : ObservableObject
     }
 }
 
-// Concrete type required for XAML x:DataType support.
-// XAML cannot directly use the open generic SelectionOption<string> type.
+// Concrete XAML-facing type required for x:Bind/AOT generated property metadata.
+// XAML cannot directly use the open generic SelectionOption<T> type.
+[GeneratedBindableCustomProperty] // Generates bindable property metadata required by XAML/AOT.
 public sealed partial class StringSelectionOption
     : SelectionOption<string>
 {

@@ -1,0 +1,140 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.GameProfiles.GameProfileDetailsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
+    mc:Ignorable="d">
+
+    <Grid Margin="0,8,0,0">
+        <ScrollViewer>
+            <Grid Padding="24,0,24,24">
+                <StackPanel
+                    MaxWidth="1064"
+                    HorizontalAlignment="Stretch"
+                    Spacing="{StaticResource SettingsCardSpacing}">
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
+
+                    <toolkitControls:SettingsCard
+                        Header="Profile Status"
+                        Description="Enable or disable mod management injections for this specific profile"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE71A;}">
+                        <ToggleSwitch 
+                            IsOn="{x:Bind ViewModel.IsProfileEnabled, Mode=OneWay}"
+                            OnContent="Active"
+                            OffContent="Disabled"/>
+                    </toolkitControls:SettingsCard>
+
+                    <toolkitControls:SettingsCard
+                        Header="Display Name"
+                        Description="Shown throughout WinUIModToggler. Changing this does not affect the mod directory names"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE932;}">
+                        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                            <TextBlock 
+                                Text="{x:Bind ViewModel.CurrentDisplayName, Mode=OneWay}" 
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource SystemControlPageTextBaseMediumBrush}"/>
+
+                            <Button
+                                x:Name="EditDisplayNameButton"
+                                Content="Edit"
+                                Click="EditDisplayNameButton_Click"
+                                Style="{ThemeResource DefaultButtonStyle}"/>
+                        </StackPanel>
+                    </toolkitControls:SettingsCard>
+
+                    <toolkitControls:SettingsCard
+                        Header="Mods Folder"
+                        Description="The direct deployment target folder where this game's active modifications reside"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8B7;}">
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <TextBlock 
+                                Text="{x:Bind ViewModel.CurrentModsFolderPath, Mode=OneWay}" 
+                                VerticalAlignment="Center"
+                                MaxWidth="300"
+                                TextTrimming="CharacterEllipsis"
+                                Foreground="{ThemeResource SystemControlPageTextBaseMediumBrush}"/>
+
+                            <DropDownButton Content="Manage">
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuFlyoutItem Text="Open Folder" Click="OpenFolder_Click">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8DA;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Choose Different Folder..." Click="ChooseFolder_Click">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8B7;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </StackPanel>
+                    </toolkitControls:SettingsCard>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Mods Interpretation" />
+
+                    <toolkitControls:SettingsCard
+                        Header="Dimensions"
+                        Description="Manage semantic dimensions used for character classification, filtering, and grouping"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
+                        IsClickEnabled="True"
+                        Click="DimensionsSettingsCard_Click" />
+
+                    <toolkitControls:SettingsCard
+                        Header="Characters"
+                        Description="Manage characters, their outfit variants, and semantic classification"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE716;}"
+                        IsClickEnabled="True"
+                        Click="CharactersSettingsCard_Click" />
+
+                    <toolkitControls:SettingsExpander
+                        Header="Mods"
+                        Description="Manage interpreted mods and review unresolved discoveries"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE7B8;}">
+                        <toolkitControls:SettingsExpander.Items>
+                            <toolkitControls:SettingsCard
+                                Header="Character Mods"
+                                Description="Manage mods targeting playable character outfits"
+                                IsClickEnabled="True"
+                                Click="CharacterMods_Click"/>
+
+                            <toolkitControls:SettingsCard
+                                Header="Other Mods"
+                                Description="Manage mods targeting non-playable assets such as NPCs, weapons, UI, and environment"
+                                IsClickEnabled="True"
+                                Click="OtherMods_Click"/>
+
+                            <toolkitControls:SettingsCard
+                                Header="Unresolved Mods"
+                                Description="Review and resolve mods that could not be interpreted automatically"
+                                IsClickEnabled="True"
+                                Click="UnresolvedMods_Click"/>
+                        </toolkitControls:SettingsExpander.Items>
+                    </toolkitControls:SettingsExpander>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
+
+                    <toolkitControls:SettingsCard
+                        Header="Card Visual Style"
+                        Description="Select a customized display skin variant for this game workspace"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
+                        <ComboBox Width="200" SelectedIndex="0">
+                            <ComboBoxItem Content="Default Minimalist"/>
+                            <ComboBoxItem Content="Compact Grid Row"/>
+                            <ComboBoxItem Content="Vibrant Glassmorphism"/>
+                            <ComboBoxItem Content="High-Contrast Accent"/>
+                        </ComboBox>
+                    </toolkitControls:SettingsCard>
+
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

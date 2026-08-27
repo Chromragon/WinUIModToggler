@@ -1,0 +1,20 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.GameProfiles.GameProfilesCoordinatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    mc:Ignorable="d">
+
+    <Grid RowDefinitions="Auto, *">
+        <commonControls:SettingsBreadcrumbHeader
+            Grid.Row="0"
+            x:Name="BreadcrumbHeader"
+            MaxWidth="1064"
+            Margin="24,24,24,0"
+            AutomationProperties.HeadingLevel="Level1" />
+
+        <Frame Grid.Row="1" x:Name="ContentFrame" />
+    </Grid>
+</Page>

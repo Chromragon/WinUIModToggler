@@ -12,33 +12,4 @@ public sealed partial class DimensionCard : SettingsExpander
     {
         this.InitializeComponent();
     }
-
-    private void EditDisplayName_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.EditDisplayNameForm.Reset();
-        EditDisplayNameFlyout.ShowAt(OptionsButton);
-    }
-
-    private async void EditDisplayNameConfirm_Click(object sender, RoutedEventArgs e)
-    {
-        EditDisplayNameFlyout.Hide();
-        await ViewModel.EditDisplayNameForm.SubmitAsync();
-    }
-
-    private void DeleteGroup_Click(object sender, RoutedEventArgs e)
-    {
-        DeleteConfirmationFlyout.ShowAt(OptionsButton);
-    }
-
-    private void ConfirmDeleteAction_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.Delete();
-        DeleteConfirmationFlyout.Hide();
-    }
-
-    private async void AddValueConfirm_Click(object sender, RoutedEventArgs e)
-    {
-        AddValueFlyout.Hide();
-        await ViewModel.AddValueForm.SubmitAsync();
-    }
 }

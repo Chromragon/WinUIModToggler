@@ -73,18 +73,16 @@ public sealed class AppRuntimeContext
                    : Observable.Return(false)
                        .Delay(FileWatcherGracePeriod))
            .Switch();
-
-        var profiles = UserWorkspaceStorage.LoadGameProfiles();
-        this.Initialize(profiles);
     }
 
-    public void Initialize(List<GameProfile> gameProfile)
+    public void Initialize()
     {
-        _gameProfiles.OnNext(gameProfile);
+        var gameProfiles = UserWorkspaceStorage.LoadGameProfiles();
+        _gameProfiles.OnNext(gameProfiles);
 
-        if (gameProfile.Count > 0)
+        if (gameProfiles.Count > 0)
         {
-            SelectGameProfile(gameProfile[0]);
+            SelectGameProfile(gameProfiles[0]);
         }
     }
 

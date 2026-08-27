@@ -6,10 +6,11 @@
     xmlns:localControls="using:WinUIModToggler.UI.Views.Controls.ModManagement"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:ui="using:CommunityToolkit.WinUI"
+    xmlns:vm="using:WinUIModToggler.ViewModels.ModManagement"
     Header="Links"
     Description="External resources associated with this mod"
     HeaderIcon="{ui:FontIcon Glyph=&#xE774;}"
-    ItemsSource="{Binding Links, Mode=OneWay}">
+    ItemsSource="{x:Bind ViewModel.Links, Mode=OneWay}">
 
     <StackPanel Orientation="Horizontal" Spacing="8">
 
@@ -26,14 +27,14 @@
 
                         <TextBox
                             Header="Display Name"
-                            Text="{Binding AddLinkForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            Text="{x:Bind ViewModel.AddLinkForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                         <TextBox
                             Header="URL"
-                            Text="{Binding AddLinkForm.Fields.Url.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            Text="{x:Bind ViewModel.AddLinkForm.Fields.Url.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                         <InfoBar
-                            behaviors:ValidationPresentation.Form="{Binding AddLinkForm}"
+                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddLinkForm}"
                             behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
                             Style="{StaticResource SettingsFlyoutInfoBarStyle}"
                             IsClosable="False" />
@@ -42,7 +43,7 @@
                             Content="Add"
                             Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Right"
-                            IsEnabled="{Binding AddLinkForm.IsValid, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.AddLinkForm.IsValid, Mode=OneWay}"
                             Click="AddLinkConfirm_Click" />
 
                     </StackPanel>
@@ -56,8 +57,8 @@
 
 
     <toolkitControls:SettingsExpander.ItemTemplate>
-        <DataTemplate>
-            <localControls:ModLinkCard />
+        <DataTemplate x:DataType="vm:ModLinkViewModel">
+            <localControls:ModLinkCard ViewModel="{x:Bind}"/>
         </DataTemplate>
     </toolkitControls:SettingsExpander.ItemTemplate>
 
@@ -68,7 +69,7 @@
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,0,0,1"
-            Visibility="{Binding Links.Count, Mode=OneWay, Converter={StaticResource EmptyCountToVisibilityConverter}}">
+            Visibility="{x:Bind ViewModel.Links.Count, Mode=OneWay, Converter={StaticResource EmptyCountToVisibilityConverter}}">
 
             <StackPanel Orientation="Horizontal" Spacing="12">
 

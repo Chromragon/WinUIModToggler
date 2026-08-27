@@ -12,18 +12,4 @@ public sealed partial class DimensionValueCard : SettingsCard
     {
         this.InitializeComponent();
     }
-
-    private async void RenameValueConfirm_Click(object sender, RoutedEventArgs e)
-    {
-        EditFlyout.Hide();
-
-        await ViewModel.EditForm.SubmitAsync();
-    }
-
-    private void RemoveValueConfirm_Click(object sender, RoutedEventArgs e)
-    {
-        DeleteConfirmationFlyout.Hide();
-
-        ViewModel.Delete();
-    }
 }

@@ -7,7 +7,18 @@ namespace WinUIModToggler.UI.Views.Controls.ModManagement;
 
 public sealed partial class ModLinkCard : SettingsCard
 {
-    private ModLinkViewModel ViewModel => (ModLinkViewModel)DataContext!;
+    public static readonly DependencyProperty ViewModelProperty =
+       DependencyProperty.Register(
+           nameof(ViewModel),
+           typeof(ModLinkViewModel),
+           typeof(ModLinkCard),
+           new PropertyMetadata(null));
+
+    public ModLinkViewModel ViewModel
+    {
+        get => (ModLinkViewModel)GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
 
     public ModLinkCard()
     {

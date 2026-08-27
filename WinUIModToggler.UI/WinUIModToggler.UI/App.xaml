@@ -27,6 +27,7 @@
             <converters:BoolToListViewSelectionModeConverter x:Key="BoolToSelectionModeConverter"/>
             <converters:BoolToScrollBarVisibilityConverter x:Key="BoolToScrollBarVisibilityConverter"/>
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+            <converters:CharacterIconConverter x:Key="CharacterIconConverter"/>
 
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>
             <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>

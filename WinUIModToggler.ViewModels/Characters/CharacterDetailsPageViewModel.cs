@@ -43,9 +43,9 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
     // ==========================================
     [ObservableProperty] public partial LoadingState LoadingState { get; set; } = LoadingState.Loading;
     [ObservableProperty] public partial string DisplayName { get; set; } = string.Empty;
-    [ObservableProperty] public partial string IconPath { get; set; }
+    [ObservableProperty] public partial string? IconPath { get; set; }
 
-    public Selection<SelectionOption<string>> BaseOutfitSelection { get; private set; } = null!;
+    public Selection<StringSelectionOption> BaseOutfitSelection { get; private set; } = null!;
     public ObservableCollection<DimensionItemViewModel> Dimensions { get; } = [];
     public ObservableCollection<OutfitItemViewModel> Outfits { get; } = [];
 
@@ -94,7 +94,7 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
             .Subscribe(profile => RefreshCharacterDetails(profile))
             .DisposeWith(_disposables);
 
-        BaseOutfitSelection = new Selection<SelectionOption<string>>(UpdateBaseOutfit);
+        BaseOutfitSelection = new Selection<StringSelectionOption>(UpdateBaseOutfit);
     }
 
     // ==========================================
@@ -106,7 +106,7 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
         _currentCharacter = profile?.Characters.FirstOrDefault(c => c.Key == CharacterKey)!;
 
         DisplayName = _currentCharacter.DisplayName;
-        //IconSource = _characterIconService.GetCharacterIcon(GameProfileId, CharacterKey)?.Image;
+        IconPath = _runtime.GetCharacterIconPath(GameProfileId, CharacterKey);
         
         RebuildBaseOutfitSelection();
         RebuildDimensions();
@@ -165,7 +165,7 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
 
         foreach (var outfit in character.OutfitVariants)
         {
-            BaseOutfitSelection.Options.Add(new SelectionOption<string>(
+            BaseOutfitSelection.Options.Add(new StringSelectionOption(
                 value: outfit.Id,
                 label: outfit.DisplayName));
         }
@@ -201,7 +201,7 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
                 foreach (var value in dimension.Values)
                 {
                     item.Selection.Options.Add(
-                        new SelectionOption<string>(
+                        new StringSelectionOption(
                             value: value.Key,
                             label: value.DisplayName));
                 }
@@ -281,14 +281,13 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
         // 1. Hand off the absolute path to the runtime context to process file tracking and copying
         await Task.Run(() => _runtime.SaveCharacterIcon(GameProfileId, CharacterKey, sourceFilePath));
 
-        //if (GameProfileAssets.GetCharacterIconPath(profile, CharacterKey) is string path)
-        //    IconSource = new BitmapImage(new Uri(path));
+        IconPath = _runtime.GetCharacterIconPath(GameProfileId, CharacterKey);
     }
 
     public void RemoveCharacterIcon()
     {
         _runtime.DeleteCharacterIcon(GameProfileId, CharacterKey);
-        //IconSource = null;
+        IconPath = null;
     }
 
     public void AddOutfitVariant(string newOutfitName)
@@ -308,7 +307,7 @@ public sealed partial class CharacterDetailsPageViewModel : ObservableObject
         Outfits.Add(outfitVm);
 
         BaseOutfitSelection.Options.Add(
-        new SelectionOption<string>(
+        new StringSelectionOption(
             value: newOutfitId,
             label: cleanedName));
     }
