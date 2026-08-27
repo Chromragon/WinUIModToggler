@@ -15,7 +15,7 @@
     <Grid Margin="0,24,0,0">
         <ScrollViewer>
             <Grid Padding="24,0,24,24">
-                <toolkitControls:SwitchPresenter Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}" TargetType="uiPrimitivesModels:LoadingState">
+                <toolkitControls:SwitchPresenter TargetType="uiPrimitivesModels:LoadingState" Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
                     <toolkitControls:Case Value="Success">
                         <StackPanel
                             MaxWidth="1064"
@@ -23,37 +23,35 @@
                             Spacing="{StaticResource SettingsCardSpacing}">
 
                             <toolkitControls:SettingsCard
-                                Header="Add Dimension"
                                 Description="Create a new semantic dimension for character classification (e.g., Element, Path, Faction)"
+                                Header="Add Dimension"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
                                 <Button
-                                    Content="Add Dimension"
                                     HorizontalAlignment="Right"
-                                    VerticalAlignment="Center">
+                                    VerticalAlignment="Center"
+                                    Content="Add Dimension">
                                     <Button.Flyout>
                                         <Flyout x:Name="AddDimensionFlyout" Placement="BottomEdgeAlignedRight">
                                             <StackPanel Width="260" Spacing="12">
-                                                <TextBlock
-                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                    Text="New Dimension" />
+                                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Dimension" />
 
-                                                <TextBox 
-                                                    Header="Dimension Name" 
-                                                    PlaceholderText="e.g., Element" 
+                                                <TextBox
+                                                    Header="Dimension Name"
+                                                    PlaceholderText="e.g., Element"
                                                     Text="{x:Bind ViewModel.AddDimensionForm.Fields.DimensionName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                 <InfoBar
-                                                    behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddDimensionForm}"
-                                                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
                                                     Width="260"
+                                                    behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddDimensionForm, Mode=OneWay}"
+                                                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
                                                     IsClosable="False" />
 
-                                                <Button 
-                                                    Content="Add" 
-                                                    Style="{StaticResource AccentButtonStyle}"
-                                                    HorizontalAlignment="Right" 
+                                                <Button
+                                                    Click="AddDimensionConfirm_Click"
+                                                    Content="Add"
+                                                    HorizontalAlignment="Right"
                                                     IsEnabled="{x:Bind ViewModel.AddDimensionForm.IsValid, Mode=OneWay}"
-                                                    Click="AddDimensionConfirm_Click" />
+                                                    Style="{StaticResource AccentButtonStyle}" />
                                             </StackPanel>
                                         </Flyout>
                                     </Button.Flyout>
@@ -68,8 +66,8 @@
                                 </ItemsControl.ItemsPanel>
 
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <dimensionsControls:DimensionCard />
+                                    <DataTemplate x:DataType="viewModels:DimensionViewModel">
+                                        <dimensionsControls:DimensionCard ViewModel="{x:Bind}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

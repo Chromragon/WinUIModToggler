@@ -30,7 +30,6 @@
         Padding="0"
         ToolTipService.ToolTip="Character Options"
         Width="36">
-
         <FontIcon FontSize="14" Glyph="&#xE712;" />
 
         <Button.Flyout>

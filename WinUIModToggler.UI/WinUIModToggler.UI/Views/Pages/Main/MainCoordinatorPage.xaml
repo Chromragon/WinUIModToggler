@@ -5,7 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:animatedVisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-    xmlns:localControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     mc:Ignorable="d">
 
     <Grid>
@@ -21,7 +21,7 @@
             IsPaneToggleButtonVisible="False">
             <TitleBar.LeftHeader>
                 <StackPanel Margin="12,4,0,0" Orientation="Horizontal">
-                    <localControls:GameProfileSelector
+                    <commonControls:GameProfileSelector
                         x:Name="GameProfileSelector"
                         Selection="{x:Bind ViewModel.GameProfileSelection, Mode=OneWay}"
                         Visibility="Collapsed"/>

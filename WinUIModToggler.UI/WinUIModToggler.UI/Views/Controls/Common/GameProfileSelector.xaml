@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:localControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:uiModels="using:WinUIModToggler.UIPrimitives.Models"
     mc:Ignorable="d">
 
@@ -45,14 +45,14 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <localControls:SplitFlyoutButton Width="220" Height="34">
-        <localControls:SplitFlyoutButton.LeftContent>
+    <commonControls:SplitFlyoutButton Width="220" Height="34">
+        <commonControls:SplitFlyoutButton.LeftContent>
             <ContentControl
                 Content="{x:Bind Selection.SelectedOption, Mode=OneWay}"
                 ContentTemplate="{StaticResource SelectedGameTemplate}" />
-        </localControls:SplitFlyoutButton.LeftContent>
+        </commonControls:SplitFlyoutButton.LeftContent>
 
-        <localControls:SplitFlyoutButton.Flyout>
+        <commonControls:SplitFlyoutButton.Flyout>
             <Flyout x:Name="GameFlyout" Placement="BottomEdgeAlignedLeft">
                 <ListView
                     IsItemClickEnabled="True"
@@ -83,6 +83,6 @@
                     </ListView.ItemTemplate>
                 </ListView>
             </Flyout>
-        </localControls:SplitFlyoutButton.Flyout>
-    </localControls:SplitFlyoutButton>
+        </commonControls:SplitFlyoutButton.Flyout>
+    </commonControls:SplitFlyoutButton>
 </UserControl>
