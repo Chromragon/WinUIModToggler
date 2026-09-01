@@ -1,4 +1,4 @@
-using Microsoft.UI.Xaml;
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml.Controls;
 using WinUIModToggler.UIPrimitives.Models;
 
@@ -6,21 +6,11 @@ namespace WinUIModToggler.UI.Views.Controls.Common;
 
 public sealed partial class GameProfileSelector : UserControl
 {
+    [GeneratedDependencyProperty]
+    public partial Selection<StringSelectionOption>? Selection { get; set; }
+
     public GameProfileSelector()
     {
         InitializeComponent();
-    }
-
-    public static readonly DependencyProperty SelectionProperty =
-    DependencyProperty.Register(
-        nameof(Selection),
-        typeof(Selection<StringSelectionOption>),
-        typeof(GameProfileSelector),
-        new PropertyMetadata(null));
-
-    public Selection<StringSelectionOption>? Selection
-    {
-        get => (Selection<StringSelectionOption>?)GetValue(SelectionProperty);
-        set => SetValue(SelectionProperty, value);
     }
 }

@@ -1,26 +1,30 @@
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections;
 using System.Linq;
-using System.Numerics;
 
 namespace WinUIModToggler.UI.Views.Controls.Common
 {
     public partial class SettingsBreadcrumbHeader : UserControl
     {
-        public static readonly DependencyProperty ItemsSourceProperty =
-            DependencyProperty.Register(nameof(ItemsSource), typeof(IEnumerable), typeof(SettingsBreadcrumbHeader), new PropertyMetadata(null, (d, a) => ((SettingsBreadcrumbHeader)d).RenderItems()));
+        [GeneratedDependencyProperty]
+        public partial IEnumerable? ItemsSource { get; set; }
 
-        public SettingsBreadcrumbHeader() => InitializeComponent();
+        public SettingsBreadcrumbHeader()
+        {
+            InitializeComponent();
+            RegisterPropertyChangedCallback(
+                ItemsSourceProperty,
+                static (sender, _) =>
+                    ((SettingsBreadcrumbHeader)sender).RenderItems());
+        }
 
         public event EventHandler<SettingsBreadcrumbHeaderItemClickedEventArgs>? ItemClicked;
-        public IEnumerable? ItemsSource { get => (IEnumerable?)GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
 
         private void RenderItems()
         {

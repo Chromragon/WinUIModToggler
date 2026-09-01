@@ -1,3 +1,4 @@
+using CommunityToolkit.WinUI;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using WinUIModToggler.ViewModels.Dimensions;
@@ -6,18 +7,8 @@ namespace WinUIModToggler.UI.Views.Controls.Dimensions;
 
 public sealed partial class DimensionValueCard : SettingsCard
 {
-    public static readonly DependencyProperty ViewModelProperty =
-        DependencyProperty.Register(
-            nameof(ViewModel),
-            typeof(DimensionValueViewModel),
-            typeof(DimensionValueCard),
-            new PropertyMetadata(null));
-
-    public DimensionValueViewModel ViewModel
-    {
-        get => (DimensionValueViewModel)GetValue(ViewModelProperty);
-        set => SetValue(ViewModelProperty, value);
-    }
+    [GeneratedDependencyProperty]
+    public partial DimensionValueViewModel? ViewModel { get; set; }
 
     public DimensionValueCard()
     {
@@ -27,14 +18,12 @@ public sealed partial class DimensionValueCard : SettingsCard
     private async void RenameValueConfirm_Click(object sender, RoutedEventArgs e)
     {
         EditFlyout.Hide();
-
-        await ViewModel.EditForm.SubmitAsync();
+        await ViewModel!.EditForm.SubmitAsync();
     }
 
     private void RemoveValueConfirm_Click(object sender, RoutedEventArgs e)
     {
         DeleteConfirmationFlyout.Hide();
-
-        ViewModel.Delete();
+        ViewModel!.Delete();
     }
 }
