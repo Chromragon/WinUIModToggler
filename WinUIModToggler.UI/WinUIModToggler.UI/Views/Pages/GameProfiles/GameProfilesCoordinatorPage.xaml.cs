@@ -19,6 +19,7 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     private readonly AppNavigationService _navService;
     private IDisposable? _navigationSubscription;
     private IDisposable? _presentationSubscription;
+    private IDisposable? _breadcrumbSubscription;
 
     // 💾 Minimalistic cache keeping track of context payloads for backward/forward navigation state
     private readonly Dictionary<AppRoute, object?> _parameterCache = new();
@@ -51,12 +52,14 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     {
         SubscribeToNavigation();
         SubscribeToPresentationUpdates();
+        SubscribeToBreadcrumbState();
     }
 
     private void GameProfilesCoordinatorPage_Unloaded(object? sender, RoutedEventArgs e)
     {
         _navigationSubscription?.Dispose();
         _presentationSubscription?.Dispose();
+        _breadcrumbSubscription?.Dispose();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -91,6 +94,30 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             .Where(update => NavigationMap.Routes.Contains(update.View))
             .ObserveOnWinUI()
             .Subscribe(HandlePresentationUpdate);
+    }
+
+    // 1. Predicate mapping tab targets to the Mods category
+    private static bool IsModsTab(AppRoute target) => target switch
+    {
+        AppRoute.CharacterMods => true,
+        AppRoute.OtherMods => true,
+        AppRoute.UnresolvedMods => true,
+        _ => false
+    };
+
+    private AppRoute _activeModRoute = AppRoute.CharacterMods;
+
+    // 2. Dedicated Reactive Subscription
+    private void SubscribeToBreadcrumbState()
+    {
+        _breadcrumbSubscription = _navService.ActionFired
+            .Where(action => IsModsTab(action.Target))
+            .ObserveOnWinUI()
+            .Subscribe(action =>
+            {
+                // 🎯 Track which specific tab/route the user is currently inside
+                _activeModRoute = action.Target;
+            });
     }
 
     private void HandlePresentationUpdate(
@@ -155,7 +182,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             _navService.NotifyPageReady(loadedView);
         }
     }
-
     private void UpdateBreadcrumbs(AppRoute view)
     {
         var crumbs = _navService
@@ -186,6 +212,13 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
             // 🔍 Check if we have a historically cached parameter for this parent target view level
             _parameterCache.TryGetValue(targetView, out var cachedContext);
+
+            // 💡 If the user clicked the breadcrumb representing the Mods section, 
+            // redirect the navigation to the active sub-tab route instead!
+            if (targetView == AppRoute.ModsCoordinator || IsModsTab(targetView))
+            {
+                targetView = _activeModRoute;
+            }
 
             // Re-fire navigation targeting the selected level with its original historical parameters intact
             _navService.NavigateTo(targetView, cachedContext);

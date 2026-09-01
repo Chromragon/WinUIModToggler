@@ -190,6 +190,27 @@ public sealed class AppNavigationService
     private void RegisterTransitionMatrix()
     {
         // Custom route overrides can live here if the graph-derived route ever needs a special case.
+
+        // Route overrides for navigating to/from CharacterModDetails via ModsCoordinator
+
+        // From CharacterModDetails to sibling mod tabs within ModsCoordinator
+        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.CharacterMods)] =
+        [
+            new TransitionStep(AppRoute.ModsCoordinator),
+            new TransitionStep(AppRoute.CharacterMods)
+        ];
+
+        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.OtherMods)] =
+        [
+            new TransitionStep(AppRoute.ModsCoordinator),
+            new TransitionStep(AppRoute.OtherMods)
+        ];
+
+        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.UnresolvedMods)] =
+        [
+            new TransitionStep(AppRoute.ModsCoordinator),
+            new TransitionStep(AppRoute.UnresolvedMods)
+        ];
     }
 
     private void RegisterDefaultPresentation()
