@@ -89,20 +89,25 @@ public sealed partial class GameProfileDetailsPage : Page
 
     private void CharacterMods_Click(object sender, RoutedEventArgs e)
     {
-        _navService.NavigateTo(AppRoute.ModsCoordinator, new NavigationContext
+        _navService.NavigateTo(AppRoute.CharacterMods, new NavigationContext
         {
-            GameProfileId = ViewModel.GameProfileId,
-            InitialModsTab = ModsTab.Character
+            GameProfileId = ViewModel.GameProfileId
         });
     }
 
     private void OtherMods_Click(object sender, RoutedEventArgs e)
     {
-
+        _navService.NavigateTo(AppRoute.OtherMods, new NavigationContext
+        {
+            GameProfileId = ViewModel.GameProfileId
+        });
     }
 
     private void UnresolvedMods_Click(object sender, RoutedEventArgs e)
     {
-
+        _navService.NavigateTo(AppRoute.UnresolvedMods, new NavigationContext
+        {
+            GameProfileId = ViewModel.GameProfileId
+        });
     }
 }

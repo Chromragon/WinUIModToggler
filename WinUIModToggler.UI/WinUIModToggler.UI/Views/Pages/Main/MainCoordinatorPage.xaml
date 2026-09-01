@@ -72,7 +72,7 @@
                     </NavigationViewItem>
                 </NavigationView.FooterMenuItems>
 
-                <Frame x:Name="Frame">
+                <Frame x:Name="ContentFrame">
                     <Frame.ContentTransitions>
                         <TransitionCollection>
                             <NavigationThemeTransition />

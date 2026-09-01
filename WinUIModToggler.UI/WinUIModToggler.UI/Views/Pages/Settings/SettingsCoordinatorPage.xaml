@@ -5,7 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    NavigationCacheMode="Required">
+    NavigationCacheMode="Disabled">
 
     <NavigationView
         x:Name="SettingsNavigationView"
@@ -39,6 +39,6 @@
             </NavigationViewItem>
         </NavigationView.MenuItems>
 
-        <Frame x:Name="Frame" />
+        <Frame x:Name="ContentFrame" />
     </NavigationView>
 </Page>

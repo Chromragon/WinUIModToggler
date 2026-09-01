@@ -61,7 +61,11 @@
                             <ItemsControl x:Name="DimensionsControl" ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}" />
+                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+                                            <StackPanel.ChildrenTransitions>
+                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                                            </StackPanel.ChildrenTransitions>
+                                        </StackPanel>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
 

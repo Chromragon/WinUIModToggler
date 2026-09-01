@@ -34,7 +34,8 @@ public partial class DimensionsPageViewModel : ObservableObject
     // ==========================================
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
-    [ObservableProperty] private LoadingState _loadingState = LoadingState.Loading;
+    [ObservableProperty]
+    public partial LoadingState LoadingState { get; set; } = LoadingState.Loading;
     public ObservableCollection<DimensionViewModel> Dimensions { get; } = [];
 
     // ==========================================
@@ -95,24 +96,14 @@ public partial class DimensionsPageViewModel : ObservableObject
 
         foreach (var dimension in currentDimensions)
         {
-            var dimensionVm = DimensionViewModel.Create(
-                dimension.Key,
-                dimension.DisplayName,
-                this
-            );
+            var dimensionVm = CreateDimensionViewModel(dimension.Key, dimension.DisplayName);
 
             if (dimension.Values != null)
             {
                 foreach (var val in dimension.Values)
                 {
-                    var dimensionValueVm = DimensionValueViewModel.Create(
-                        val.Key,
-                        val.DisplayName,
-                        dimensionVm,
-                        this
-                    );
-
-                    dimensionVm.Values.Add(dimensionValueVm);
+                    var valueVm = CreateDimensionValueViewModel(val.Key, val.DisplayName, dimensionVm);
+                    dimensionVm.Values.Add(valueVm);
                 }
             }
 
@@ -123,58 +114,99 @@ public partial class DimensionsPageViewModel : ObservableObject
     }
 
     // ==========================================
+    // 🏗️ Child ViewModel Factories
+    // ==========================================
+    private DimensionViewModel CreateDimensionViewModel(string key, string displayName)
+    {
+        return new DimensionViewModel(
+            key,
+            displayName,
+            addValue: valueName => AddValueToDimension(key, valueName),
+            updateDisplayName: newName => UpdateDimensionName(key, newName),
+            delete: () => RemoveDimension(key),
+            getExistingDimensionNames: () => Dimensions
+                .Where(d => d.Key != key)
+                .Select(d => d.DisplayName)
+        );
+    }
+
+    private DimensionValueViewModel CreateDimensionValueViewModel(
+        string key,
+        string displayName,
+        DimensionViewModel parentDim)
+    {
+        return new DimensionValueViewModel(
+            key,
+            displayName,
+            updateName: newName => UpdateDimensionValueName(parentDim, key, newName),
+            delete: () => RemoveDimensionValue(parentDim, key),
+            getExistingValueNames: () => parentDim.Values
+                .Where(v => v.Key != key)
+                .Select(v => v.DisplayName)
+        );
+    }
+
+    // ==========================================
     // ⚡ Actions
     // ==========================================
     public void AddDimension(string displayName)
     {
         string key = _runtime.AddDimension(GameProfileId, displayName);
-
-        var dimensionVm = DimensionViewModel.Create(
-            key,
-            displayName: displayName,
-            this);
-
-        Dimensions.Add(dimensionVm);
+        Dimensions.Add(CreateDimensionViewModel(key, displayName));
     }
 
-    public void AddValueToDimension(DimensionViewModel dimensionVm, string valueName)
+    private void AddValueToDimension(string dimensionKey, string valueName)
     {
-        var key = _runtime.AddDimensionValue(
-            GameProfileId,
-            dimensionVm.Key,
-            valueName);
+        var parentDim = Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
+        if (parentDim == null) return;
 
-        var valueVm = DimensionValueViewModel.Create(
-            key,
-            valueName,
-            dimensionVm,
-            this);
-
-        dimensionVm.Values.Add(valueVm);
+        var key = _runtime.AddDimensionValue(GameProfileId, dimensionKey, valueName);
+        parentDim.Values.Add(CreateDimensionValueViewModel(key, valueName, parentDim));
     }
 
-    public void UpdateDimensionName(DimensionViewModel dimensionViewModel, string newDisplayName)
+    private void UpdateDimensionName(string dimensionKey, string newDisplayName)
     {
-        dimensionViewModel.DisplayName = newDisplayName;
-        _runtime.UpdateDimension(GameProfileId, dimensionViewModel.Key, newDisplayName);
+        var dimension = Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
+        if (dimension != null)
+        {
+            dimension.DisplayName = newDisplayName;
+        }
+
+        _runtime.UpdateDimension(GameProfileId, dimensionKey, newDisplayName);
     }
 
-    public void RemoveDimension(DimensionViewModel dimensionViewModel)
+    private void RemoveDimension(string dimensionKey)
     {
-        Dimensions.Remove(dimensionViewModel);
-        _runtime.RemoveDimension(GameProfileId, dimensionViewModel.Key);
+        var dimension = Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
+        if (dimension != null)
+        {
+            Dimensions.Remove(dimension);
+        }
+
+        _runtime.RemoveDimension(GameProfileId, dimensionKey);
     }
 
-    public void RemoveDimensionValue(DimensionViewModel parentDim, DimensionValueViewModel targetValue)
+    private void RemoveDimensionValue(DimensionViewModel parentDim, string valueKey)
     {
-        parentDim.Values.Remove(targetValue);
-        _runtime.RemoveDimensionValue(GameProfileId, parentDim.Key, targetValue.Key);
+        var targetValue = parentDim.Values.FirstOrDefault(v => v.Key == valueKey);
+        if (targetValue != null)
+        {
+            parentDim.Values.Remove(targetValue);
+        }
+
+        _runtime.RemoveDimensionValue(GameProfileId, parentDim.Key, valueKey);
     }
 
-    public void UpdateDimensionValueName(DimensionViewModel parentDim, DimensionValueViewModel targetValue, string newName)
+    private void UpdateDimensionValueName(DimensionViewModel parentDim, string valueKey, string newName)
     {
-        targetValue.DisplayName = newName.Trim();
-        _runtime.UpdateDimensionValue(GameProfileId, parentDim.Key, targetValue.Key, targetValue.DisplayName);
+        var cleanName = newName.Trim();
+        var targetValue = parentDim.Values.FirstOrDefault(v => v.Key == valueKey);
+        if (targetValue != null)
+        {
+            targetValue.DisplayName = cleanName;
+        }
+
+        _runtime.UpdateDimensionValue(GameProfileId, parentDim.Key, valueKey, cleanName);
     }
 }
 

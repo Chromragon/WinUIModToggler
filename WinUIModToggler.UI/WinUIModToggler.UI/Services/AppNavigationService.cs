@@ -305,39 +305,53 @@ public sealed class NavigationGraph
             .WithChildren(
                 new NavigationNode(
                     AppRoute.AppSettings,
-                    typeof(AppSettingsPage)).WithChildren(
-                             new NavigationNode(
+                    typeof(AppSettingsPage)),
+                new NavigationNode(
                     AppRoute.GameProfilesCoordinator,
                     typeof(GameProfilesCoordinatorPage))
                     .WithChildren(
                         new NavigationNode(
                             AppRoute.GameProfiles,
-                            typeof(GameProfilesPage)),
-
-                        new NavigationNode(
-                            AppRoute.GameProfileDetails,
-                            typeof(GameProfileDetailsPage))
+                            typeof(GameProfilesPage))
                             .WithChildren(
                                 new NavigationNode(
-                                    AppRoute.Dimensions,
-                                    typeof(DimensionsPage)),
+                                    AppRoute.GameProfileDetails,
+                                    typeof(GameProfileDetailsPage))
+                                    .WithChildren(
+                                        new NavigationNode(
+                                            AppRoute.Dimensions,
+                                            typeof(DimensionsPage)),
 
-                                new NavigationNode(
-                                    AppRoute.Characters,
-                                    typeof(CharactersPage)).WithChildren(
-                                        new NavigationNode(AppRoute.CharacterDetails, typeof(CharacterDetailsPage))
-                                    ),
+                                        new NavigationNode(
+                                            AppRoute.Characters,
+                                            typeof(CharactersPage))
+                                            .WithChildren(
+                                                new NavigationNode(
+                                                    AppRoute.CharacterDetails,
+                                                    typeof(CharacterDetailsPage))
+                                            ),
 
-                                new NavigationNode(
-                                    AppRoute.ModsCoordinator,
-                                    typeof(ModsCoordinatorPage)).WithChildren(
-                                        new NavigationNode(AppRoute.CharacterMods, typeof(CharacterModsPage)).WithChildren(
-                                            new NavigationNode(AppRoute.CharacterModDetails, typeof(CharacterModDetailsPage))
-                                        ),
-                                        new NavigationNode(AppRoute.OtherMods, typeof(OtherModsPage)),
-                                        new NavigationNode(AppRoute.UnresolvedMods, typeof(UnresolvedModsPage))
-                                    )
-                            ))))
+                                        new NavigationNode(
+                                            AppRoute.ModsCoordinator,
+                                            typeof(ModsCoordinatorPage))
+                                            .WithChildren(
+                                                new NavigationNode(
+                                                    AppRoute.CharacterMods,
+                                                    typeof(CharacterModsPage))
+                                                    .WithChildren(
+                                                        new NavigationNode(
+                                                            AppRoute.CharacterModDetails,
+                                                            typeof(CharacterModDetailsPage))
+                                                    ),
+
+                                                new NavigationNode(
+                                                    AppRoute.OtherMods,
+                                                    typeof(OtherModsPage)),
+
+                                                new NavigationNode(
+                                                    AppRoute.UnresolvedMods,
+                                                    typeof(UnresolvedModsPage))
+                                            )))))
     ];
 
     private readonly Dictionary<AppRoute, NavigationNode> _nodes = new();

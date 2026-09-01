@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,7 +17,6 @@ using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
-using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -26,14 +24,13 @@ namespace WinUIModToggler.UI.Views.Pages.Main;
 
 public sealed partial class BrowsePage : Page
 {
-    private readonly AppNavigationService _navigationService;
     private bool _isPointerOverSidebar;
 
     private readonly Subject<ScrollDirection> _scrollIntentSubject = new();
     private readonly Subject<double> _sectionScrollIntentSubject = new();
 
-    private CompositeDisposable _disposables;
-    private CompositeDisposable _sectionTrackingDisposables;
+    private CompositeDisposable? _disposables;
+    private CompositeDisposable? _sectionTrackingDisposables;
     public BrowsePageViewModel ViewModel { get; }
 
     private static readonly BrowseGridLayout GridLayout = new(
@@ -46,18 +43,11 @@ public sealed partial class BrowsePage : Page
     public BrowsePage()
     {
         ViewModel = App.Services.GetRequiredService<BrowsePageViewModel>();
-        _navigationService = App.Services.GetRequiredService<AppNavigationService>();
 
         InitializeComponent();
 
         Loaded += BrowsePage_Loaded;
         Unloaded += BrowsePage_Unloaded;
-    }
-
-    protected override void OnNavigatedTo(NavigationEventArgs e)
-    {
-        base.OnNavigatedTo(e);
-        _navigationService.NotifyPageReady(AppRoute.Browse);
     }
 
     private void BrowsePage_Loaded(object sender, RoutedEventArgs e)
@@ -142,8 +132,8 @@ public sealed partial class BrowsePage : Page
 
     private void BrowsePage_Unloaded(object sender, RoutedEventArgs e)
     {
-        _disposables.Dispose();
-        _sectionTrackingDisposables.Dispose();
+        _disposables!.Dispose();
+        _sectionTrackingDisposables!.Dispose();
     }
 
     private IDisposable StartSectionTracking(

@@ -22,6 +22,10 @@
                             HorizontalAlignment="Stretch"
                             Spacing="{StaticResource SettingsCardSpacing}">
 
+                            <StackPanel.ChildrenTransitions>
+                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                            </StackPanel.ChildrenTransitions>
+
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
                             <toolkitControls:SettingsCard
@@ -71,6 +75,7 @@
                                 Description="Marks which outfit variant is treated as the character's base appearance for UI presentation"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE734;}">
                                 <ComboBox
+                                    behaviors:CursorFix.Enabled="True"
                                     Width="200"
                                     DisplayMemberPath="Label"
                                     PlaceholderText="Unselected"
@@ -176,7 +181,11 @@
                             <ItemsControl ItemsSource="{x:Bind ViewModel.Outfits, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}"/>
+                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+                                            <StackPanel.ChildrenTransitions>
+                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                                            </StackPanel.ChildrenTransitions>
+                                        </StackPanel>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
 

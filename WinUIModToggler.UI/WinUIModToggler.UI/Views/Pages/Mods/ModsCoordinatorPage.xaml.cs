@@ -5,28 +5,43 @@ using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
+using WinUIModToggler.UI.Services;
 
 namespace WinUIModToggler.UI.Views.Pages.Mods;
 
 public sealed partial class ModsCoordinatorPage : Page
 {
-    private readonly Dictionary<ModsTab, Type> _tabPages = new()
-    {
-        { ModsTab.Character, typeof(CharacterModsPage) },
-        { ModsTab.Other, typeof(OtherModsPage) },
-        { ModsTab.Unresolved, typeof(UnresolvedModsPage) }
-    };
-
     public ModsPageViewModel ViewModel { get; }
+    private AppNavigationService NavService { get; }
+    private static readonly NavigationMap NavigationMap = new(
+        new Dictionary<AppRoute, string>
+        {
+            [AppRoute.CharacterMods] = "Character",
+            [AppRoute.OtherMods] = "Other",
+            [AppRoute.UnresolvedMods] = "Unresolved"
+        });
+
+    private IDisposable? _navigationSubscription;
 
     public ModsCoordinatorPage()
     {
         ViewModel = App.Services.GetRequiredService<ModsPageViewModel>();
+        NavService = App.Services.GetRequiredService<AppNavigationService>();
 
         InitializeComponent();
 
-        Unloaded += ModsPage_Unloaded;
+        Unloaded += ModsCoordinatorPage_Unloaded;
+        ContentFrame.Navigated += ContentFrame_Navigated;
+    }
+
+    private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        if (NavService.GetViewFromPageType(e.SourcePageType) is AppRoute loadedView)
+        {
+            NavService.NotifyPageReady(loadedView);
+        }
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -38,53 +53,89 @@ public sealed partial class ModsCoordinatorPage : Page
 
         ViewModel.Initialize(context.GameProfileId);
 
-        NavigateToTab(context.InitialModsTab);
+        SubscribeToNavigation();
     }
 
-    private void ModsPage_Unloaded(object? sender, RoutedEventArgs e)
+    private void ModsCoordinatorPage_Unloaded(
+        object sender,
+        RoutedEventArgs e)
     {
+        _navigationSubscription?.Dispose();
+        _navigationSubscription = null;
+
         ViewModel.Dispose();
+    }
+
+    private void SubscribeToNavigation()
+    {
+        _navigationSubscription?.Dispose();
+
+        _navigationSubscription = NavService.ActionFired
+            .WhereTargetBelongsTo(NavigationMap.Routes)
+            .ObserveOnWinUI()
+            .Subscribe(HandleNavigation);
+    }
+
+    private void HandleNavigation(NavigationAction action)
+    {
+        NavigateToInnerView(action.Target, action.Payload);
+    }
+
+    private void NavigateToInnerView(
+        AppRoute route,
+        object? parameter)
+    {
+        SyncNavigationSelection(route);
+
+        var pageType = NavService.GetPageType(route);
+
+        if (ContentFrame.CurrentSourcePageType == pageType)
+        {
+            NavService.NotifyPageReady(route);
+            return;
+        }
+
+        ContentFrame.Navigate(
+            pageType,
+            parameter);
+    }
+
+    private void SyncNavigationSelection(AppRoute route)
+    {
+        var tag = NavigationMap.GetTag(route);
+
+        var targetItem = nvSample.MenuItems
+            .OfType<NavigationViewItem>()
+            .FirstOrDefault(
+                item => item.Tag?.ToString() == tag);
+
+        if (targetItem is not null &&
+            nvSample.SelectedItem != targetItem)
+        {
+            nvSample.SelectedItem = targetItem;
+        }
     }
 
     private void NavigationView_SelectionChanged(
         NavigationView sender,
         NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer is not NavigationViewItem item)
-            return;
-
-        if (!Enum.TryParse<ModsTab>(item.Tag?.ToString(), out var tab))
-            return;
-
-        NavigateToTab(tab);
-    }
-
-    private void NavigateToTab(ModsTab tab)
-    {
-        var pageType = _tabPages[tab];
-
-        if (ContentFrame.CurrentSourcePageType != pageType)
+        if (args.SelectedItemContainer is not NavigationViewItem item ||
+            item.Tag is not string tag)
         {
-            ContentFrame.Navigate(
-                pageType,
-                new NavigationContext
-                {
-                    GameProfileId = ViewModel.GameProfileId
-                });
+            return;
         }
 
-        SelectNavigationItem(tab);
-    }
+        var route = NavigationMap.GetRoute(tag);
 
-    private void SelectNavigationItem(ModsTab tab)
-    {
-        foreach (var item in nvSample.MenuItems.OfType<NavigationViewItem>())
-        {
-            if (item.Tag?.ToString() == tab.ToString())
+        if (NavService.CurrentView == route)
+            return;
+
+        NavService.NavigateTo(
+            route,
+            new NavigationContext
             {
-                nvSample.SelectedItem = item;
-                break;
-            }
-        }
+                GameProfileId = ViewModel.GameProfileId
+            });
     }
 }

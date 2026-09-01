@@ -1,11 +1,11 @@
 <Page
-    x:Class="WinUIModToggler.UI.Views.Pages.GameProfiles.CharacterModDetailsPage"
+    x:Class="WinUIModToggler.UI.Views.Pages.Mods.CharacterModDetailsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:modManagementControls="using:WinUIModToggler.UI.Views.Controls.ModManagement"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:modManagementControls="using:WinUIModToggler.UI.Views.Controls.ModManagement"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     xmlns:uiPrimitivesModels="using:WinUIModToggler.UIPrimitives.Models"
@@ -15,15 +15,16 @@
     <Grid Margin="0,8,0,0">
         <ScrollViewer>
             <Grid Padding="24,0,24,24">
-
                 <toolkitControls:SwitchPresenter TargetType="uiPrimitivesModels:LoadingState" Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
-
                     <toolkitControls:Case Value="Success">
-
                         <StackPanel
                             HorizontalAlignment="Stretch"
                             MaxWidth="1064"
                             Spacing="{StaticResource SettingsCardSpacing}">
+                            
+                            <StackPanel.ChildrenTransitions>
+                                <RepositionThemeTransition IsStaggeringEnabled="False" />
+                            </StackPanel.ChildrenTransitions>
 
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
@@ -45,15 +46,11 @@
                                         Height="32"
                                         Padding="0"
                                         Style="{ThemeResource DefaultButtonStyle}">
-
                                         <FontIcon FontSize="14" Glyph="&#xE712;" />
 
                                         <Button.Resources>
-
                                             <Flyout x:Name="RenameModFlyout" Placement="BottomEdgeAlignedRight">
-
                                                 <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-
                                                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Rename Mod" />
 
                                                     <TextBox Header="New Mod Name" Text="{x:Bind ViewModel.RenameModForm.Fields.ModName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -70,37 +67,27 @@
                                                         HorizontalAlignment="Right"
                                                         IsEnabled="{x:Bind ViewModel.RenameModForm.IsValid, Mode=OneWay}"
                                                         Style="{StaticResource AccentButtonStyle}" />
-
                                                 </StackPanel>
-
                                             </Flyout>
-
                                         </Button.Resources>
 
                                         <Button.Flyout>
-
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-
                                                 <MenuFlyoutItem
                                                     Click="RenameMod_Click"
                                                     Icon="{toolkitWinUI:FontIcon Glyph=&#xE70F;}"
                                                     Text="Rename..." />
-
                                             </MenuFlyout>
-
                                         </Button.Flyout>
-
                                     </Button>
-
                                 </StackPanel>
-
                             </toolkitControls:SettingsCard>
 
                             <toolkitControls:SettingsCard
                                 Description="Optional author information used to identify the creator of this mod"
                                 Header="Author"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE77B;}">
-
+                                
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="12"
@@ -118,7 +105,6 @@
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                 Text="Unspecified" />
                                         </toolkitControls:Case>
-
                                     </toolkitControls:SwitchPresenter>
 
                                     <Button
@@ -131,11 +117,8 @@
                                         <FontIcon FontSize="14" Glyph="&#xE712;" />
 
                                         <Button.Resources>
-
                                             <Flyout x:Name="EditAuthorFlyout" Placement="BottomEdgeAlignedRight">
-
                                                 <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-
                                                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Author" />
 
                                                     <TextBox
@@ -155,15 +138,11 @@
                                                         HorizontalAlignment="Right"
                                                         IsEnabled="{x:Bind ViewModel.EditAuthorForm.IsValid, Mode=OneWay}"
                                                         Style="{StaticResource AccentButtonStyle}" />
-
                                                 </StackPanel>
-
                                             </Flyout>
-
                                         </Button.Resources>
 
                                         <Button.Flyout>
-
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
 
                                                 <MenuFlyoutItem
@@ -175,16 +154,12 @@
                                                     Click="RemoveAuthor_Click"
                                                     Icon="{toolkitWinUI:FontIcon Glyph=&#xE74D;}"
                                                     Text="Remove"
-                                                    Visibility="{x:Bind ViewModel.HasAuthor, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    Visibility="{x:Bind ViewModel.HasAuthor, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
 
                                             </MenuFlyout>
-
                                         </Button.Flyout>
-
                                     </Button>
-
                                 </StackPanel>
-
                             </toolkitControls:SettingsCard>
 
                             <toolkitControls:SettingsCard
@@ -198,29 +173,23 @@
                                     VerticalAlignment="Center">
 
                                     <Border Width="40" Height="40">
-
                                         <Image Source="{x:Bind ViewModel.TargetCharacterIconPath, Mode=OneWay}" Stretch="UniformToFill" />
-
                                     </Border>
 
                                     <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.TargetDisplayName, Mode=OneWay}" />
-
                                 </StackPanel>
-
                             </toolkitControls:SettingsCard>
 
                             <toolkitControls:SettingsCard
                                 Description="The version reported for this mod"
                                 Header="Version"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE823;}">
-
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="12"
                                     VerticalAlignment="Center">
 
                                     <toolkitControls:SwitchPresenter TargetType="x:Boolean" Value="{x:Bind ViewModel.HasVersion, Mode=OneWay}">
-
                                         <toolkitControls:Case Value="True">
                                             <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.Version, Mode=OneWay}" />
                                         </toolkitControls:Case>
@@ -231,7 +200,6 @@
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                 Text="Unspecified" />
                                         </toolkitControls:Case>
-
                                     </toolkitControls:SwitchPresenter>
 
                                     <Button
@@ -244,11 +212,8 @@
                                         <FontIcon FontSize="14" Glyph="&#xE712;" />
 
                                         <Button.Resources>
-
                                             <Flyout x:Name="EditVersionFlyout" Placement="BottomEdgeAlignedRight">
-
                                                 <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-
                                                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Version" />
 
                                                     <TextBox
@@ -268,17 +233,12 @@
                                                         HorizontalAlignment="Right"
                                                         IsEnabled="{x:Bind ViewModel.EditVersionForm.IsValid, Mode=OneWay}"
                                                         Style="{StaticResource AccentButtonStyle}" />
-
                                                 </StackPanel>
-
                                             </Flyout>
-
                                         </Button.Resources>
 
                                         <Button.Flyout>
-
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-
                                                 <MenuFlyoutItem
                                                     Click="EditVersion_Click"
                                                     Icon="{toolkitWinUI:FontIcon Glyph=&#xE70F;}"
@@ -288,16 +248,11 @@
                                                     Click="RemoveVersion_Click"
                                                     Icon="{toolkitWinUI:FontIcon Glyph=&#xE74D;}"
                                                     Text="Remove"
-                                                    Visibility="{x:Bind ViewModel.HasVersion, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-
+                                                    Visibility="{x:Bind ViewModel.HasVersion, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
                                             </MenuFlyout>
-
                                         </Button.Flyout>
-
                                     </Button>
-
                                 </StackPanel>
-
                             </toolkitControls:SettingsCard>
 
                             <modManagementControls:ModLinksCard ViewModel="{x:Bind ViewModel.ModLinks, Mode=OneWay}" />
@@ -307,11 +262,8 @@
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Keybinds" />
 
                         </StackPanel>
-
                     </toolkitControls:Case>
-
                 </toolkitControls:SwitchPresenter>
-
             </Grid>
         </ScrollViewer>
     </Grid>

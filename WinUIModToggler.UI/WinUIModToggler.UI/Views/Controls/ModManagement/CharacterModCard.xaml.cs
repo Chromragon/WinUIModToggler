@@ -1,6 +1,7 @@
 using CommunityToolkit.WinUI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
-using System.Diagnostics;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.ViewModels.ModManagement;
 
@@ -8,8 +9,13 @@ namespace WinUIModToggler.UI.Views.Controls.ModManagement;
 
 public sealed partial class CharacterModCard : SettingsCard
 {
+    private readonly CharacterIconService _characterIconService;
+
     public CharacterModCard()
     {
+        _characterIconService =
+            App.Services.GetRequiredService<CharacterIconService>();
+
         InitializeComponent();
     }
 
@@ -24,7 +30,6 @@ public sealed partial class CharacterModCard : SettingsCard
                 ModName.Text = string.Empty;
                 ModDescription.Text = string.Empty;
                 CharacterIcon.Visibility = Visibility.Collapsed;
-                SwitchPresenter.Value = false;
                 break;
 
             case 1:
@@ -37,21 +42,17 @@ public sealed partial class CharacterModCard : SettingsCard
                 // Phase 2: Attach the cached portrait.
                 // This only swaps an existing BitmapImage reference—no disk I/O or
                 // decoding occurs here. Reveal the image once WinUI reports it is ready.
+                var imageResource = _characterIconService.Get(viewModel.IconPath);
 
-                // TODO
-                //var icon = viewModel.ResolveIcon();
+                if (imageResource is not null)
+                {
+                    CharacterIcon.Source = imageResource.Image;
 
-                //if (icon is not null)
-                //{
-                //    CharacterIcon.Source = icon.Image;
-
-                //    icon.InvokeWhenLoaded(() =>
-                //    {
-                //        CharacterIcon.Visibility = Visibility.Visible;
-                //    });
-                //}
-
-                SwitchPresenter.Value = true;
+                    imageResource.InvokeWhenLoaded(() =>
+                    {
+                        CharacterIcon.Visibility = Visibility.Visible;
+                    });
+                }
                 break;
         }
     }

@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +12,7 @@ namespace WinUIModToggler.UI.Views.Pages.Settings;
 
 public sealed partial class SettingsCoordinatorPage : Page
 {
+    public AppNavigationService NavService { get; }
     private static readonly NavigationMap NavigationMap = new(
         new Dictionary<AppRoute, string>
         {
@@ -22,24 +22,28 @@ public sealed partial class SettingsCoordinatorPage : Page
 
     private IDisposable? _navigationSubscription;
 
-    public AppNavigationService NavService { get; }
-
     public SettingsCoordinatorPage()
     {
         NavService = App.Services.GetRequiredService<AppNavigationService>();
 
         InitializeComponent();
 
+        Loaded += SettingsCoordinatorPage_Loaded;
         Unloaded += SettingsCoordinatorPage_Unloaded;
+        ContentFrame.Navigated += ContentFrame_Navigated;
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    private void ContentFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
-        base.OnNavigatedTo(e);
+        if (NavService.GetViewFromPageType(e.SourcePageType) is AppRoute loadedView)
+        {
+            NavService.NotifyPageReady(loadedView);
+        }
+    }
 
+    private void SettingsCoordinatorPage_Loaded(object sender, RoutedEventArgs e)
+    {
         SubscribeToNavigation();
-
-        NavService.NotifyPageReady(AppRoute.SettingsCoordinator);
     }
 
     private void SettingsCoordinatorPage_Unloaded(
@@ -63,7 +67,7 @@ public sealed partial class SettingsCoordinatorPage : Page
 
                 var pageType = NavService.GetPageType(action.Target);
 
-                Frame.Navigate(
+                ContentFrame.Navigate(
                     pageType,
                     action.Payload);
             });
@@ -94,8 +98,8 @@ public sealed partial class SettingsCoordinatorPage : Page
     }
 
     private void SettingsNavigationView_SelectionChanged(
-    NavigationView sender,
-    NavigationViewSelectionChangedEventArgs args)
+        NavigationView sender,
+        NavigationViewSelectionChangedEventArgs args)
     {
         if (args.SelectedItemContainer is not NavigationViewItem item ||
             item.Tag is not string tag)

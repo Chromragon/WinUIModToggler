@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +18,8 @@ public sealed partial class MainCoordinatorPage : Page
 {
     public MainPageViewModel ViewModel { get; }
 
+    public AppNavigationService NavService { get; }
+
     private static readonly NavigationMap NavigationMap = new(
         new Dictionary<AppRoute, string>
         {
@@ -28,12 +31,9 @@ public sealed partial class MainCoordinatorPage : Page
 
     private static readonly Dictionary<AppRoute, AppRoute> RouteRedirects = new()
     {
-        [AppRoute.SettingsCoordinator] = AppRoute.AppSettings
+        [AppRoute.SettingsCoordinator] = AppRoute.GameProfiles
     };
-
     private IDisposable? _navigationSubscription;
-
-    public AppNavigationService NavService { get; }
 
     public MainCoordinatorPage()
     {
@@ -44,6 +44,15 @@ public sealed partial class MainCoordinatorPage : Page
 
         Loaded += MainCoordinatorPage_Loaded;
         Unloaded += MainCoordinatorPage_Unloaded;
+        ContentFrame.Navigated += ContentFrame_Navigated;
+    }
+
+    private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        if (NavService.GetViewFromPageType(e.SourcePageType) is AppRoute loadedView)
+        {
+            NavService.NotifyPageReady(loadedView);
+        }
     }
 
     private async void MainCoordinatorPage_Loaded(
@@ -71,7 +80,7 @@ public sealed partial class MainCoordinatorPage : Page
 
         storyboard.Begin();
 
-        Frame.Navigate(NavService.GetPageType(AppRoute.Browse));
+        ContentFrame.Navigate(NavService.GetPageType(AppRoute.Browse));
         SyncNavigationSelection(AppRoute.Browse);
 
         SubscribeToNavigation();
@@ -101,7 +110,7 @@ public sealed partial class MainCoordinatorPage : Page
 
         var pageType = NavService.GetPageType(action.Target);
 
-        Frame.Navigate(
+        ContentFrame.Navigate(
             pageType,
             action.Payload);
     }

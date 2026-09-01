@@ -43,23 +43,20 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
         ContentFrame.Navigated += ShellFrame_Navigated;
         BreadcrumbHeader.ItemClicked += BreadcrumbHeader_ItemClicked;
+        Loaded += GameProfilesCoordinatorPage_Loaded;
         Unloaded += GameProfilesCoordinatorPage_Unloaded;
+    }
+
+    private void GameProfilesCoordinatorPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        SubscribeToNavigation();
+        SubscribeToPresentationUpdates();
     }
 
     private void GameProfilesCoordinatorPage_Unloaded(object? sender, RoutedEventArgs e)
     {
         _navigationSubscription?.Dispose();
         _presentationSubscription?.Dispose();
-    }
-
-    protected override void OnNavigatedTo(NavigationEventArgs e)
-    {
-        base.OnNavigatedTo(e);
-
-        SubscribeToNavigation();
-        SubscribeToPresentationUpdates();
-
-        _navService.NotifyPageReady(AppRoute.GameProfilesCoordinator);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -100,23 +97,12 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     NavigationPresentationUpdate update)
     {
         if (ContentFrame.CurrentSourcePageType is not Type currentPageType)
-        {
             return;
-        }
 
         if (_navService.GetViewFromPageType(currentPageType) is not AppRoute currentView)
-        {
             return;
-        }
 
-        var activePath = _navService
-            .GetPath(currentView)
-            .Select(node => node.View);
-
-        if (activePath.Contains(update.View))
-        {
-            UpdateBreadcrumbs(currentView);
-        }
+        UpdateBreadcrumbs(currentView);
     }
 
     private void NavigateToInnerView(AppRoute target, object? parameter)
@@ -172,16 +158,13 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
     private void UpdateBreadcrumbs(AppRoute view)
     {
-        var pathNodes = _navService.GetPath(view);
-        var crumbs = new List<string>();
-
-        foreach (var node in pathNodes)
-        {
-            if (node.View == AppRoute.SettingsCoordinator || node.View == AppRoute.GameProfilesCoordinator) continue;
-
-            string displayLabel = _navService.GetPresentation(node.View).Label ?? node.View.ToString();
-            crumbs.Add(displayLabel);
-        }
+        var crumbs = _navService
+            .GetPath(view)
+            .Where(node => NavigationMap.Routes.Contains(node.View))
+            .Select(node =>
+                _navService.GetPresentation(node.View).Label
+                ?? node.View.ToString())
+            .ToList();
 
         BreadcrumbHeader.ItemsSource = crumbs;
     }

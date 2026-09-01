@@ -4,70 +4,70 @@ using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.Dimensions;
 
-public partial class DimensionValueViewModel : ObservableObject
+public sealed partial class DimensionValueViewModel : ObservableObject
 {
+    // ==========================================
+    // 🔑 Domain Identity
+    // ==========================================
+    public string Key { get; }
+
     // ==========================================
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
-    [ObservableProperty] private string _key = string.Empty;
-    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty]
+    public partial string DisplayName { get; set; }
 
     // ==========================================
     // 🧪 Validation & Form Infrastructure
     // ==========================================
-    public FormGroup<EditDimensionValueFields, Unit> EditForm { get; private set; } = default!;
+    public FormGroup<EditDimensionValueFields, Unit> EditForm { get; }
 
     // ==========================================
     // ⚡ Actions
     // ==========================================
-    public Action<string> UpdateName { get; private set; } = default!;
-    public Action Delete { get; private set; } = default!;
+    public Action<string> UpdateName { get; }
+
+    public Action Delete { get; }
 
     // ==========================================
-    // 🏗️ Lifecycle Factory & Initialization
+    // 🏗️ Construction & Form Initialization
     // ==========================================
-    public static DimensionValueViewModel Create(
+    public DimensionValueViewModel(
         string key,
         string displayName,
-        DimensionViewModel parentDim,
-        DimensionsPageViewModel parentVm)
+        Action<string> updateName,
+        Action delete,
+        Func<IEnumerable<string>> getExistingValueNames)
     {
-        var instance = new DimensionValueViewModel
+        Key = key;
+        DisplayName = displayName;
+
+        UpdateName = updateName;
+        Delete = delete;
+
+        var editFields = new EditDimensionValueFields
         {
-            Key = key,
-            DisplayName = displayName
+            ValueName = new FormField<string>(
+                displayName,
+                Validators.Required("Value name cannot be blank."),
+                Validators.NoLeadingOrTrailingSpaces(
+                    "Value name cannot start or end with spaces."),
+                Validators.Unique(
+                    () => getExistingValueNames()
+                        .Where(name => name != DisplayName),
+                    "This value already exists in this dimension."))
         };
 
-        instance.UpdateName = (newName) =>
-            parentVm.UpdateDimensionValueName(parentDim, instance, newName);
-
-        instance.Delete = () =>
-            parentVm.RemoveDimensionValue(parentDim, instance);
-
-        instance.EditForm = FormGroup
-            .Create(new EditDimensionValueFields
-            {
-                ValueName = new FormField<string>(
-                    displayName,
-                    Validators.Required("Value name cannot be blank."),
-                    Validators.NoLeadingOrTrailingSpaces(
-                        "Value name cannot start or end with spaces."),
-                    Validators.Unique(
-                        () => parentDim.Values
-                            .Where(v => v != instance)
-                            .Select(v => v.DisplayName),
-                        "This value already exists in this dimension."))
-            })
+        EditForm = FormGroup
+            .Create(editFields)
             .OnSubmit(fields =>
             {
-                instance.UpdateName(fields.ValueName.Value);
+                UpdateName(fields.ValueName.Value);
                 return Task.CompletedTask;
             })
             .AcceptChangesOnSubmit()
             .ResetOnSubmit()
             .Build();
-
-        return instance;
     }
 }
 

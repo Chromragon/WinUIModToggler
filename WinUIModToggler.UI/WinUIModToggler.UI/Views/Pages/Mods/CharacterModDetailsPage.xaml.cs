@@ -6,7 +6,7 @@ using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels.ModManagement;
 
-namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
+namespace WinUIModToggler.UI.Views.Pages.Mods;
 
 public sealed partial class CharacterModDetailsPage : Page
 {

@@ -29,11 +29,5 @@ namespace WinUIModToggler.UI.Views.Pages.Main
         {
             InitializeComponent();
         }
-
-        protected override void OnNavigatedTo(NavigationEventArgs e)
-        {
-            base.OnNavigatedTo(e);
-            App.Services.GetRequiredService<AppNavigationService>().NotifyPageReady(AppRoute.Browse);
-        }
     }
 }

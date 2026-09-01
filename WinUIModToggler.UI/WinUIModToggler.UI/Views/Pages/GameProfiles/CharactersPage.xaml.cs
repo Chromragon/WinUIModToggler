@@ -42,11 +42,6 @@ public sealed partial class CharactersPage : Page
         ViewModel.Dispose();
     }
 
-    ~CharactersPage()
-    {
-        System.Diagnostics.Debug.WriteLine("[GC CHECK] *** CharactersPage FINALIZED ***");
-    }
-
     private void ListView_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         ListViewVirtualizationHelper.ProcessPhasedUpdate<CharacterListItemViewModel, CharacterCard>(

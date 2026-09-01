@@ -5,78 +5,69 @@ using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.Dimensions;
 
-public partial class DimensionViewModel : ObservableObject
+public sealed partial class DimensionViewModel : ObservableObject
 {
+    // ==========================================
+    // 🔑 Domain Identity
+    // ==========================================
+    public string Key { get; }
+
     // ==========================================
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
-    [ObservableProperty] private string _key = string.Empty;
-    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty]
+    public partial string DisplayName { get; set; }
 
     public ObservableCollection<DimensionValueViewModel> Values { get; } = [];
 
     // ==========================================
     // 🧪 Validation & Form Infrastructure
     // ==========================================
-    public FormGroup<AddDimensionValueFields, Unit> AddValueForm { get; private set; } = default!;
-    public FormGroup<EditDimensionFields, Unit> EditDisplayNameForm { get; private set; } = default!;
+    public FormGroup<AddDimensionValueFields, Unit> AddValueForm { get; }
+
+    public FormGroup<EditDimensionFields, Unit> EditDisplayNameForm { get; }
 
     // ==========================================
     // ⚡ Actions
     // ==========================================
-    public Action<string> AddValue { get; private set; } = default!;
-    public Action<string> UpdateDisplayName { get; private set; } = default!;
-    public Action Delete { get; private set; } = default!;
+    public Action<string> AddValue { get; }
+
+    public Action<string> UpdateDisplayName { get; }
+
+    public Action Delete { get; }
 
     // ==========================================
-    // 🏗️ Lifecycle Factory & Initialization
+    // 🏗️ Construction & Form Initialization
     // ==========================================
-    private DimensionViewModel() { }
-
-    public static DimensionViewModel Create(
+    public DimensionViewModel(
         string key,
         string displayName,
-        DimensionsPageViewModel parentVm)
+        Action<string> addValue,
+        Action<string> updateDisplayName,
+        Action delete,
+        Func<IEnumerable<string>> getExistingDimensionNames)
     {
-        var instance = new DimensionViewModel
+        Key = key;
+        DisplayName = displayName;
+
+        AddValue = addValue;
+        UpdateDisplayName = updateDisplayName;
+        Delete = delete;
+
+        var addValueFields = new AddDimensionValueFields
         {
-            Key = key,
-            DisplayName = displayName
+            ValueName = new FormField<string>(
+                string.Empty,
+                Validators.Required("Name cannot be blank."),
+                Validators.NoLeadingOrTrailingSpaces(
+                    "Name cannot start or end with spaces."),
+                Validators.Unique(
+                    () => Values.Select(v => v.DisplayName),
+                    "Name must be unique."))
         };
 
-        Func<DimensionViewModel, IEnumerable<string>> getExistingNames = dm =>
-            parentVm.Dimensions
-                .Where(d => d != dm)
-                .Select(d => d.DisplayName);
-
-        instance.AddValue = name =>
-            parentVm.AddValueToDimension(instance, name);
-
-        instance.UpdateDisplayName = name =>
-            parentVm.UpdateDimensionName(instance, name);
-
-        instance.Delete = () =>
-            parentVm.RemoveDimension(instance);
-
-        instance.InitializeForms(getExistingNames);
-
-        return instance;
-    }
-
-    private void InitializeForms(Func<DimensionViewModel, IEnumerable<string>> getExistingNames)
-    {
         AddValueForm = FormGroup
-            .Create(new AddDimensionValueFields
-            {
-                ValueName = new FormField<string>(
-                    string.Empty,
-                    Validators.Required("Name cannot be blank."),
-                    Validators.NoLeadingOrTrailingSpaces(
-                        "Name cannot start or end with spaces."),
-                    Validators.Unique(
-                        () => Values.Select(v => v.DisplayName),
-                        "Name must be unique."))
-            })
+            .Create(addValueFields)
             .OnSubmit(fields =>
             {
                 AddValue(fields.ValueName.Value);
@@ -85,18 +76,21 @@ public partial class DimensionViewModel : ObservableObject
             .ResetOnSubmit()
             .Build();
 
+        var editFields = new EditDimensionFields
+        {
+            DisplayName = new FormField<string>(
+                displayName,
+                Validators.Required("Dimension name cannot be blank."),
+                Validators.NoLeadingOrTrailingSpaces(
+                    "Dimension name cannot start or end with spaces."),
+                Validators.Unique(
+                    () => getExistingDimensionNames()
+                        .Where(name => name != DisplayName),
+                    "Dimension name must be unique."))
+        };
+
         EditDisplayNameForm = FormGroup
-            .Create(new EditDimensionFields
-            {
-                DisplayName = new FormField<string>(
-                    DisplayName,
-                    Validators.Required("Dimension name cannot be blank."),
-                    Validators.NoLeadingOrTrailingSpaces(
-                        "Dimension name cannot start or end with spaces."),
-                    Validators.Unique(
-                        () => getExistingNames(this),
-                        "Dimension name must be unique."))
-            })
+            .Create(editFields)
             .OnSubmit(fields =>
             {
                 UpdateDisplayName(fields.DisplayName.Value);
