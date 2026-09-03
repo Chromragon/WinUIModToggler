@@ -1,7 +1,10 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
+
+[GeneratedBindableCustomProperty]
 public sealed partial class ModCardViewModel : ObservableObject
 {
     private readonly CharacterResolvedMod _model;
@@ -15,10 +18,14 @@ public sealed partial class ModCardViewModel : ObservableObject
         _runtime = runtime;
 
         IsDisabled = model.Mod.IsDisabled;
+        IsEnabled = !_model.Mod.IsDisabled;
 
         PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
+
+        ModNameTruncated = Truncate(model.Mod.ModName, 36);
     }
 
+    public string ModNameTruncated { get; }
     public string FolderName => _model.Mod.FolderName;
     public string ModName => _model.Mod.ModName ?? _model.Mod.FolderName;
     public string Author => _model.Mod.Author ?? "Unknown";
@@ -28,9 +35,14 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string OutfitVariant => _model.TargetInfo.OutfitVariant.DisplayName;
     public string CharacterKey => _model.TargetInfo.Character.Key;
     public List<string> PreviewImagePaths = [];
+    public CardStyle DefaultCardStyle =>
+    _runtime.GetCardStyles()["Default"];
 
     [ObservableProperty]
     public partial bool IsDisabled { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsEnabled { get; private set; }
 
     public async Task ToggleModStateAsync()
     {
@@ -44,6 +56,7 @@ public sealed partial class ModCardViewModel : ObservableObject
         PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
 
         IsDisabled = _model.Mod.IsDisabled;
+        IsEnabled = !_model.Mod.IsDisabled;
     }
 
     public async Task<Result> ReplacePreviewImageAsync(
@@ -96,5 +109,19 @@ public sealed partial class ModCardViewModel : ObservableObject
         }
 
         return result;
+    }
+
+    private static string Truncate(string value, int maxLength)
+    {
+        if (value.Length <= maxLength)
+            return value;
+
+        var truncated = value[..maxLength];
+        var lastSpace = truncated.LastIndexOf(' ');
+
+        if (lastSpace > 0)
+            truncated = truncated[..lastSpace];
+
+        return $"{truncated}…";
     }
 }

@@ -1,9 +1,12 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.Utilities;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
@@ -11,6 +14,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 public sealed partial class ModCard : UserControl
 {
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel;
+    private bool _cardStyleLoaded = false;
 
     public ModCard()
     {
@@ -42,6 +46,8 @@ public sealed partial class ModCard : UserControl
         DataContextChangedEventArgs args)
     {
         UpdateVisualState();
+
+        UpdateActivationState(useTransitions: false);
     }
 
     private void UpdateVisualState()
@@ -56,12 +62,32 @@ public sealed partial class ModCard : UserControl
         PreviewFlipView.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
         FallbackLayer.Visibility = hasPreview ? Visibility.Collapsed : Visibility.Visible;
 
-        ModNameLabel.Text = ViewModel.ModName;
-        AuthorLabel.Text = ViewModel.Author ?? "Unknown";
-        CharacterLabel.Text = ViewModel.CharacterDisplayName;
-        BadgeLabel.Text = ViewModel.IsDisabled ? "DISABLED" : "ENABLED";
+        //ModNameLabel.Text = ViewModel.ModName;
+        //AuthorLabel.Text = ViewModel.Author ?? "Unknown";
+        //CharacterLabel.Text = ViewModel.CharacterDisplayName;
+        //BadgeLabel.Text = ViewModel.IsDisabled ? "DISABLED" : "ENABLED";
 
+        if (_cardStyleLoaded is false)
+        {
+            LoadCardStyle();
+            _cardStyleLoaded = true;
+        }
+
+        OverlayLayer.DataContext = ViewModel;
+
+ 
         UpdatePreviewNavigationButtons();
+    }
+
+    private void LoadCardStyle()
+    {
+        var style = ViewModel?.DefaultCardStyle;
+        if (style is null)
+            return;
+
+        var _styleService = App.Services.GetRequiredService<CardStyleService>();
+        OverlayLayer.Content = _styleService.LoadLayer(style.OverlayPath, style);
+        PlaceholderLayer.Content = _styleService.LoadLayer(style.PlaceholderPath, style);
     }
 
     // ==========================================
@@ -80,6 +106,9 @@ public sealed partial class ModCard : UserControl
             {
                 // Route the command cleanly straight down into the ViewModel gateway
                 await ViewModel.ToggleModStateAsync();
+
+                UpdateActivationState(useTransitions: false);
+
                 //UpdateVisualState();
             }
             finally
@@ -87,6 +116,26 @@ public sealed partial class ModCard : UserControl
                 IsHitTestVisible = true;
             }
         }
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Adjust "IsEnabled" to whatever property name your ViewModel uses for the active state
+        if (e.PropertyName == "IsEnabled" || e.PropertyName == "IsActive")
+        {
+            UpdateActivationState(useTransitions: true);
+        }
+    }
+
+    private void UpdateActivationState(bool useTransitions)
+    {
+        // Replace with your actual property reference or dynamic evaluation
+        bool isEnabled = ViewModel.IsEnabled == true;
+
+        string targetState = isEnabled ? "EnabledState" : "DisabledState";
+
+        // Pass CardRoot (the Grid container holding the VisualStateManager)
+        VisualStateManager.GoToState(this, targetState, useTransitions);
     }
 
     private void Card_RightTapped(object sender, RightTappedRoutedEventArgs e)

@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    DataContextChanged="ModCard_DataContextChanged"
     mc:Ignorable="d">
 
     <Grid
@@ -13,14 +14,153 @@
         Height="400"
         PointerPressed="CardRoot_PointerPressed"
         RightTapped="Card_RightTapped">
-        
+
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ActivationStates">
+
+                <VisualState x:Name="DisabledState">
+                    <Storyboard>
+                        <ObjectAnimationUsingKeyFrames
+                            Storyboard.TargetName="ActiveStateBorder"
+                            Storyboard.TargetProperty="Visibility">
+                            <DiscreteObjectKeyFrame KeyTime="0" Value="Collapsed" />
+                        </ObjectAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+
+                <VisualState x:Name="EnabledState">
+                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                        <ObjectAnimationUsingKeyFrames
+                            Storyboard.TargetName="ActiveStateBorder"
+                            Storyboard.TargetProperty="Visibility">
+                            <DiscreteObjectKeyFrame KeyTime="0" Value="Visible" />
+                        </ObjectAnimationUsingKeyFrames>
+
+                        <DoubleAnimation
+                            Storyboard.TargetName="ActiveStateBorder"
+                            Storyboard.TargetProperty="Opacity"
+                            From="0.45"
+                            To="1.0"
+                            Duration="0:0:1.4">
+                            <DoubleAnimation.EasingFunction>
+                                <SineEase EasingMode="EaseInOut" />
+                            </DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+
+                        <DoubleAnimation
+                            Storyboard.TargetName="ActiveBorderScale"
+                            Storyboard.TargetProperty="ScaleX"
+                            From="0.995"
+                            To="1.008"
+                            Duration="0:0:1.4">
+                            <DoubleAnimation.EasingFunction>
+                                <SineEase EasingMode="EaseInOut" />
+                            </DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+
+                        <DoubleAnimation
+                            Storyboard.TargetName="ActiveBorderScale"
+                            Storyboard.TargetProperty="ScaleY"
+                            From="0.995"
+                            To="1.008"
+                            Duration="0:0:1.4">
+                            <DoubleAnimation.EasingFunction>
+                                <SineEase EasingMode="EaseInOut" />
+                            </DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                    </Storyboard>
+                </VisualState>
+
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
         <Grid
-            BorderBrush="#444"
+            BorderBrush="#474747"
             BorderThickness="2"
             CornerRadius="10">
             <Border CornerRadius="8">
-                <!-- FLIP VIEW -->
-                <commonControls:CustomFlipView x:Name="PreviewFlipView" />
+                <Grid>
+                    <commonControls:CustomFlipView x:Name="PreviewFlipView" />
+
+                    <!-- EMPTY STATE -->
+                    <Grid x:Name="FallbackLayer" Visibility="Collapsed">
+                        <ContentPresenter x:Name="PlaceholderLayer" />
+                    </Grid>
+
+                    <ContentPresenter x:Name="OverlayLayer" Visibility="Collapsed"/>
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Border
+                            Grid.Row="0"
+                            VerticalAlignment="Bottom"
+                            Background="#4D000000"
+                            Height="58"
+                            Padding="11,12,11,11">
+
+                            <Grid>
+                                <!-- Mod name (Top row) -->
+                                <Viewbox
+                                    Grid.Row="0"
+                                    Margin="0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    StretchDirection="DownOnly"
+                                    Stretch="Uniform">
+
+                                    <TextBlock
+                                        x:Name="ModNameLabel"
+                                        Text="{Binding ModNameTruncated, Mode=OneWay}"
+                                        FontFamily="yinpinhongmengtijianfan"
+                                        FontSize="14"
+                                        TextLineBounds="Tight"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis"
+                                        Foreground="White" />
+                                </Viewbox>
+
+                                <!-- Character & Author (Bottom row) -->
+                                <Viewbox
+                                    Grid.Row="1"
+                                    Margin="0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    StretchDirection="DownOnly"
+                                    Stretch="Uniform">
+
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock
+                                            x:Name="OutfitVariantLabel"
+                                            Text="{Binding CharacterDisplayName, Mode=OneWay}"
+                                            FontFamily="yinpinhongmengtijianfan"
+                                            FontSize="13"
+                                            TextLineBounds="Tight"
+                                            Foreground="#CDCDCD" />
+
+                                        <TextBlock
+                                            Text="|"
+                                            FontFamily="yinpinhongmengtijianfan"
+                                            FontSize="13"
+                                            TextLineBounds="Tight"
+                                            Foreground="#CDCDCD" />
+
+                                        <TextBlock
+                                            x:Name="AuthorLabel"
+                                            Text="{Binding Author, Mode=OneWay}"
+                                            FontFamily="yinpinhongmengtijianfan"
+                                            FontSize="13"
+                                            TextLineBounds="Tight"
+                                            Foreground="#CDCDCD" />
+                                    </StackPanel>
+                                </Viewbox>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
             </Border>
         </Grid>
 
@@ -29,96 +169,33 @@
             x:Name="PreviousButton"
             Style="{StaticResource FlipViewNavButtonStyle}"
             HorizontalAlignment="Left"
-            Margin="3,0,0,0"
+            Margin="4,0,0,0"
             IsTabStop="False"
             Click="PreviousButton_Click">
             <FontIcon Glyph="&#xEDD9;" FontSize="8" />
         </Button>
 
         <Button
-          x:Name="NextButton"
-          Style="{StaticResource FlipViewNavButtonStyle}"
-          HorizontalAlignment="Right"
-          Margin="0,0,3,0"
-          IsTabStop="False"
-          Click="NextButton_Click">
+            x:Name="NextButton"
+            Style="{StaticResource FlipViewNavButtonStyle}"
+            HorizontalAlignment="Right"
+            Margin="0,0,4,0"
+            IsTabStop="False"
+            Click="NextButton_Click">
             <FontIcon Glyph="&#xEDDA;" FontSize="8" />
         </Button>
 
-        <!-- EMPTY STATE -->
+        <!-- ACTIVE BREATHING BORDER -->
         <Border
-            x:Name="FallbackLayer"
-            Visibility="Collapsed"
-            Background="#181818"
-            BorderBrush="#444"
+            x:Name="ActiveStateBorder"
+            BorderBrush="#B4C500"
+            BorderThickness="3"
             CornerRadius="10"
-            BorderThickness="2">
-            <StackPanel
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="8">
-                <TextBlock
-                    Text="🖼"
-                    FontSize="36"
-                    HorizontalAlignment="Center" />
-
-                <TextBlock
-                    Text="Drag  Drop Image Here"
-                    FontSize="16"
-                    Foreground="#DDDDDD"
-                    HorizontalAlignment="Center" />
-
-                <TextBlock
-                    Text="PNG / JPG / WEBP"
-                    FontSize="12"
-                    Foreground="#888888"
-                    HorizontalAlignment="Center" />
-            </StackPanel>
+            Visibility="Collapsed"
+            RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="ActiveBorderScale" ScaleX="1" ScaleY="1" />
+            </Border.RenderTransform>
         </Border>
-
-        <StackPanel VerticalAlignment="Bottom">
-            <!-- BOTTOM OVERLAY -->
-            <Border 
-                Background="#4D000000"
-                Padding="11,11,11,11">
-                <StackPanel>
-                    <!-- Mod Name -->
-                    <TextBlock
-                        x:Name="ModNameLabel"
-                        FontSize="18"
-                        Foreground="White"
-                        Margin="0,0,0,11" />
-
-                    <!-- Author -->
-                    <TextBlock
-                        x:Name="AuthorLabel"
-                        FontSize="15"
-                        Foreground="#CDCDCD" />
-
-                    <!-- Character -->
-                    <TextBlock
-                        x:Name="CharacterLabel"
-                        FontSize="15"
-                        Foreground="#CDCDCD" />
-                </StackPanel>
-            </Border>
-
-            <!-- BADGE -->
-            <Grid Height="25" CornerRadius="0,0,10,10">
-                <Grid.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#A84A42" Offset="0" />
-                        <GradientStop Color="#823E2B" Offset="1" />
-                    </LinearGradientBrush>
-                </Grid.Background>
-
-                <TextBlock
-                    x:Name="BadgeLabel"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Foreground="White"
-                    FontSize="15"/>
-            </Grid>
-        </StackPanel>
     </Grid>
 </UserControl>

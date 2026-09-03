@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="WinUIModToggler.UI.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,7 +6,8 @@
     xmlns:converters="using:WinUIModToggler.UI.Converters"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
-    >
+    xmlns:media="using:CommunityToolkit.WinUI.Media">
+    
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -33,6 +33,15 @@
             <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>
 
             <behaviors:SettingsFlyoutInfoBarPolicy x:Key="SettingsFlyoutInfoBarPolicy" />
+
+            <media:AcrylicBrush
+            x:Key="CardOverlayAcrylic"
+            BlurAmount="1"
+            TintColor="Black"
+            TintOpacity="0.4" />
+
+            <media:BackdropBlurBrush Amount="5.0" x:Key="CardOverlayBackgroundAcrylic" />
+
 
             <Style
                 x:Key="SettingsSectionHeaderTextBlockStyle"

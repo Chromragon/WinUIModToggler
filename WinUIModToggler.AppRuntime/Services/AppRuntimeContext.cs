@@ -48,6 +48,8 @@ public sealed class AppRuntimeContext
         return _gameProfiles.Value;
     }
 
+    public IReadOnlyDictionary<string, CardStyle> GetCardStyles() => CardStylesLoader.Load();
+
     public GameProfile GetGameProfile(string profileId)
     {
         return _gameProfiles.Value.First(p => p.Settings.ProfileId == profileId);

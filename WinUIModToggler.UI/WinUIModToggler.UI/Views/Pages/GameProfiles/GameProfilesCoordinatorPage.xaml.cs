@@ -36,6 +36,16 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         [AppRoute.CharacterModDetails] = "CharacterModDetails"
     });
 
+    private AppRoute _activeModRoute = AppRoute.CharacterMods;
+
+    private static bool IsModsTab(AppRoute target) => target switch
+    {
+        AppRoute.CharacterMods => true,
+        AppRoute.OtherMods => true,
+        AppRoute.UnresolvedMods => true,
+        _ => false
+    };
+
     public GameProfilesCoordinatorPage()
     {
         _navService = App.Services.GetRequiredService<AppNavigationService>();
@@ -60,12 +70,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         _navigationSubscription?.Dispose();
         _presentationSubscription?.Dispose();
         _breadcrumbSubscription?.Dispose();
-    }
-
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        // TODO: Should notify on navigation from here?
     }
 
     // ==========================================
@@ -96,18 +100,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             .Subscribe(HandlePresentationUpdate);
     }
 
-    // 1. Predicate mapping tab targets to the Mods category
-    private static bool IsModsTab(AppRoute target) => target switch
-    {
-        AppRoute.CharacterMods => true,
-        AppRoute.OtherMods => true,
-        AppRoute.UnresolvedMods => true,
-        _ => false
-    };
-
-    private AppRoute _activeModRoute = AppRoute.CharacterMods;
-
-    // 2. Dedicated Reactive Subscription
     private void SubscribeToBreadcrumbState()
     {
         _breadcrumbSubscription = _navService.ActionFired
@@ -115,13 +107,11 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             .ObserveOnWinUI()
             .Subscribe(action =>
             {
-                // 🎯 Track which specific tab/route the user is currently inside
                 _activeModRoute = action.Target;
             });
     }
 
-    private void HandlePresentationUpdate(
-    NavigationPresentationUpdate update)
+    private void HandlePresentationUpdate(NavigationPresentationUpdate update)
     {
         if (ContentFrame.CurrentSourcePageType is not Type currentPageType)
             return;
