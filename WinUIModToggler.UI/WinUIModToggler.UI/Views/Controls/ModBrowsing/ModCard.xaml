@@ -18,56 +18,47 @@
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="ActivationStates">
 
-                <VisualState x:Name="DisabledState">
-                    <Storyboard>
-                        <ObjectAnimationUsingKeyFrames
-                            Storyboard.TargetName="ActiveStateBorder"
-                            Storyboard.TargetProperty="Visibility">
-                            <DiscreteObjectKeyFrame KeyTime="0" Value="Collapsed" />
-                        </ObjectAnimationUsingKeyFrames>
-                    </Storyboard>
-                </VisualState>
-
                 <VisualState x:Name="EnabledState">
                     <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+
                         <ObjectAnimationUsingKeyFrames
-                            Storyboard.TargetName="ActiveStateBorder"
-                            Storyboard.TargetProperty="Visibility">
+            Storyboard.TargetName="ActiveStateBorder"
+            Storyboard.TargetProperty="Visibility">
                             <DiscreteObjectKeyFrame KeyTime="0" Value="Visible" />
                         </ObjectAnimationUsingKeyFrames>
 
+                        <!-- Sweep Gradient Highlight from Top-Left to Bottom-Right -->
                         <DoubleAnimation
-                            Storyboard.TargetName="ActiveStateBorder"
-                            Storyboard.TargetProperty="Opacity"
-                            From="0.45"
-                            To="1.0"
-                            Duration="0:0:1.4">
+            Storyboard.TargetName="GradientStop1"
+            Storyboard.TargetProperty="Offset"
+            From="0.0" To="0.8"
+            Duration="0:0:1.8">
                             <DoubleAnimation.EasingFunction>
                                 <SineEase EasingMode="EaseInOut" />
                             </DoubleAnimation.EasingFunction>
                         </DoubleAnimation>
 
                         <DoubleAnimation
-                            Storyboard.TargetName="ActiveBorderScale"
-                            Storyboard.TargetProperty="ScaleX"
-                            From="0.995"
-                            To="1.008"
-                            Duration="0:0:1.4">
+            Storyboard.TargetName="GradientStop2"
+            Storyboard.TargetProperty="Offset"
+            From="0.2" To="1.0"
+            Duration="0:0:1.8">
                             <DoubleAnimation.EasingFunction>
                                 <SineEase EasingMode="EaseInOut" />
                             </DoubleAnimation.EasingFunction>
                         </DoubleAnimation>
 
+                        <!-- Overall Card Glow Pulse -->
                         <DoubleAnimation
-                            Storyboard.TargetName="ActiveBorderScale"
-                            Storyboard.TargetProperty="ScaleY"
-                            From="0.995"
-                            To="1.008"
-                            Duration="0:0:1.4">
+            Storyboard.TargetName="ActiveStateBorder"
+            Storyboard.TargetProperty="Opacity"
+            From="0.6" To="1.0"
+            Duration="0:0:1.8">
                             <DoubleAnimation.EasingFunction>
                                 <SineEase EasingMode="EaseInOut" />
                             </DoubleAnimation.EasingFunction>
                         </DoubleAnimation>
+
                     </Storyboard>
                 </VisualState>
 
@@ -187,15 +178,19 @@
 
         <!-- ACTIVE BREATHING BORDER -->
         <Border
-            x:Name="ActiveStateBorder"
-            BorderBrush="#B4C500"
-            BorderThickness="3"
-            CornerRadius="10"
-            Visibility="Collapsed"
-            RenderTransformOrigin="0.5,0.5">
-            <Border.RenderTransform>
-                <ScaleTransform x:Name="ActiveBorderScale" ScaleX="1" ScaleY="1" />
-            </Border.RenderTransform>
+    x:Name="ActiveStateBorder"
+    BorderThickness="3"
+    CornerRadius="10"
+    Visibility="Collapsed">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop x:Name="GradientStop0" Color="#B4C500" Offset="0.0" />
+                    <GradientStop x:Name="GradientStop1" Color="#FFFF7A" Offset="0.3" />
+                    <!-- Electric Hotspot -->
+                    <GradientStop x:Name="GradientStop2" Color="#687300" Offset="0.6" />
+                    <GradientStop x:Name="GradientStop3" Color="#B4C500" Offset="1.0" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
         </Border>
     </Grid>
 </UserControl>
