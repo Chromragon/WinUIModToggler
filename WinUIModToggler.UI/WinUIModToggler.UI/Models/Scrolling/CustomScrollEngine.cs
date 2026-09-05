@@ -4,7 +4,7 @@ namespace WinUIModToggler.UI.Models.Scrolling;
 
 public sealed class CustomScrollEngine
 {
-    private const double DefaultWheelScrollAmount = 100.0;
+    private const double DefaultWheelScrollAmount = 85.0;
 
     public static ScrollAnimationProfile GetAnimationProfile(ScrollSource source) =>
         source switch
@@ -17,10 +17,13 @@ public sealed class CustomScrollEngine
 
     public static ScrollAnimationState CreateInitialState(double currentOffset)
     {
+        var now = DateTime.UtcNow;
+
         return new ScrollAnimationState(
             StartOffset: currentOffset,
             TargetOffset: currentOffset,
-            StartTime: DateTime.UtcNow,
+            StartTime: now,
+            LastInputTime: now,
             IsAnimating: false,
             Profile: null,
             Source: null);
@@ -63,55 +66,64 @@ public sealed class CustomScrollEngine
                 state.IsAnimating &&
                 state.Source == ScrollSource.Wheel;
 
-            double baseTarget = isContinuingWheelScroll
+            // 1. Measure tick gap from the physical last input time (pass LastInputTime in state)
+            double timeSinceLastTickMs = isContinuingWheelScroll
+                ? (now - state.LastInputTime).TotalMilliseconds
+                : 1000.0;
+
+            // Detect direction shift
+            double wheelDeltaDirection = -Math.Sign(input.WheelDelta);
+            double activeTravelDirection = Math.Sign(state.TargetOffset - state.StartOffset);
+            bool isSameDirection = activeTravelDirection == 0 || wheelDeltaDirection == activeTravelDirection;
+
+            double baseTarget = (isContinuingWheelScroll && isSameDirection)
                 ? state.TargetOffset
                 : currentOffset;
 
-            double wheelDistance =
-                input.WheelDelta / 120.0 * DefaultWheelScrollAmount;
+            // 2. Tighter Acceleration Trigger (requires rapid consecutive physical ticks < 110ms)
+            double accelerationMultiplier = 1.0;
+            if (isContinuingWheelScroll && isSameDirection && timeSinceLastTickMs < 110.0)
+            {
+                double speedRatio = Math.Clamp(1.0 - (timeSinceLastTickMs / 110.0), 0.0, 1.0);
+                accelerationMultiplier = 1.0 + (0.25 * Math.Pow(speedRatio, 1.2)); // Softer 1.0x -> 1.25x ramp
+            }
 
-            // Subsequent wheel inputs contribute slightly more distance,
-            // creating gradual acceleration instead of an abrupt jump.
-            double accelerationMultiplier = isContinuingWheelScroll
-                ? 1.15
-                : 1.0;
+            double wheelDistance =
+                (input.WheelDelta / 120.0) * DefaultWheelScrollAmount;
 
             double nextTarget = Math.Clamp(
-                baseTarget - wheelDistance * accelerationMultiplier,
+                baseTarget - (wheelDistance * accelerationMultiplier),
                 0,
                 scrollableHeight);
 
-            // If we're already at the requested boundary/target,
-            // don't restart the current animation.
             if (nextTarget == state.TargetOffset)
             {
                 return state;
             }
 
-            // Calculate total remaining travel distance from current position.
             double totalDistance = Math.Abs(nextTarget - startOffset);
 
-            ScrollAnimationProfile dynamicProfile = totalDistance switch
+            // 3. Relaxed Initial Duration Ramp (180ms baseline instead of 140ms)
+            // 100px notch -> ~180ms (smooth, natural starting glide)
+            // 300px sweep -> ~250ms
+            // 500px+ fast flick -> ~290ms
+            int durationMs = totalDistance switch
             {
-                <= 120.0 => new(
-                    DurationMs: 140,
-                    Easing: ScrollEasing.Linear),
-
-                <= 300.0 => new(
-                    DurationMs: 220,
-                    Easing: ScrollEasing.QuadraticEaseOut),
-
-                _ => new(
-                    DurationMs: 300,
-                    Easing: ScrollEasing.CubicEaseOut)
+                <= 110.0 => 180,
+                <= 350.0 => (int)(180 + ((totalDistance - 110.0) * 0.3)), // Linear ramp: 180ms -> 252ms
+                _ => 290
             };
+
+            // 4. Uniform CubicEaseOut for softer deceleration
+            ScrollEasing easing = ScrollEasing.CubicEaseOut;
 
             return new ScrollAnimationState(
                 StartOffset: startOffset,
                 TargetOffset: nextTarget,
                 StartTime: now,
+                LastInputTime: now, // Track input tick timestamp separately from animation StartTime
                 IsAnimating: true,
-                Profile: dynamicProfile,
+                Profile: new ScrollAnimationProfile(durationMs, easing),
                 Source: ScrollSource.Wheel);
         }
 
@@ -136,6 +148,7 @@ public sealed class CustomScrollEngine
                 StartOffset: currentOffset,
                 TargetOffset: nextTarget,
                 StartTime: now,
+                LastInputTime: now,
                 IsAnimating: true,
                 Profile: profile,
                 Source: ScrollSource.Keyboard);
@@ -149,6 +162,7 @@ public sealed class CustomScrollEngine
                 StartOffset: currentOffset,
                 TargetOffset: targetOffset,
                 StartTime: now,
+                LastInputTime: now,
                 IsAnimating: true,
                 Profile: profile,
                 Source: ScrollSource.Section);
@@ -162,15 +176,17 @@ public sealed class CustomScrollEngine
         DateTime now,
         double currentActualOffset)
     {
+        // Case 1: Idle state - maintain sync with physical UI offset if dragged externally
         if (!state.IsAnimating)
         {
-            if (currentActualOffset == state.TargetOffset)
+            if (currentActualOffset == state.TargetOffset && currentActualOffset == state.StartOffset)
                 return state;
 
             return new ScrollAnimationState(
                 StartOffset: currentActualOffset,
                 TargetOffset: currentActualOffset,
                 StartTime: now,
+                LastInputTime: state.LastInputTime, // Preserve physical input timestamp
                 IsAnimating: false,
                 Profile: null,
                 Source: null);
@@ -179,17 +195,17 @@ public sealed class CustomScrollEngine
         if (!state.Profile.HasValue)
             return state;
 
+        // Case 2: Active animation in progress - let it run
         var profile = state.Profile.Value;
         if ((now - state.StartTime).TotalMilliseconds < profile.DurationMs)
             return state;
 
-        if (currentActualOffset != state.TargetOffset)
-            return state;
-
+        // Case 3: Duration elapsed - force completion regardless of minor layout thread sub-pixel lag
         return new ScrollAnimationState(
             StartOffset: currentActualOffset,
             TargetOffset: currentActualOffset,
             StartTime: now,
+            LastInputTime: state.LastInputTime, // Preserve physical input timestamp
             IsAnimating: false,
             Profile: null,
             Source: null);

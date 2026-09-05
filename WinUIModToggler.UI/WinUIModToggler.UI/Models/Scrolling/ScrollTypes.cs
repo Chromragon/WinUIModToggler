@@ -46,6 +46,7 @@ public readonly record struct ScrollAnimationState(
     double StartOffset,
     double TargetOffset,
     DateTime StartTime,
+    DateTime LastInputTime, // Tracks the physical tick timestamp separately from animation start
     bool IsAnimating,
     ScrollAnimationProfile? Profile,
     ScrollSource? Source);
