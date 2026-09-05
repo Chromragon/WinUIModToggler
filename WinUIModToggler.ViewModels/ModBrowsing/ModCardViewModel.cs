@@ -3,7 +3,6 @@ using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
-
 [GeneratedBindableCustomProperty]
 public sealed partial class ModCardViewModel : ObservableObject
 {

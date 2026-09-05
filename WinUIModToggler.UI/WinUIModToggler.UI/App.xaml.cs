@@ -56,6 +56,7 @@ namespace WinUIModToggler.UI
             services.AddSingleton<PreviewImageService>();
             services.AddSingleton<GameIconService>();
             services.AddSingleton<CardStyleService>();
+            services.AddSingleton<ModCardAnimationSyncService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();
             services.AddTransient<DimensionsPageViewModel>();

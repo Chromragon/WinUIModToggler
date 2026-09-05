@@ -4,12 +4,12 @@ namespace WinUIModToggler.UI.Models.Scrolling;
 
 public sealed class CustomScrollEngine
 {
-    private const double DefaultWheelScrollAmount = 75.0;
+    private const double DefaultWheelScrollAmount = 100.0;
 
     public static ScrollAnimationProfile GetAnimationProfile(ScrollSource source) =>
         source switch
         {
-            ScrollSource.Wheel => new(DurationMs: 300, Easing: ScrollEasing.CubicEaseOut),
+            ScrollSource.Wheel => new(DurationMs: 300, Easing: ScrollEasing.Linear),
             ScrollSource.Keyboard => new(DurationMs: 400, Easing: ScrollEasing.CubicEaseOut),
             ScrollSource.Section => new(DurationMs: 800, Easing: ScrollEasing.CubicEaseOut),
             _ => throw new ArgumentOutOfRangeException(nameof(source))
@@ -57,22 +57,61 @@ public sealed class CustomScrollEngine
 
         if (input.Source == ScrollSource.Wheel)
         {
-            var profile = GetAnimationProfile(ScrollSource.Wheel);
-            var baseTarget = (state.IsAnimating && state.Source == ScrollSource.Wheel)
+            double startOffset = currentOffset;
+
+            bool isContinuingWheelScroll =
+                state.IsAnimating &&
+                state.Source == ScrollSource.Wheel;
+
+            double baseTarget = isContinuingWheelScroll
                 ? state.TargetOffset
                 : currentOffset;
 
-            var nextTarget = Math.Clamp(
-                baseTarget - (input.WheelDelta / 120.0 * DefaultWheelScrollAmount),
+            double wheelDistance =
+                input.WheelDelta / 120.0 * DefaultWheelScrollAmount;
+
+            // Subsequent wheel inputs contribute slightly more distance,
+            // creating gradual acceleration instead of an abrupt jump.
+            double accelerationMultiplier = isContinuingWheelScroll
+                ? 1.15
+                : 1.0;
+
+            double nextTarget = Math.Clamp(
+                baseTarget - wheelDistance * accelerationMultiplier,
                 0,
                 scrollableHeight);
 
+            // If we're already at the requested boundary/target,
+            // don't restart the current animation.
+            if (nextTarget == state.TargetOffset)
+            {
+                return state;
+            }
+
+            // Calculate total remaining travel distance from current position.
+            double totalDistance = Math.Abs(nextTarget - startOffset);
+
+            ScrollAnimationProfile dynamicProfile = totalDistance switch
+            {
+                <= 120.0 => new(
+                    DurationMs: 140,
+                    Easing: ScrollEasing.Linear),
+
+                <= 300.0 => new(
+                    DurationMs: 220,
+                    Easing: ScrollEasing.QuadraticEaseOut),
+
+                _ => new(
+                    DurationMs: 300,
+                    Easing: ScrollEasing.CubicEaseOut)
+            };
+
             return new ScrollAnimationState(
-                StartOffset: currentOffset,
+                StartOffset: startOffset,
                 TargetOffset: nextTarget,
                 StartTime: now,
                 IsAnimating: true,
-                Profile: profile,
+                Profile: dynamicProfile,
                 Source: ScrollSource.Wheel);
         }
 

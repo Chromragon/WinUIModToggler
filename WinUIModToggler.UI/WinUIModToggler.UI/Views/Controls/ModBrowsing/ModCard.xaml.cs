@@ -1,11 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using System;
-using System.ComponentModel;
 using System.Threading.Tasks;
+using Windows.UI;
 using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.UI.Behaviors;
+using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.Utilities;
 
@@ -14,13 +18,165 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 public sealed partial class ModCard : UserControl
 {
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel;
+    private CompositionLinearGradientBrush? _compGradientBrush;
+    private ExpressionAnimation? _opacityAnimation;
+    private ShapeVisual? _borderVisual;
+
     private bool _cardStyleLoaded = false;
 
     public ModCard()
     {
         InitializeComponent();
+
+        SetupCompositionBrush();
+
         DataContextChanged += ModCard_DataContextChanged;
         PreviewFlipView.SelectedIndexChanged += PreviewFlipView_SelectedIndexChanged;
+        Unloaded += ModCard_Unloaded;
+    }
+
+    private void ModCard_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _compGradientBrush?.Dispose();
+        _borderVisual?.Dispose();
+        _isEnabledSubscription?.Dispose();
+        _compGradientBrush = null;
+        _borderVisual = null;
+        _isEnabledSubscription = null;
+    }
+
+    private void UpdateActivationState(bool isEnabled)
+    {
+        ActiveStateBorder.Visibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SetupCompositionBrush()
+    {
+        if (_borderVisual != null)
+            return;
+
+        var syncService = App.Services.GetRequiredService<ModCardAnimationSyncService>();
+        var compositor = syncService.Compositor;
+
+        var borderElementVisual =
+            ElementCompositionPreview.GetElementVisual(ActiveStateBorder);
+
+        // ─────────────────────────────────────────────
+        // Gradient
+        // ─────────────────────────────────────────────
+
+        var gradient = compositor.CreateLinearGradientBrush();
+        gradient.StartPoint = new System.Numerics.Vector2(0, 0);
+        gradient.EndPoint = new System.Numerics.Vector2(1, 1);
+
+        gradient.ColorStops.Add(
+            compositor.CreateColorGradientStop(
+                0.0f,
+                Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
+
+        gradient.ColorStops.Add(
+            compositor.CreateColorGradientStop(
+                0.3f,
+                Color.FromArgb(255, 0xFF, 0xFF, 0x7A)));
+
+        gradient.ColorStops.Add(
+            compositor.CreateColorGradientStop(
+                0.6f,
+                Color.FromArgb(255, 0x68, 0x73, 0x00)));
+
+        gradient.ColorStops.Add(
+            compositor.CreateColorGradientStop(
+                1.0f,
+                Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
+
+        _compGradientBrush = gradient;
+
+        // ─────────────────────────────────────────────
+        // Rounded border geometry
+        // ─────────────────────────────────────────────
+
+        const float strokeThickness = 3.0f;
+        const float cornerRadius = 10.0f;
+
+        var geometry = compositor.CreateRoundedRectangleGeometry();
+
+        geometry.CornerRadius =
+            new System.Numerics.Vector2(cornerRadius, cornerRadius);
+
+        geometry.Offset =
+            new System.Numerics.Vector2(
+                strokeThickness / 2f,
+                strokeThickness / 2f);
+
+        var geometrySizeAnimation =
+            compositor.CreateExpressionAnimation(
+                "Vector2(" +
+                "Max(0, visual.Size.X - stroke), " +
+                "Max(0, visual.Size.Y - stroke)" +
+                ")");
+
+        geometrySizeAnimation.SetReferenceParameter(
+            "visual",
+            borderElementVisual);
+
+        geometrySizeAnimation.SetScalarParameter(
+            "stroke",
+            strokeThickness);
+
+        geometry.StartAnimation(
+            "Size",
+            geometrySizeAnimation);
+
+        // ─────────────────────────────────────────────
+        // Shape
+        // ─────────────────────────────────────────────
+
+        var shape = compositor.CreateSpriteShape(geometry);
+
+        shape.StrokeBrush = gradient;
+        shape.StrokeThickness = strokeThickness;
+
+        var shapeVisual = compositor.CreateShapeVisual();
+
+        shapeVisual.Shapes.Add(shape);
+
+        // Match the XAML Border's actual size.
+        var visualSizeAnimation =
+            compositor.CreateExpressionAnimation("visual.Size");
+
+        visualSizeAnimation.SetReferenceParameter(
+            "visual",
+            borderElementVisual);
+
+        shapeVisual.StartAnimation(
+            "Size",
+            visualSizeAnimation);
+
+        // ─────────────────────────────────────────────
+        // Breathing animation
+        // ─────────────────────────────────────────────
+
+        _opacityAnimation =
+            compositor.CreateExpressionAnimation(
+                "0.6 + (shared.Progress * 0.4)");
+
+        _opacityAnimation.SetReferenceParameter(
+            "shared",
+            syncService.SharedPropertySet);
+
+        shapeVisual.StartAnimation(
+            "Opacity",
+            _opacityAnimation);
+
+        // ─────────────────────────────────────────────
+        // Attach
+        // ─────────────────────────────────────────────
+
+        _borderVisual = shapeVisual;
+
+        ElementCompositionPreview.SetElementChildVisual(
+            ActiveStateBorder,
+            shapeVisual);
     }
 
     private void PreviewFlipView_SelectedIndexChanged(object? sender, EventArgs e)
@@ -41,13 +197,26 @@ public sealed partial class ModCard : UserControl
             hasNext ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private IDisposable? _isEnabledSubscription;
+
     private void ModCard_DataContextChanged(
         FrameworkElement sender,
         DataContextChangedEventArgs args)
     {
-        UpdateVisualState();
+        // Clean up previous subscription when DataContext changes or is recycled
+        _isEnabledSubscription?.Dispose();
+        _isEnabledSubscription = null;
 
-        UpdateActivationState(useTransitions: false);
+        if (ViewModel is not null)
+        {
+            // Subscribe to IsEnabled changes via ObserveProperty
+            _isEnabledSubscription = ViewModel
+                .ObserveProperty(x => x.IsEnabled)
+                .Subscribe(x => UpdateActivationState(x));
+        }
+
+        // Update state immediately for current DataContext value
+        UpdateVisualState();
     }
 
     private void UpdateVisualState()
@@ -60,12 +229,7 @@ public sealed partial class ModCard : UserControl
         PreviewFlipView.SetImages(ViewModel.PreviewImagePaths);
 
         PreviewFlipView.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
-        FallbackLayer.Visibility = hasPreview ? Visibility.Collapsed : Visibility.Visible;
-
-        //ModNameLabel.Text = ViewModel.ModName;
-        //AuthorLabel.Text = ViewModel.Author ?? "Unknown";
-        //CharacterLabel.Text = ViewModel.CharacterDisplayName;
-        //BadgeLabel.Text = ViewModel.IsDisabled ? "DISABLED" : "ENABLED";
+        PlaceholderLayer.Visibility = hasPreview ? Visibility.Collapsed : Visibility.Visible;
 
         if (_cardStyleLoaded is false)
         {
@@ -75,7 +239,6 @@ public sealed partial class ModCard : UserControl
 
         OverlayLayer.DataContext = ViewModel;
 
- 
         UpdatePreviewNavigationButtons();
     }
 
@@ -106,10 +269,6 @@ public sealed partial class ModCard : UserControl
             {
                 // Route the command cleanly straight down into the ViewModel gateway
                 await ViewModel.ToggleModStateAsync();
-
-                UpdateActivationState(useTransitions: false);
-
-                //UpdateVisualState();
             }
             finally
             {
@@ -118,46 +277,18 @@ public sealed partial class ModCard : UserControl
         }
     }
 
-    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // Adjust "IsEnabled" to whatever property name your ViewModel uses for the active state
-        if (e.PropertyName == "IsEnabled" || e.PropertyName == "IsActive")
-        {
-            UpdateActivationState(useTransitions: true);
-        }
-    }
-
-    private void UpdateActivationState(bool useTransitions)
-    {
-        // Replace with your actual property reference or dynamic evaluation
-        bool isEnabled = ViewModel.IsEnabled == true;
-
-        string targetState = isEnabled ? "EnabledState" : "DisabledState";
-
-        // Pass CardRoot (the Grid container holding the VisualStateManager)
-        VisualStateManager.GoToState(this, targetState, useTransitions);
-    }
-
     private void Card_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if (ViewModel is null)
-            return;
-
         MenuFlyout menu = BuildContextMenu();
-
-        //CursorFix.SetEnabled(menu, true);
-
+        CursorFix.SetEnabled(menu, true);
         menu.ShowAt(CardRoot, e.GetPosition(CardRoot));
-
         e.Handled = true;
     }
 
     private MenuFlyout BuildContextMenu()
     {
         MenuFlyout menu = new();
-
         menu.Items.Add(BuildPreviewMenu());
-
         return menu;
     }
 
@@ -337,7 +468,6 @@ public sealed partial class ModCard : UserControl
     private void PreviousButton_Click(object sender, RoutedEventArgs e)
     {
         PreviewFlipView.Previous();
-        
     }
 
     private void NextButton_Click(object sender, RoutedEventArgs e)
