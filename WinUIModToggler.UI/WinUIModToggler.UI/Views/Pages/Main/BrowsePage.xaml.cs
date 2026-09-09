@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,7 +11,6 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.UI.Extensions;
@@ -26,8 +24,12 @@ public sealed partial class BrowsePage : Page
 {
     private bool _isPointerOverSidebar;
 
-    private readonly Subject<ScrollDirection> _scrollIntentSubject = new();
-    private readonly Subject<double> _sectionScrollIntentSubject = new();
+    // Tracks programmatic navigation to prevent sidebar section flicker during section jump animations
+    private bool _isSectionNavigating;
+
+    // Tracks the active target offset across continuous key presses or section clicks
+    private ScrollDirection? _keyboardScrollDirection;
+    private double _targetScrollOffset;
 
     private CompositeDisposable? _disposables;
     private CompositeDisposable? _sectionTrackingDisposables;
@@ -55,7 +57,6 @@ public sealed partial class BrowsePage : Page
         _disposables = new();
         _sectionTrackingDisposables = new();
 
-        ModsScrollView.IgnoredInputKinds = ScrollingInputKinds.All;
         ModsScrollView.Focus(FocusState.Pointer);
 
         SectionSearchTextBox.AddHandler(
@@ -63,49 +64,12 @@ public sealed partial class BrowsePage : Page
             new KeyEventHandler(SectionSearchBox_KeyDown),
             true);
 
-        var scrollInputs = CreateScrollInputStream();
-
-        var scrollStates = scrollInputs
-            .Scan(
-                CustomScrollEngine.CreateInitialState(ModsScrollView.VerticalOffset),
-                (state, input) => CustomScrollEngine.ProcessInput(
-                    state,
-                    input,
-                    ModsScrollView.VerticalOffset,
-                    ModsScrollView.ScrollableHeight,
-                    CalculateNextScrollOffset))
-            .Publish()
-            .RefCount();
-
-        scrollStates
-            .Where(state => state.IsAnimating)
-            .Select(state => CustomScrollEngine.GetAnimatedOffset(state, DateTime.UtcNow))
-            .DistinctUntilChanged()
-            .ObserveOnWinUI()
-            .Subscribe(ApplyScrollOffset)
-            .DisposeWith(_disposables);
-
-        var isAnimating =
-            scrollStates
-                .Select(state => state.IsAnimating)
-                .DistinctUntilChanged()
-                .Replay(1)
-                .RefCount();
-
         var sizeChanged =
             Observable.FromEventPattern<
                 SizeChangedEventHandler,
                 SizeChangedEventArgs>(
                 h => ModsScrollView.SizeChanged += h,
                 h => ModsScrollView.SizeChanged -= h);
-
-        //CreateWheelScrollInputStream()
-        //    .ObserveOnWinUI()
-        //    .Subscribe(_ =>
-        //    {
-        //        ModsScrollView.Focus(FocusState.Pointer);
-        //    })
-        //    .DisposeWith(_disposables);
 
         ViewModel
             .ObserveProperty(x => x.IsCharacterFocusMode)
@@ -121,52 +85,41 @@ public sealed partial class BrowsePage : Page
 
                 UpdateSectionTracking();
 
-                StartSectionTracking(
-                    scrollStates,
-                    isAnimating,
-                    sizeChanged)
+                StartSectionTracking(sizeChanged)
                     .DisposeWith(_sectionTrackingDisposables);
             })
             .DisposeWith(_disposables);
+
+        SetupKeyboardScrollObservable();
+    }
+
+    private void ResetKeyboardScrollState()
+    {
+        _keyboardScrollDirection = null;
+        _targetScrollOffset = ModsScrollView.VerticalOffset;
+        _lastScrollStepTime = DateTimeOffset.MinValue;
+        _isKeyDown = false; // Clear held-key status
     }
 
     private void BrowsePage_Unloaded(object sender, RoutedEventArgs e)
     {
-        _disposables!.Dispose();
-        _sectionTrackingDisposables!.Dispose();
+        _disposables?.Dispose();
+        _sectionTrackingDisposables?.Dispose();
     }
 
     private IDisposable StartSectionTracking(
-        IObservable<ScrollAnimationState> scrollStates,
-        IObservable<bool> isAnimating,
         IObservable<EventPattern<SizeChangedEventArgs>> sizeChanged)
     {
-        var navigationScrollUpdates =
-            scrollStates
-                .Where(state =>
-                    state.IsAnimating &&
-                    state.Source is ScrollSource.Wheel or ScrollSource.Keyboard)
-                .Sample(TimeSpan.FromMilliseconds(50));
-
-        var navigationScrollBoundaries =
-            scrollStates
-                .Pairwise()
-                .Where(pair =>
-                    pair.Previous.Source is ScrollSource.Section &&
-                    pair.Previous.IsAnimating &&
-                    !pair.Current.IsAnimating)
-                .Select(pair => pair.Current);
-
-        var navigationTracking =
-            navigationScrollUpdates
-                .Merge(navigationScrollBoundaries)
-                .ObserveOnWinUI()
-                .Subscribe(_ => UpdateSectionTracking());
-
-        var idleViewTracking =
-            CreateIdleViewChangedStream(sizeChanged, isAnimating)
-                .ObserveOnWinUI()
-                .Subscribe(_ => UpdateSectionTracking());
+        // Sample native ViewChanged events to update sidebar selections smoothly
+        var viewChangedTracking =
+            Observable.FromEventPattern<
+                TypedEventHandler<ScrollView, object>,
+                object>(
+                h => ModsScrollView.ViewChanged += h,
+                h => ModsScrollView.ViewChanged -= h)
+            .Sample(TimeSpan.FromMilliseconds(50))
+            .ObserveOnWinUI()
+            .Subscribe(_ => UpdateSectionTracking());
 
         var searchTracking =
             CreateSectionSearchTextStream()
@@ -187,54 +140,9 @@ public sealed partial class BrowsePage : Page
                         disableAnimation: false));
 
         return new CompositeDisposable(
-            navigationTracking,
-            idleViewTracking,
+            viewChangedTracking,
             searchTracking,
             resizeTracking);
-    }
-
-    private IObservable<Unit> CreateIdleViewChangedStream(
-        IObservable<EventPattern<SizeChangedEventArgs>> sizeChanged,
-        IObservable<bool> isAnimating)
-    {
-        var viewChanged =
-            Observable.FromEventPattern<
-                TypedEventHandler<ScrollView, object>,
-                object>(
-                h => ModsScrollView.ViewChanged += h,
-                h => ModsScrollView.ViewChanged -= h)
-            .Sample(TimeSpan.FromMilliseconds(100));
-
-        // Consider the scroll view resizing while SizeChanged keeps firing.
-        // Once size changes stop for 200 ms, consider resizing finished.
-        var isResizing =
-            sizeChanged
-                .Select(_ => true)
-                .Merge(
-                    sizeChanged
-                        .Throttle(TimeSpan.FromMilliseconds(200))
-                        .Select(_ => false))
-                .StartWith(false)
-                .DistinctUntilChanged();
-
-        var isBusy =
-            Observable.CombineLatest(
-                isAnimating,
-                isResizing,
-                (animating, resizing) => animating || resizing);
-
-        // Only listen to ViewChanged while the scroll view is idle.
-        // ViewChanged events emitted during scrolling or resizing are ignored.
-        var idleViewChanged =
-            isBusy
-                .DistinctUntilChanged()
-                .Select(busy =>
-                    busy
-                        ? Observable.Empty<Unit>()
-                        : viewChanged.Select(_ => Unit.Default))
-                .Switch();
-
-        return idleViewChanged;
     }
 
     private IObservable<string?> CreateSectionSearchTextStream()
@@ -251,87 +159,15 @@ public sealed partial class BrowsePage : Page
             .Select(pair => pair.Current);
     }
 
-    private IObservable<ScrollInput> CreateScrollInputStream()
+    private void ApplyScrollOffset(double offset, ScrollingAnimationMode animationMode = ScrollingAnimationMode.Enabled)
     {
-        var keyboardInputs = CreateKeyboardScrollInputStream();
-        var wheelInputs = CreateWheelScrollInputStream();
-        var sectionInputs = CreateSectionScrollInputStream();
-        var renderingInputs = CreateRenderingInputStream();
+            _targetScrollOffset = offset;
 
-        return keyboardInputs
-            .Merge(wheelInputs)
-            .Merge(sectionInputs)
-            .Merge(renderingInputs);
-    }
-
-    private IObservable<ScrollInput> CreateKeyboardScrollInputStream()
-    {
-        return _scrollIntentSubject
-            .Select(direction => new ScrollInput(
-                Source: ScrollSource.Keyboard,
-                Direction: direction));
-    }
-
-    private IObservable<ScrollInput> CreateWheelScrollInputStream()
-    {
-        var pointerWheelChangedEvent =
-            Observable.FromEventPattern<
-                PointerEventHandler,
-                PointerRoutedEventArgs>(
-                    h => ModsScrollView.AddHandler(
-                        UIElement.PointerWheelChangedEvent,
-                        h,
-                        true),
-                    h => ModsScrollView.RemoveHandler(
-                        UIElement.PointerWheelChangedEvent,
-                        h));
-
-        return pointerWheelChangedEvent
-            .Select(pattern =>
-            {
-                var e = pattern.EventArgs;
-
-                var delta = e.GetCurrentPoint(ModsScrollView)
-                    .Properties
-                    .MouseWheelDelta;
-
-                e.Handled = true;
-
-                return delta;
-            })
-            .Where(delta => delta != 0)
-            .Select(delta => new ScrollInput(
-                Source: ScrollSource.Wheel,
-                WheelDelta: delta));
-    }
-
-    private IObservable<ScrollInput> CreateSectionScrollInputStream()
-    {
-        return _sectionScrollIntentSubject
-            .Select(targetOffset => new ScrollInput(
-                Source: ScrollSource.Section,
-                TargetOffset: targetOffset));
-    }
-
-    private static IObservable<ScrollInput> CreateRenderingInputStream()
-    {
-        return Observable.FromEventPattern<
-                EventHandler<object>,
-                object>(
-                    h => CompositionTarget.Rendering += h,
-                    h => CompositionTarget.Rendering -= h)
-            .Select(_ => new ScrollInput(
-                Source: null,
-                IsRenderTick: true));
-    }
-
-    private void ApplyScrollOffset(double offset)
-    {
-        ModsScrollView.ScrollTo(
-            0,
-            offset,
-            new ScrollingScrollOptions(
-                ScrollingAnimationMode.Disabled,
+            ModsScrollView.ScrollTo(
+                0,
+                offset,
+                new ScrollingScrollOptions(
+                animationMode,
                 ScrollingSnapPointsMode.Ignore));
     }
 
@@ -348,8 +184,12 @@ public sealed partial class BrowsePage : Page
         if (targetOffset is null)
             return;
 
+        // Reset direction tracking before jumping
+        _keyboardScrollDirection = null;
+        _isSectionNavigating = true;
+
         ModsScrollView.Focus(FocusState.Pointer);
-        _sectionScrollIntentSubject.OnNext(targetOffset.Value);
+        ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
     }
 
     private double? CalculateScrollOffsetForMod(ModCardViewModel target)
@@ -360,51 +200,15 @@ public sealed partial class BrowsePage : Page
 
         int columns = GridLayout.CalculateColumns(ModsScrollView.ActualWidth);
         return GridLayout.GetOffsetForIndex(index, columns, ModsScrollView.ScrollableHeight);
-    }
-
-    private void UpdateSectionTracking(
-        bool forceSidebarScroll = false,
-        bool disableAnimation = false)
-    {
-        if (ViewModel.IsCharacterFocusMode)
-            return;
-
-        var mods = ViewModel.Mods
-            .Cast<ModCardViewModel>()
-            .ToList();
-
-        var result = BrowseSectionTracker.Track(
-            mods,
-            ModsScrollView.ActualWidth,
-            ModsScrollView.ActualHeight,
-            ModsScrollView.VerticalOffset,
-            GridLayout,
-            ViewModel.GetVisibleSectionForCharacter);
-
-        if (!result.HasVisibleSections)
-        {
-            if (SectionsList.SelectedItems.Count > 0)
-                SectionsList.SelectedItems.Clear();
-            return;
-        }
-
-        bool selectionChanged = UpdateSectionSelection(result.VisibleSections);
-
-        if ((selectionChanged || forceSidebarScroll) && result.FirstVisibleSection is not null)
-        {
-            ScrollTrackedSectionIntoView(
-                result.FirstVisibleSection,
-                disableAnimation);
-        }
-    }
+    }  
 
     private double CalculateNextScrollOffset(
         ScrollDirection direction,
-        double currentOffset)
+        double currentBaseOffset)
     {
         return GridLayout.CalculateNextScrollOffset(
             direction,
-            currentOffset,
+            currentBaseOffset,
             ModsScrollView.ActualWidth,
             ModsScrollView.ActualHeight,
             ModsScrollView.ScrollableHeight,
@@ -448,6 +252,42 @@ public sealed partial class BrowsePage : Page
             scrollIfVisible: true);
     }
 
+    private void UpdateSectionTracking(
+        bool forceSidebarScroll = false,
+        bool disableAnimation = false)
+    {
+        if (ViewModel.IsCharacterFocusMode || _isSectionNavigating)
+            return;
+
+        var mods = ViewModel.Mods
+            .Cast<ModCardViewModel>()
+            .ToList();
+
+        var result = BrowseSectionTracker.Track(
+            mods,
+            ModsScrollView.ActualWidth,
+            ModsScrollView.ActualHeight,
+            ModsScrollView.VerticalOffset,
+            GridLayout,
+            ViewModel.GetVisibleSectionForCharacter);
+
+        if (!result.HasVisibleSections)
+        {
+            if (SectionsList.SelectedItems.Count > 0)
+                SectionsList.SelectedItems.Clear();
+            return;
+        }
+
+        bool selectionChanged = UpdateSectionSelection(result.VisibleSections);
+
+        if ((selectionChanged || forceSidebarScroll) && result.FirstVisibleSection is not null)
+        {
+            ScrollTrackedSectionIntoView(
+                result.FirstVisibleSection,
+                disableAnimation);
+        }
+    }
+
     private void SectionsList_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
         _isPointerOverSidebar = true;
@@ -472,6 +312,7 @@ public sealed partial class BrowsePage : Page
             e.Handled = true;
         }
     }
+
     private void ModsScrollView_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         if (FocusManager.GetFocusedElement(this.XamlRoot) is TextBox or AutoSuggestBox)
@@ -483,27 +324,146 @@ public sealed partial class BrowsePage : Page
         }
     }
 
-    private void ModsScrollView_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void SetupKeyboardScrollObservable()
     {
-        if (FocusManager.GetFocusedElement(this.XamlRoot) is TextBox or AutoSuggestBox)
+        Observable.FromEventPattern<
+                TypedEventHandler<ScrollView, object>,
+                object>(
+                h => ModsScrollView.ViewChanged += h,
+                h => ModsScrollView.ViewChanged -= h)
+            .ObserveOnWinUI()
+            .Subscribe(_ =>
+            {
+                // 1. Interaction / Inertia -> Touch panning, trackpad scroll, inertia
+                // 2. Idle -> Scrollbar thumb drag (ViewChanged fires while State stays Idle)
+                if (ModsScrollView.State is ScrollingInteractionState.Interaction
+                                         or ScrollingInteractionState.Inertia
+                                         or ScrollingInteractionState.Idle)
+                {
+                    _isSectionNavigating = false;
+                    // Only reset if we aren't actively driving the animation from our key logic
+                    ResetKeyboardScrollState();
+                }
+            })
+            .DisposeWith(_disposables!);
+
+        Observable.FromEventPattern<
+            TypedEventHandler<ScrollView, object>,
+            object>(
+            h => ModsScrollView.StateChanged += h,
+            h => ModsScrollView.StateChanged -= h)
+        .ObserveOnWinUI()
+        .Subscribe(_ =>
+        {
+            if (ModsScrollView.State == ScrollingInteractionState.Idle)
+            {
+                // Animation finished completely: clear navigation lock and update sidebar tracking
+                if (_isSectionNavigating)
+                {
+                    _isSectionNavigating = false;
+                    UpdateSectionTracking();
+                }
+
+                ResetKeyboardScrollState();
+            }
+        })
+        .DisposeWith(_disposables!);
+
+        // 2. Stream KeyDown events (ThrottleFirst paces key holding while allowing discrete fast taps)
+        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
+            h => ModsScrollView.KeyDown += h,
+            h => ModsScrollView.KeyDown -= h)
+        .Where(_ => FocusManager.GetFocusedElement(this.XamlRoot) is not (TextBox or AutoSuggestBox))
+        .Where(e => e.EventArgs.Key is VirtualKey.W or VirtualKey.S)
+        .Select(e =>
+        {
+            e.EventArgs.Handled = true;
+            return e.EventArgs.Key == VirtualKey.W ? ScrollDirection.Up : ScrollDirection.Down;
+        })
+        .ObserveOnWinUI()
+        .Subscribe(direction => ExecuteScrollStep(direction)
+        )
+        .DisposeWith(_disposables!);
+
+        // Handle KeyUp ONLY to flag that the physical key was released (enables immediate next tap)
+        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
+            h => ModsScrollView.KeyUp += h,
+            h => ModsScrollView.KeyUp -= h)
+        .Where(e => e.EventArgs.Key is VirtualKey.W or VirtualKey.S)
+        .Subscribe(_ =>
+        {
+            //_isKeyDown = false;
+        })
+        .DisposeWith(_disposables!);
+    }
+
+    private bool _isKeyDown;
+    private DateTimeOffset _lastScrollStepTime = DateTimeOffset.MinValue;
+
+    private void ExecuteScrollStep(ScrollDirection direction)
+    {
+        double actualOffset = ModsScrollView.VerticalOffset;
+
+        // Ignore keyboard step-scrolling while a section jump animation is active
+        if (_isSectionNavigating)
+        {
             return;
-
-        ScrollDirection direction;
-
-        if (e.Key == VirtualKey.W)
-        {
-            direction = ScrollDirection.Up;
         }
-        else if (e.Key == VirtualKey.S)
+
+        double baseOffset;
+        if (_keyboardScrollDirection != direction)
         {
-            direction = ScrollDirection.Down;
+            _keyboardScrollDirection = direction;
+            baseOffset = actualOffset;
         }
         else
         {
+            baseOffset = _targetScrollOffset;
+        }
+
+        // --- ACCELERATION LIMITER ---
+        double currentLeadDistance = Math.Abs(_targetScrollOffset - actualOffset);
+        double maxAllowedLead = GridLayout.RowPitch * 1.2;
+
+        if (_keyboardScrollDirection == direction && currentLeadDistance >= maxAllowedLead)
+        {
             return;
         }
 
-        e.Handled = true;
-        _scrollIntentSubject.OnNext(direction);
+        double nextOffset = CalculateNextScrollOffset(direction, baseOffset);
+
+        if (nextOffset == _targetScrollOffset)
+        {
+            return;
+        }
+
+        double distance = Math.Abs(nextOffset - baseOffset);
+        TimeSpan requiredCooldown = CalculateCooldownForDistance(distance);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        // Apply cooldown throttle ONLY during held OS key-repeats
+        if (_isKeyDown && (now - _lastScrollStepTime < requiredCooldown))
+        {
+            return;
+        }
+
+        _isKeyDown = true;
+        _lastScrollStepTime = now;
+        _targetScrollOffset = nextOffset;
+
+        ApplyScrollOffset(nextOffset, ScrollingAnimationMode.Enabled);
+    }
+
+    private static TimeSpan CalculateCooldownForDistance(double distance)
+    {
+        const double msPerPixel = 1.0;
+        const double minMs = 1.0;
+        const double maxMs = 500.0;
+
+        double totalMs = (distance * msPerPixel);
+        double clampedMs = Math.Clamp(totalMs, minMs, maxMs);
+
+        return TimeSpan.FromMilliseconds(clampedMs);
     }
 }
