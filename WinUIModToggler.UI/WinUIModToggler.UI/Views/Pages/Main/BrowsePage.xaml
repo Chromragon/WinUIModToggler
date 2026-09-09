@@ -17,7 +17,6 @@
             <ScrollView
                 x:Name="ModsScrollView" 
                 HorizontalContentAlignment="Center"
-                PointerMoved="ModsScrollView_PointerMoved"
                 IsTabStop="True">
                 <ItemsRepeater
                     x:Name="ModsRepeater"
@@ -76,7 +75,6 @@
                     x:Name="SectionSearchTextBox"
                     Grid.Column="0"
                     PlaceholderText="Search characters..."
-                    ClearedWhileUnfocused="SectionSearchTextBox_ClearedWhileUnfocused"
                     Text="{x:Bind ViewModel.SectionSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
@@ -86,9 +84,6 @@
                 ItemsSource="{x:Bind ViewModel.Sections, Mode=OneWay}"
                 SelectionMode="Extended"
                 IsItemClickEnabled="True"
-                ItemClick="SectionsList_ItemClick"
-                PointerEntered="SectionsList_PointerEntered"
-                PointerExited="SectionsList_PointerExited"
                 BorderThickness="0"
                 Background="Transparent">
                 <ListView.ItemTemplate>
