@@ -68,7 +68,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
     {
         // Toolkit-generated setters internally verify equality before raising PropertyChanged.
         IsProfileEnabled = profile.Settings.IsProfileEnabled;
-        CurrentDisplayName = profile.Settings.GameDisplayName;
+        CurrentDisplayName = profile.Settings.DisplayName;
         CurrentModsFolderPath = profile.Settings.ModsFolderPath;
         SelectedCardStyleId = profile.Settings.SelectedCardStyleId;
         GameIcon = CreateIconSource(profile);

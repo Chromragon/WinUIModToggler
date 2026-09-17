@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using System.Collections.ObjectModel;
-using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
@@ -10,25 +9,22 @@ using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.Mods;
 
-public sealed partial class BrowsePageViewModel : ObservableObject {
-    // ==========================================
-    // 📥 Injected Runtime Dependencies
-    // ==========================================
+public sealed partial class BrowsePageViewModel : ObservableObject
+{
     private readonly AppRuntimeContext _runtime;
     private readonly IUiScheduler _uiScheduler;
+    private readonly SemaphoreSlim _toggleLock = new(1, 1);
 
-    // ==========================================
-    // 🎨 UI Presentation & Bindable Properties
-    // ==========================================
     [ObservableProperty]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
-    private readonly ObservableCollection<ModCardViewModel> _allMods = [];
+    [ObservableProperty]
+    public partial CardStyle CurrentCardStyle { get; private set; }
 
+    private readonly ObservableCollection<ModCardViewModel> _allMods = [];
     public AdvancedCollectionView Mods { get; }
 
     private readonly ObservableCollection<BrowseSectionViewModel> _allSections = [];
-
     public AdvancedCollectionView Sections { get; }
 
     [ObservableProperty]
@@ -37,9 +33,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject {
     [ObservableProperty]
     public partial bool IsCharacterFocusMode { get; set; }
 
-    // ==========================================
-    // 🏗️ Lifecycle Constructor & Initialization
-    // ==========================================
     public BrowsePageViewModel(AppRuntimeContext runtime, IUiScheduler uiScheduler)
     {
         _runtime = runtime;
@@ -65,28 +58,70 @@ public sealed partial class BrowsePageViewModel : ObservableObject {
                 x.Profile!));
     }
 
-    // ==========================================
-    // 🔄 Domain-to-ViewModel Projection
-    // ==========================================
     private void RefreshMods(
         IReadOnlyCollection<Mod> mods,
         GameProfile profile)
     {
         _allMods.Clear();
 
-        var resolvedMods =
-            _runtime.ResolveMods(mods, profile);
+        // Resolve style based on profile setting with built-in fallbacks
+        CurrentCardStyle = ResolveCardStyle(profile.Settings.SelectedCardStyleId);
+
+        var resolvedMods = _runtime.ResolveMods(mods, profile);
 
         foreach (var mod in resolvedMods)
         {
             _allMods.Add(new ModCardViewModel(
                 mod,
-                _runtime));
+                _runtime,
+                CurrentCardStyle,
+                onToggleRequested: ToggleModAsync));
         }
 
         RefreshSections(profile.Settings.ProfileId, resolvedMods);
 
         LoadingState = LoadingState.Success;
+    }
+
+    private CardStyle ResolveCardStyle(string? styleId)
+    {
+        var styles = _runtime.GetCardStyles();
+
+        return styles[styleId];
+    }
+
+    private async Task ToggleModAsync(ModCardViewModel targetCard)
+    {
+        await _toggleLock.WaitAsync();
+        try
+        {
+            bool turningOn = targetCard.IsDisabled;
+
+            if (turningOn)
+            {
+                var targetMod = targetCard.Model.Mod;
+
+                var conflictingMods = _allMods
+                    .Where(vm => vm != targetCard
+                                 && vm.IsEnabled
+                                 && string.Equals(vm.Model.Mod.Target, targetMod.Target, StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(vm.Model.Mod.TargetNamespace, targetMod.TargetNamespace, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                foreach (var sibling in conflictingMods)
+                {
+                    await _runtime.ToggleModAsync(sibling.Model.Mod);
+                    sibling.RefreshState();
+                }
+            }
+
+            await _runtime.ToggleModAsync(targetCard.Model.Mod);
+            targetCard.RefreshState();
+        }
+        finally
+        {
+            _toggleLock.Release();
+        }
     }
 
     private void RefreshSections(string profileId, IReadOnlyCollection<CharacterResolvedMod> resolvedMods)
@@ -114,7 +149,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject {
     private bool FilterSection(object item)
     {
         var section = (BrowseSectionViewModel)item;
-
         var search = SectionSearchText.Trim();
 
         if (search.Length == 0)
@@ -127,8 +161,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject {
 
     public ModCardViewModel? GetFirstModForCharacter(string characterKey)
     {
-        return _allMods.FirstOrDefault(
-            x => x.CharacterKey == characterKey);
+        return _allMods.FirstOrDefault(x => x.CharacterKey == characterKey);
     }
 
     public BrowseSectionViewModel? GetSectionForCharacter(string characterKey)

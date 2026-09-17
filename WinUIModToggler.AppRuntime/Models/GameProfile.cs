@@ -13,7 +13,7 @@ public sealed class GameProfile
 public sealed class GameProfileSettings
 {
     public string ProfileId { get; set; } = string.Empty;
-    public string GameDisplayName { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
     public string ModsFolderPath { get; set; } = string.Empty;
     public string DisabledFolderPrefix { get; set; } = "DISABLED ";
     public bool IsProfileEnabled { get; set; } = false;

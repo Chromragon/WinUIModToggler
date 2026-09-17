@@ -28,6 +28,7 @@
             <converters:BoolToScrollBarVisibilityConverter x:Key="BoolToScrollBarVisibilityConverter"/>
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
             <converters:CharacterIconConverter x:Key="CharacterIconConverter"/>
+            <converters:BoolToSelectedIndexConverter x:Key="BoolToSelectedIndexConverter"/>
 
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>
             <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>
@@ -36,9 +37,9 @@
 
             <media:AcrylicBrush
             x:Key="CardOverlayAcrylic"
-            BlurAmount="1"
+            BlurAmount="15"
             TintColor="Black"
-            TintOpacity="0.4" />
+            TintOpacity=".6" />
 
             <media:BackdropBlurBrush Amount="5.0" x:Key="CardOverlayBackgroundAcrylic" />
 

@@ -64,7 +64,7 @@ public sealed partial class MainPageViewModel : ObservableObject
 
             var option = new StringSelectionOption(
                 profile.Settings.ProfileId,
-                profile.Settings.GameDisplayName,
+                profile.Settings.DisplayName,
                 iconPath);
 
             GameProfileSelection.Options.Add(option);

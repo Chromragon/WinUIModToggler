@@ -3,39 +3,47 @@ using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
+namespace WinUIModToggler.ViewModels.Mods;
+
 [GeneratedBindableCustomProperty]
 public sealed partial class ModCardViewModel : ObservableObject
 {
-    private readonly CharacterResolvedMod _model;
     private readonly AppRuntimeContext _runtime;
+    private readonly Func<ModCardViewModel, Task>? _onToggleRequested;
+
+    public CharacterResolvedMod Model { get; }
+
+    [ObservableProperty]
+    public partial CardStyle CardStyle { get; set; }
 
     public ModCardViewModel(
         CharacterResolvedMod model,
-        AppRuntimeContext runtime)
+        AppRuntimeContext runtime,
+        CardStyle cardStyle,
+        Func<ModCardViewModel, Task>? onToggleRequested = null)
     {
-        _model = model;
+        Model = model;
         _runtime = runtime;
+        CardStyle = cardStyle;
+        _onToggleRequested = onToggleRequested;
 
         IsDisabled = model.Mod.IsDisabled;
-        IsEnabled = !_model.Mod.IsDisabled;
+        IsEnabled = !model.Mod.IsDisabled;
 
-        PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
-
+        PreviewImagePaths = _runtime.FindPreviewImages(model.Mod);
         ModNameTruncated = Truncate(model.Mod.ModName, 36);
     }
 
     public string ModNameTruncated { get; }
-    public string FolderName => _model.Mod.FolderName;
-    public string ModName => _model.Mod.ModName ?? _model.Mod.FolderName;
-    public string Author => _model.Mod.Author ?? "Unknown";
-    public string? Version => _model.Mod.Version;
-    public string FolderPath => _model.Mod.FolderPath;
-    public string CharacterDisplayName => _model.TargetInfo.Character.DisplayName;
-    public string OutfitVariant => _model.TargetInfo.OutfitVariant.DisplayName;
-    public string CharacterKey => _model.TargetInfo.Character.Key;
-    public List<string> PreviewImagePaths = [];
-    public CardStyle DefaultCardStyle =>
-    _runtime.GetCardStyles()["Default"];
+    public string FolderName => Model.Mod.FolderName;
+    public string ModName => Model.Mod.ModName ?? Model.Mod.FolderName;
+    public string Author => Model.Mod.Author ?? "Unknown";
+    public string? Version => Model.Mod.Version;
+    public string FolderPath => Model.Mod.FolderPath;
+    public string CharacterDisplayName => Model.TargetInfo.Character.DisplayName;
+    public string OutfitVariant => Model.TargetInfo.OutfitVariant.DisplayName;
+    public string CharacterKey => Model.TargetInfo.Character.Key;
+    public List<string> PreviewImagePaths { get; set; } = [];
 
     [ObservableProperty]
     public partial bool IsDisabled { get; private set; }
@@ -45,68 +53,51 @@ public sealed partial class ModCardViewModel : ObservableObject
 
     public async Task ToggleModStateAsync()
     {
-        var oldPaths = PreviewImagePaths;
-
-        await _runtime.ToggleModAsync(_model.Mod);
-        await Task.Delay(100);
-
-        var newFolderPath = _model.Mod.FolderPath;
-
-        PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
-
-        IsDisabled = _model.Mod.IsDisabled;
-        IsEnabled = !_model.Mod.IsDisabled;
+        if (_onToggleRequested is not null)
+        {
+            await _onToggleRequested(this);
+        }
     }
 
-    public async Task<Result> ReplacePreviewImageAsync(
-    int index,
-    string sourceImagePath)
+    public void RefreshState()
     {
-        var result = await _runtime.ReplaceModPreviewImageAsync(
-            _model.Mod,
-            index,
-            sourceImagePath);
+        IsDisabled = Model.Mod.IsDisabled;
+        IsEnabled = !Model.Mod.IsDisabled;
+        PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
 
+        OnPropertyChanged(nameof(PreviewImagePaths));
+    }
+
+    public async Task<Result> ReplacePreviewImageAsync(int index, string sourceImagePath)
+    {
+        var result = await _runtime.ReplaceModPreviewImageAsync(Model.Mod, index, sourceImagePath);
         if (result.IsSuccess)
         {
-            PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
-            //_previewImageService.Invalidate(PreviewImagePaths[index]);
+            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
             OnPropertyChanged(nameof(PreviewImagePaths));
         }
-
         return result;
     }
 
-    public async Task<Result> InsertPreviewImageAsync(
-        int insertIndex,
-        string sourceImagePath)
+    public async Task<Result> InsertPreviewImageAsync(int insertIndex, string sourceImagePath)
     {
-        var result = await _runtime.InsertModPreviewImageAsync(
-            _model.Mod,
-            insertIndex,
-            sourceImagePath);
-
+        var result = await _runtime.InsertModPreviewImageAsync(Model.Mod, insertIndex, sourceImagePath);
         if (result.IsSuccess)
         {
-            PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
+            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
             OnPropertyChanged(nameof(PreviewImagePaths));
         }
-
         return result;
     }
 
     public async Task<Result> DeletePreviewImageAsync(int previewIndex)
     {
-        var result = await _runtime.DeleteModPreviewImageAsync(
-            _model.Mod,
-            previewIndex);
-
+        var result = await _runtime.DeleteModPreviewImageAsync(Model.Mod, previewIndex);
         if (result.IsSuccess)
         {
-            PreviewImagePaths = _runtime.FindPreviewImages(_model.Mod);
+            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
             OnPropertyChanged(nameof(PreviewImagePaths));
         }
-
         return result;
     }
 

@@ -9,16 +9,23 @@
 
     <Grid
         x:Name="CardRoot"
-        Width="250"
-        Height="400"
         PointerPressed="CardRoot_PointerPressed"
         RightTapped="Card_RightTapped">
-        
+
+        <Grid x:Name="ShadowCastGrid"/>
+
+        <!-- 1. SHADOW ELEMENT -->
+        <Border 
+            x:Name="ShadowRect">
+            <Border.Shadow>
+                <ThemeShadow x:Name="shadow"/>
+            </Border.Shadow>
+        </Border>
+
+        <!-- 2. CARD CONTENT CONTAINER -->
         <Grid
-            BorderBrush="#474747"
-            BorderThickness="2"
-            CornerRadius="10">
-            <Border CornerRadius="8">
+            x:Name="CardContainer">
+            <Border x:Name="InnerClippingBorder">
                 <Grid>
                     <commonControls:CustomFlipView x:Name="PreviewFlipView" />
 
@@ -31,7 +38,7 @@
             </Border>
         </Grid>
 
-        <!-- NAVIGATION BUTTONS -->
+        <!-- 3. NAVIGATION BUTTONS -->
         <Button
             x:Name="PreviousButton"
             Style="{StaticResource FlipViewNavButtonStyle}"
@@ -52,7 +59,7 @@
             <FontIcon Glyph="&#xEDDA;" FontSize="8" />
         </Button>
 
-        <!-- ACTIVE BREATHING BORDER ANCHOR -->
+        <!-- 4. ACTIVE BREATHING BORDER ANCHOR -->
         <Border
             x:Name="ActiveStateBorder"
             Visibility="Collapsed"

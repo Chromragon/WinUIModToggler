@@ -20,7 +20,7 @@ public sealed class GameProfileListItemViewModel
     public GameProfileListItemViewModel(GameProfile profile)
     {
         ProfileId = profile.Settings.ProfileId;
-        DisplayName = profile.Settings.GameDisplayName;
+        DisplayName = profile.Settings.DisplayName;
         HeaderIcon = CreateIconSource(profile);
         IsEnabled = profile.Settings.IsProfileEnabled;
     }

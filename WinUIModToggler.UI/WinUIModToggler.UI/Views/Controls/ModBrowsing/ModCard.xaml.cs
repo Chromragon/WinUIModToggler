@@ -1,10 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using Windows.UI;
 using WinUIModToggler.AppRuntime.Models;
@@ -12,6 +15,7 @@ using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.Utilities;
+using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
@@ -21,18 +25,24 @@ public sealed partial class ModCard : UserControl
     private CompositionLinearGradientBrush? _compGradientBrush;
     private ExpressionAnimation? _opacityAnimation;
     private ShapeVisual? _borderVisual;
-
+    private IDisposable? _isEnabledSubscription;
     private bool _cardStyleLoaded = false;
 
     public ModCard()
     {
         InitializeComponent();
 
-        SetupCompositionBrush();
-
         DataContextChanged += ModCard_DataContextChanged;
         PreviewFlipView.SelectedIndexChanged += PreviewFlipView_SelectedIndexChanged;
+        Loaded += ModCard_Loaded;
         Unloaded += ModCard_Unloaded;
+    }
+
+    private void ModCard_Loaded(object sender, RoutedEventArgs e)
+    {
+        SetupCompositionBrush();
+        UpdateVisualState();
+        SetupEnabledSubscription();
     }
 
     private void ModCard_Unloaded(object sender, RoutedEventArgs e)
@@ -52,8 +62,15 @@ public sealed partial class ModCard : UserControl
 
     private void SetupCompositionBrush()
     {
-        if (_borderVisual != null)
+        // Re-create composition visual if it already exists or if CardStyle isn't loaded yet
+        if (ViewModel?.CardStyle is not { } style)
             return;
+
+        if (_borderVisual != null)
+        {
+            _borderVisual.Dispose();
+            _borderVisual = null;
+        }
 
         var syncService = App.Services.GetRequiredService<ModCardAnimationSyncService>();
         var compositor = syncService.Compositor;
@@ -92,11 +109,11 @@ public sealed partial class ModCard : UserControl
         _compGradientBrush = gradient;
 
         // ─────────────────────────────────────────────
-        // Rounded border geometry
+        // Dynamic Rounded Border Geometry
         // ─────────────────────────────────────────────
 
-        const float strokeThickness = 3.0f;
-        const float cornerRadius = 10.0f;
+        float strokeThickness = (float)style.Manifest.CardActiveBroderThickness;
+        float cornerRadius = (float)style.Manifest.CardCornerRadius;
 
         var geometry = compositor.CreateRoundedRectangleGeometry();
 
@@ -153,7 +170,7 @@ public sealed partial class ModCard : UserControl
             visualSizeAnimation);
 
         // ─────────────────────────────────────────────
-        // Breathing animation
+        // Breathing Animation
         // ─────────────────────────────────────────────
 
         _opacityAnimation =
@@ -197,11 +214,17 @@ public sealed partial class ModCard : UserControl
             hasNext ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private IDisposable? _isEnabledSubscription;
-
     private void ModCard_DataContextChanged(
         FrameworkElement sender,
         DataContextChangedEventArgs args)
+    {
+        SetupEnabledSubscription();
+
+        // Update state immediately for current DataContext value
+        UpdateVisualState();
+    }
+
+    private void SetupEnabledSubscription()
     {
         // Clean up previous subscription when DataContext changes or is recycled
         _isEnabledSubscription?.Dispose();
@@ -214,9 +237,6 @@ public sealed partial class ModCard : UserControl
                 .ObserveProperty(x => x.IsEnabled)
                 .Subscribe(x => UpdateActivationState(x));
         }
-
-        // Update state immediately for current DataContext value
-        UpdateVisualState();
     }
 
     private void UpdateVisualState()
@@ -244,13 +264,64 @@ public sealed partial class ModCard : UserControl
 
     private void LoadCardStyle()
     {
-        var style = ViewModel?.DefaultCardStyle;
+        var style = ViewModel?.CardStyle;
         if (style is null)
             return;
 
-        var _styleService = App.Services.GetRequiredService<CardStyleService>();
-        OverlayLayer.Content = _styleService.LoadLayer(style.OverlayPath, style);
-        PlaceholderLayer.Content = _styleService.LoadLayer(style.PlaceholderPath, style);
+        var styleService = App.Services.GetRequiredService<CardStyleService>();
+
+        // 1. Load Dynamic Layers
+        OverlayLayer.Content = styleService.LoadLayer(style.OverlayPath, style);
+        PlaceholderLayer.Content = styleService.LoadLayer(style.PlaceholderPath, style);
+
+        // 2. Set Outer & Container Sizes
+        CardRoot.Width = style.Manifest.CardWidth;
+        CardRoot.Height = style.Manifest.CardHeight;
+
+        ShadowRect.Visibility = style.Manifest.CardShadowEnabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        ShadowRect.Width = style.Manifest.CardWidth;
+        ShadowRect.Height = style.Manifest.CardHeight;
+
+        CardContainer.Width = style.Manifest.CardWidth;
+        CardContainer.Height = style.Manifest.CardHeight;
+
+        ActiveStateBorder.Width = style.Manifest.CardWidth;
+        ActiveStateBorder.Height = style.Manifest.CardHeight;
+
+        // Assign border brush from hex string "1e1e1e"
+        var borderBrush = style.Manifest.BorderBrushSolidColor.ToSolidColorBrush();
+        CardContainer.BorderBrush = borderBrush;
+
+        // 3. Apply Radii & Stroke Widths
+        CornerRadius outerRadius = new(style.Manifest.CardCornerRadius);
+        CornerRadius innerRadius = new(Math.Max(0, style.Manifest.CardCornerRadius - style.Manifest.CardBorderThickness));
+
+        CardContainer.CornerRadius = outerRadius;
+        CardContainer.BorderThickness = new Thickness(style.Manifest.CardBorderThickness);
+        InnerClippingBorder.CornerRadius = innerRadius;
+
+        ShadowRect.CornerRadius = outerRadius;
+
+        // 4. Update Shadow Depth Elevation
+        //if (!string.IsNullOrWhiteSpace(style.Manifest.CardShadowTranslation))
+        //{
+        //    var parts = style.Manifest.CardShadowTranslation.Split(',');
+        //    if (parts.Length == 3 &&
+        //        float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+        //        float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out float y) &&
+        //        float.TryParse(parts[2], System.Globalization.CultureInfo.InvariantCulture, out float z))
+        //    {
+        //        ShadowRect.Translation = new System.Numerics.Vector3(x, y, z);
+        //    }
+        //}
+
+        //shadow.Receivers.Add(ShadowCastGrid);
+
+        // 5. Re-synchronize Composition Active Border Visual
+        SetupCompositionBrush();
     }
 
     // ==========================================
@@ -304,7 +375,6 @@ public sealed partial class ModCard : UserControl
         };
 
         bool hasPreviews = ViewModel!.PreviewImagePaths.Count > 0;
-        int currentIndex = PreviewFlipView.SelectedIndex;
 
         if (!hasPreviews)
         {
@@ -427,8 +497,8 @@ public sealed partial class ModCard : UserControl
     }
 
     private async Task ExecuteCurrentPreviewOperation(
-    Func<int, Task<Result>> operation,
-    Action onSuccess)
+        Func<int, Task<Result>> operation,
+        Action onSuccess)
     {
         if (ViewModel is null)
             return;
@@ -473,5 +543,58 @@ public sealed partial class ModCard : UserControl
     private void NextButton_Click(object sender, RoutedEventArgs e)
     {
         PreviewFlipView.Next();
+    }
+
+    private void ShadowRect_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (shadow != null && ShadowCastGrid != null)
+        {
+            // Registers the parent container as the surface receiving the shadow cast
+            shadow.Receivers.Add(ShadowCastGrid);
+        }
+    }
+}
+
+public static class ColorExtensions
+{
+    public static SolidColorBrush ToSolidColorBrush(this string? hex, string fallbackHex = "FF1E1E1E")
+    {
+        return new SolidColorBrush(ParseHexColor(hex) ?? ParseHexColor(fallbackHex) ?? Colors.Transparent);
+    }
+
+    private static Color? ParseHexColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+            return null;
+
+        // Strip braces, spaces, and hash characters (e.g. "{#FF1E1E1E}" -> "FF1E1E1E")
+        hex = hex.Replace("{", "")
+                 .Replace("}", "")
+                 .Replace("#", "")
+                 .Trim();
+
+        // ARGB (8 characters: e.g., "FF1E1E1E")
+        if (hex.Length == 8 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
+        {
+            return Color.FromArgb(
+                (byte)((argb >> 24) & 0xFF),
+                (byte)((argb >> 16) & 0xFF),
+                (byte)((argb >> 8) & 0xFF),
+                (byte)(argb & 0xFF)
+            );
+        }
+
+        // RGB (6 characters: e.g., "1E1E1E")
+        if (hex.Length == 6 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
+        {
+            return Color.FromArgb(
+                255,
+                (byte)((rgb >> 16) & 0xFF),
+                (byte)((rgb >> 8) & 0xFF),
+                (byte)(rgb & 0xFF)
+            );
+        }
+
+        return null;
     }
 }

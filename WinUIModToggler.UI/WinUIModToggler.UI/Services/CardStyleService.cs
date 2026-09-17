@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -34,7 +35,7 @@ public sealed class CardStyleService
         if (!File.Exists(fullXamlPath))
             throw new FileNotFoundException($"Card style layer file not found: {fullXamlPath}");
 
-        string styleName = style?.Name ?? "Default";
+        string styleName = style?.DisplayName ?? "Default";
         string cacheKey = $"{styleName}::{fullXamlPath}";
 
         string processedXaml = _xamlCache.GetOrAdd(cacheKey, _ =>
@@ -75,6 +76,7 @@ public sealed class CardStyleService
 
         return (FrameworkElement)XamlReader.Load(processedXaml);
     }
+
 
     public FontFamily GetOrLoadFont(string fontPath)
     {

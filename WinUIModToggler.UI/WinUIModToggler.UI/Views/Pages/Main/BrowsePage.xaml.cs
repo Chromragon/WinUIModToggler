@@ -1,3 +1,8 @@
+using CommunityToolkit.WinUI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -6,13 +11,9 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using CommunityToolkit.WinUI;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 using Windows.System;
+using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
 using WinUIModToggler.UIPrimitives.Extensions;
@@ -23,9 +24,9 @@ namespace WinUIModToggler.UI.Views.Pages.Main;
 public sealed partial class BrowsePage : Page
 {
     // ==========================================
-    // 📐 Constants & Static Configuration
+    // 📐 Dynamic Layout Configuration
     // ==========================================
-    private static readonly BrowseGridLayout GridLayout = new(
+    private BrowseGridLayout _gridLayout = new(
         ItemWidth: 250,
         ItemHeight: 400,
         HorizontalSpacing: 16,
@@ -84,6 +85,13 @@ public sealed partial class BrowsePage : Page
             h => ModsScrollView.SizeChanged += h,
             h => ModsScrollView.SizeChanged -= h);
 
+        // Observe CurrentCardStyle on the ViewModel
+        ViewModel
+            .ObserveProperty(x => x.CurrentCardStyle)
+            .Where(style => style is not null)
+            .Subscribe(ApplyCardStyleToLayout)
+            .DisposeWith(_disposables);
+
         ViewModel
             .ObserveProperty(x => x.IsCharacterFocusMode)
             .ObserveOnWinUI()
@@ -111,6 +119,44 @@ public sealed partial class BrowsePage : Page
     {
         _disposables?.Dispose();
         _sectionTrackingDisposables?.Dispose();
+    }
+
+    private void ApplyCardStyleToLayout(CardStyle style)
+    {
+        var manifest = style.Manifest;
+
+        // 1. Update internal Grid Layout specs used for scroll & index math
+        _gridLayout = new BrowseGridLayout(
+            ItemWidth: manifest.CardWidth,
+            ItemHeight: manifest.CardHeight,
+            HorizontalSpacing: manifest.CardGridColumnSpacing,
+            VerticalSpacing: manifest.CardGridRowSpacing,
+            TopMargin: manifest.CardGridRowSpacing);
+
+        ModsRepeater.Margin = new Thickness(manifest.CardGridRowSpacing);
+
+        // 2. Update ItemsRepeater's UniformGridLayout
+        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
+        {
+            gridLayout.MinItemWidth = manifest.CardWidth;
+            gridLayout.MinItemHeight = manifest.CardHeight;
+            gridLayout.MinColumnSpacing = manifest.CardGridColumnSpacing;
+            gridLayout.MinRowSpacing = manifest.CardGridRowSpacing;
+
+            if (Enum.TryParse<UniformGridLayoutItemsJustification>(
+                    manifest.CardGridItemsJustification,
+                    ignoreCase: true,
+                    out var justification))
+            {
+                gridLayout.ItemsJustification = justification;
+            }
+            else
+            {
+                gridLayout.ItemsJustification = UniformGridLayoutItemsJustification.Center;
+            }
+        }
+
+        UpdateSectionTracking();
     }
 
     // ==========================================
@@ -170,14 +216,11 @@ public sealed partial class BrowsePage : Page
            .ObserveOnWinUI()
            .Subscribe(_ =>
            {
-               // 1. Interaction / Inertia -> Touch panning, trackpad scroll, inertia
-               // 2. Idle -> Scrollbar thumb drag (ViewChanged fires while State stays Idle)
                if (ModsScrollView.State is ScrollingInteractionState.Interaction
-                                        or ScrollingInteractionState.Inertia
-                                        or ScrollingInteractionState.Idle)
+                                       or ScrollingInteractionState.Inertia
+                                       or ScrollingInteractionState.Idle)
                {
                    _isSectionNavigating = false;
-                   // Only reset if we aren't actively driving the animation from our key logic
                    ResetKeyboardScrollState();
                }
            })
@@ -233,7 +276,6 @@ public sealed partial class BrowsePage : Page
     private IDisposable StartSectionTracking(
         IObservable<EventPattern<SizeChangedEventArgs>> sizeChanged)
     {
-        // Sample native ViewChanged events to update sidebar selections smoothly
         var viewChangedTracking =
             Observable.FromEventPattern<TypedEventHandler<ScrollView, object>, object>(
                 h => ModsScrollView.ViewChanged += h,
@@ -292,7 +334,6 @@ public sealed partial class BrowsePage : Page
         if (targetOffset is null)
             return;
 
-        // Reset direction tracking before jumping
         _keyboardScrollDirection = null;
         _isSectionNavigating = true;
 
@@ -316,7 +357,7 @@ public sealed partial class BrowsePage : Page
             ModsScrollView.ActualWidth,
             ModsScrollView.ActualHeight,
             ModsScrollView.VerticalOffset,
-            GridLayout,
+            _gridLayout,
             ViewModel.GetVisibleSectionForCharacter);
 
         if (!result.HasVisibleSections)
@@ -380,7 +421,6 @@ public sealed partial class BrowsePage : Page
     {
         double actualOffset = ModsScrollView.VerticalOffset;
 
-        // Ignore keyboard step-scrolling while a section jump animation is active
         if (_isSectionNavigating)
         {
             return;
@@ -399,7 +439,7 @@ public sealed partial class BrowsePage : Page
 
         // --- ACCELERATION LIMITER ---
         double currentLeadDistance = Math.Abs(_targetScrollOffset - actualOffset);
-        double maxAllowedLead = GridLayout.RowPitch * 1.2;
+        double maxAllowedLead = _gridLayout.RowPitch * 1.2;
 
         if (_keyboardScrollDirection == direction && currentLeadDistance >= maxAllowedLead)
         {
@@ -418,7 +458,6 @@ public sealed partial class BrowsePage : Page
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        // Apply cooldown throttle ONLY during held OS key-repeats
         if (_isKeyDown && (now - _lastScrollStepTime < requiredCooldown))
         {
             return;
@@ -448,7 +487,7 @@ public sealed partial class BrowsePage : Page
         _keyboardScrollDirection = null;
         _targetScrollOffset = ModsScrollView.VerticalOffset;
         _lastScrollStepTime = DateTimeOffset.MinValue;
-        _isKeyDown = false; // Clear held-key status
+        _isKeyDown = false;
     }
 
     private double? CalculateScrollOffsetForMod(ModCardViewModel target)
@@ -457,15 +496,15 @@ public sealed partial class BrowsePage : Page
         if (index < 0 || ModsScrollView.ActualWidth <= 0)
             return null;
 
-        int columns = GridLayout.CalculateColumns(ModsScrollView.ActualWidth);
-        return GridLayout.GetOffsetForIndex(index, columns, ModsScrollView.ScrollableHeight);
+        int columns = _gridLayout.CalculateColumns(ModsScrollView.ActualWidth);
+        return _gridLayout.GetOffsetForIndex(index, columns, ModsScrollView.ScrollableHeight);
     }
 
     private double CalculateNextScrollOffset(
         ScrollDirection direction,
         double currentBaseOffset)
     {
-        return GridLayout.CalculateNextScrollOffset(
+        return _gridLayout.CalculateNextScrollOffset(
             direction,
             currentBaseOffset,
             ModsScrollView.ActualWidth,

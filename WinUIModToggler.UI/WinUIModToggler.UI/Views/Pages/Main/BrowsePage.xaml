@@ -2,6 +2,8 @@
     x:Class="WinUIModToggler.UI.Views.Pages.Main.BrowsePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:ui="using:CommunityToolkit.WinUI"
     xmlns:modBrowsingControls="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods"
@@ -13,6 +15,7 @@
             <ColumnDefinition Width="250" />
         </Grid.ColumnDefinitions>
 
+        <!-- Main Mods Grid View -->
         <Grid Grid.Column="0">
             <ScrollView
                 x:Name="ModsScrollView" 
@@ -20,7 +23,7 @@
                 IsTabStop="True">
                 <ItemsRepeater
                     x:Name="ModsRepeater"
-                    Margin="16,16,16,16"
+                    Margin="16"
                     VerticalCacheLength="3.0"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
                     <ItemsRepeater.Layout>
@@ -42,6 +45,7 @@
             </ScrollView>
         </Grid>
 
+        <!-- Sidebar Section -->
         <Grid 
             Grid.Column="1"
             x:Name="Sidebar"
@@ -55,21 +59,38 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <StackPanel
-                Grid.Row="0"
-                Orientation="Horizontal"
-                Spacing="8"
-                Padding="8">
+            <!-- Top Action Bar -->
+            <Grid Grid.Row="0" Padding="8,8,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
                 <Button
                     x:Name="FiltersButton"
-                    Content="Filters"
-                    HorizontalAlignment="Stretch"/>
+                    Grid.Column="0"
+                    Margin="0,0,8,0"
+                    ToolTipService.ToolTip="Filters">
+                    <FontIcon Glyph="&#xE71C;" FontSize="14"/>
+                </Button>
 
-                <ToggleButton
-                    Content="Focus"
-                    IsChecked="{x:Bind ViewModel.IsCharacterFocusMode, Mode=TwoWay}"/>
-            </StackPanel>
+                <!-- Segmented Toggle Mode -->
+                <controls:Segmented
+                    Grid.Column="1"
+                    HorizontalAlignment="Stretch"
+                    SelectedIndex="{x:Bind ViewModel.IsCharacterFocusMode, Mode=TwoWay, Converter={StaticResource BoolToSelectedIndexConverter}}">
+                    <controls:SegmentedItem
+                        Content="Tracking"
+                        ToolTipService.ToolTip="Scroll &amp; tracking mode"
+                        Icon="{ui:FontIcon Glyph=&#xE762;}" />
+                    <controls:SegmentedItem
+                        Content="Focused"
+                        ToolTipService.ToolTip="Character focus mode"
+                        Icon="{ui:FontIcon Glyph=&#xE734;}" />
+                </controls:Segmented>
+            </Grid>
 
+            <!-- Search Field -->
             <Grid Grid.Row="1" Padding="8">
                 <commmonControls:SearchTextBox
                     x:Name="SectionSearchTextBox"
@@ -78,6 +99,7 @@
                     Text="{x:Bind ViewModel.SectionSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
+            <!-- Character / Section List -->
             <ListView
                 Grid.Row="2"
                 x:Name="SectionsList"
