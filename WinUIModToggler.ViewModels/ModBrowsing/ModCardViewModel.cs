@@ -11,13 +11,13 @@ public sealed partial class ModCardViewModel : ObservableObject
     private readonly AppRuntimeContext _runtime;
     private readonly Func<ModCardViewModel, Task>? _onToggleRequested;
 
-    public CharacterResolvedMod Model { get; }
+    public ResolvedMod Model { get; }
 
     [ObservableProperty]
     public partial CardStyle CardStyle { get; set; }
 
     public ModCardViewModel(
-        CharacterResolvedMod model,
+        ResolvedMod model,
         AppRuntimeContext runtime,
         CardStyle cardStyle,
         Func<ModCardViewModel, Task>? onToggleRequested = null)
@@ -40,9 +40,11 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string Author => Model.Mod.Author ?? "Unknown";
     public string? Version => Model.Mod.Version;
     public string FolderPath => Model.Mod.FolderPath;
-    public string CharacterDisplayName => Model.TargetInfo.Character.DisplayName;
-    public string OutfitVariant => Model.TargetInfo.OutfitVariant.DisplayName;
-    public string CharacterKey => Model.TargetInfo.Character.Key;
+    public string CharacterDisplayName => Model.TargetDisplayName;
+    public string TargetDisplayName => Model.TargetDisplayName;
+
+    public string Namespace => Model.NamespaceRoutingKeyword;
+    public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
     public List<string> PreviewImagePaths { get; set; } = [];
 
     [ObservableProperty]

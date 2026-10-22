@@ -1,37 +1,40 @@
-using System.Text.Json.Serialization;
-
 namespace WinUIModToggler.AppRuntime.Models;
 
 public sealed class GameProfile
 {
     public string ProfileFolderPath { get; init; } = string.Empty;
     public GameProfileSettings Settings { get; init; } = new();
-    public List<DimensionDefinition> Dimensions { get; init; } = [];
-    public List<CharacterDefinition> Characters { get; init; } = [];
+    public List<NamespaceDefinition> Namespaces { get; init; } = [];
 }
 
 public sealed class GameProfileSettings
 {
     public string ProfileId { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
-    public string ModsFolderPath { get; set; } = string.Empty;
     public string DisabledFolderPrefix { get; set; } = "DISABLED ";
+    public string ModsFolderPath { get; set; } = string.Empty;
     public bool IsProfileEnabled { get; set; } = false;
     public string SelectedCardStyleId { get; set; } = string.Empty;
+    public string PrimaryNamespaceRoutingKeyword { get; set; } = string.Empty;
 }
 
-public sealed class CharacterDefinition
+public sealed class NamespaceDefinition
+{
+    public string RoutingKeyword { get; set; } = string.Empty;
+    public string NamespaceFolderPath { get; init; } = string.Empty;
+    public List<DimensionDefinition> Dimensions { get; set; } = [];
+    public List<SectionDefinition> Sections { get; set; } = [];
+}
+
+public sealed class SectionDefinition
 {
     public string Key { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? SelectedBaseOutfitId { get; set; }
-    public Dictionary<string, string> Dimensions { get; set; } = new();
-    public List<OutfitVariantDefinition> OutfitVariants { get; set; } = new();
+    public Dictionary<string, string> DimensionValues { get; set; } = [];
+    public List<TargetDefinition> Targets { get; set; } = [];
 }
 
-public sealed class OutfitVariantDefinition
+public sealed class TargetDefinition
 {
     public string Id { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;

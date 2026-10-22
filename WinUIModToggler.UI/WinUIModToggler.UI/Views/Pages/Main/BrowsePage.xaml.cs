@@ -81,10 +81,6 @@ public sealed partial class BrowsePage : Page
             new KeyEventHandler(SectionSearchBox_KeyDown),
             true);
 
-        var sizeChanged = Observable.FromEventPattern<SizeChangedEventHandler, SizeChangedEventArgs>(
-            h => ModsScrollView.SizeChanged += h,
-            h => ModsScrollView.SizeChanged -= h);
-
         // Observe CurrentCardStyle on the ViewModel
         ViewModel
             .ObserveProperty(x => x.CurrentCardStyle)
@@ -92,27 +88,72 @@ public sealed partial class BrowsePage : Page
             .Subscribe(ApplyCardStyleToLayout)
             .DisposeWith(_disposables);
 
-        ViewModel
-            .ObserveProperty(x => x.IsCharacterFocusMode)
+        ViewModel.BrowseContentRefreshed
             .ObserveOnWinUI()
-            .Subscribe(isFocusMode =>
+            .Subscribe(_ => HandleBrowseContentRefreshed())
+            .DisposeWith(_disposables);
+
+        ViewModel
+            .ObserveProperty(x => x.BrowseMode)
+            .ObserveOnWinUI()
+            .Subscribe(mode =>
             {
-                if (isFocusMode)
+                if (mode == BrowseMode.Focused)
                 {
-                    _sectionTrackingDisposables.Dispose();
-                    _sectionTrackingDisposables = new CompositeDisposable();
+                    StopSectionTracking();
                     return;
                 }
 
-                UpdateSectionTracking();
-
-                StartSectionTracking(sizeChanged)
+                StartSectionTracking()
                     .DisposeWith(_sectionTrackingDisposables);
             })
             .DisposeWith(_disposables);
 
         SetupKeyboardScrollObservable();
         SetupUIEventObservables();
+    }
+
+    private void StopSectionTracking()
+    {
+        SectionsList.SelectedItems.Clear();
+
+        _sectionTrackingDisposables?.Dispose();
+        _sectionTrackingDisposables = new CompositeDisposable();
+    }
+
+    private void HandleBrowseContentRefreshed()
+    {
+        if (ViewModel.BrowseMode == BrowseMode.Focused)
+        {
+            ResetModsScrollPosition();
+            return;
+        }      
+
+        if (ViewModel.BrowseMode == BrowseMode.Tracking)
+        {
+            StopSectionTracking();
+
+            ResetModsScrollPosition();
+
+            UpdateSectionTracking(
+                forceSidebarScroll: false,
+                disableAnimation: true,
+                disableScrolling: true);
+
+            _sectionTrackingDisposables = new CompositeDisposable();
+
+            StartSectionTracking()
+                .DisposeWith(_sectionTrackingDisposables);
+        }
+    }
+
+    private void ResetModsScrollPosition()
+    {
+        ModsScrollView.ScrollTo(
+            horizontalOffset: 0,
+            verticalOffset: 0,
+            options: new ScrollingScrollOptions(
+                ScrollingAnimationMode.Disabled));
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
@@ -181,10 +222,17 @@ public sealed partial class BrowsePage : Page
             .Subscribe(_ => _isPointerOverSidebar = false)
             .DisposeWith(_disposables!);
 
+
         // 2. Main Scroll View Pointer Focus Capture
+        // Only capture focus while the window is active; otherwise, pointer-driven
+        // focus changes can interfere with title-bar appearance restoration.
         Observable.FromEventPattern<PointerEventHandler, PointerRoutedEventArgs>(
-                h => ModsScrollView.PointerMoved += h,
-                h => ModsScrollView.PointerMoved -= h)
+        h => ModsScrollView.PointerMoved += h,
+        h => ModsScrollView.PointerMoved -= h)
+            .WithLatestFrom(
+                App.MainWindow.IsActive,
+                (_, isWindowActive) => isWindowActive)
+            .Where(isWindowActive => isWindowActive)
             .Where(_ => FocusManager.GetFocusedElement(XamlRoot) is not (TextBox or AutoSuggestBox))
             .Where(_ => ModsScrollView.FocusState == FocusState.Unfocused)
             .Subscribe(_ => ModsScrollView.Focus(FocusState.Pointer))
@@ -273,16 +321,20 @@ public sealed partial class BrowsePage : Page
             .DisposeWith(_disposables!);
     }
 
-    private IDisposable StartSectionTracking(
-        IObservable<EventPattern<SizeChangedEventArgs>> sizeChanged)
+    private IDisposable StartSectionTracking()
     {
+        var sizeChanged = Observable.FromEventPattern<SizeChangedEventHandler, SizeChangedEventArgs>(
+            h => ModsScrollView.SizeChanged += h,
+            h => ModsScrollView.SizeChanged -= h);
+
         var viewChangedTracking =
             Observable.FromEventPattern<TypedEventHandler<ScrollView, object>, object>(
                 h => ModsScrollView.ViewChanged += h,
                 h => ModsScrollView.ViewChanged -= h)
             .Sample(TimeSpan.FromMilliseconds(50))
             .ObserveOnWinUI()
-            .Subscribe(_ => UpdateSectionTracking());
+            .Subscribe(_ => 
+                UpdateSectionTracking());
 
         var searchTracking =
             CreateSectionSearchTextStream()
@@ -326,7 +378,13 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     private void OnSectionClicked(BrowseSectionViewModel section)
     {
-        var target = ViewModel.GetFirstModForCharacter(section.Key);
+        if (ViewModel.BrowseMode == BrowseMode.Focused)
+        {
+            ViewModel.SetFocusedSection(section.Key);
+            return;
+        }
+
+        var target = ViewModel.GetFirstModForSection(section.Key);
         if (target is null)
             return;
 
@@ -343,9 +401,10 @@ public sealed partial class BrowsePage : Page
 
     private void UpdateSectionTracking(
         bool forceSidebarScroll = false,
-        bool disableAnimation = false)
+        bool disableAnimation = false,
+        bool disableScrolling = false)
     {
-        if (ViewModel.IsCharacterFocusMode || _isSectionNavigating)
+        if (ViewModel.BrowseMode == BrowseMode.Focused || _isSectionNavigating)
             return;
 
         var mods = ViewModel.Mods
@@ -358,7 +417,7 @@ public sealed partial class BrowsePage : Page
             ModsScrollView.ActualHeight,
             ModsScrollView.VerticalOffset,
             _gridLayout,
-            ViewModel.GetVisibleSectionForCharacter);
+            ViewModel.GetVisibleSectionByKey);
 
         if (!result.HasVisibleSections)
         {
@@ -368,6 +427,11 @@ public sealed partial class BrowsePage : Page
         }
 
         bool selectionChanged = UpdateSectionSelection(result.VisibleSections);
+
+        if (disableScrolling)
+        {
+            return;
+        }
 
         if ((selectionChanged || forceSidebarScroll) && result.FirstVisibleSection is not null)
         {

@@ -1,4 +1,6 @@
-﻿namespace WinUIModToggler.AppRuntime.Utilities;
+﻿using System.IO;
+
+namespace WinUIModToggler.AppRuntime.Utilities;
 
 public static class GameProfileAssets
 {
@@ -23,18 +25,23 @@ public static class GameProfileAssets
             "GameIcon");
     }
 
-    public static string? GetCharacterIconPath(
-        string profileFolderPath,
-        string characterKey)
+    public static string? GetSectionIconPath(
+        string namespaceFolderPath,
+        string sectionKey)
     {
-        var charactersFolder = Path.Combine(
-            profileFolderPath,
-            "Assets",
-            "Characters");
+        if (string.IsNullOrWhiteSpace(namespaceFolderPath)
+            || string.IsNullOrWhiteSpace(sectionKey))
+        {
+            return null;
+        }
+
+        var assetsFolder = Path.Combine(
+            namespaceFolderPath,
+            "Assets");
 
         return FindImageFile(
-            charactersFolder,
-            characterKey.ToLowerInvariant());
+            assetsFolder,
+            sectionKey.ToLowerInvariant());
     }
 
     private static string? FindImageFile(

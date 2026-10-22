@@ -34,13 +34,13 @@ public sealed partial class MainPageViewModel : ObservableObject
 
         GameProfileSelection = new Selection<StringSelectionOption>(SelectGameProfile);
 
-        _runtime.AvailableGameProfiles
+        _runtime.EnabledGameProfiles
             .ObserveOnUI(_uiScheduler)
             .Subscribe(SyncGameProfiles);
 
         // Only triggers when CurrentGameProfile emits, passing both the current profile and latest profiles
-        _runtime.CurrentGameProfile
-            .WithLatestFrom(_runtime.AvailableGameProfiles, (current, profiles) => (current, profiles))
+        _runtime.SelectedGameProfile
+            .WithLatestFrom(_runtime.EnabledGameProfiles, (current, profiles) => (current, profiles))
             .ObserveOnUI(_uiScheduler)
             .Subscribe(pair =>
             {

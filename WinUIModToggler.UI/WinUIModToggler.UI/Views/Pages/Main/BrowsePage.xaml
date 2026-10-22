@@ -56,11 +56,22 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
+            <controls:TokenView
+                Grid.Row="0"
+                Margin="8,8,8,0"
+                CanRemoveTokens="False"
+                IsWrapped="False"
+                SelectionMode="Single"
+                SelectedItem="{x:Bind ViewModel.NamespaceSelection.SelectedOption, Mode=TwoWay}"
+                ItemsSource="{x:Bind ViewModel.NamespaceSelection.Options, Mode=OneWay}"
+                DisplayMemberPath="Label" />
+
             <!-- Top Action Bar -->
-            <Grid Grid.Row="0" Padding="8,8,8,0">
+            <Grid Grid.Row="1" Padding="8,8,8,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -69,39 +80,38 @@
                 <Button
                     x:Name="FiltersButton"
                     Grid.Column="0"
-                    Margin="0,0,8,0"
+                    Height="32"
+                    Margin="0,0,4,0"
                     ToolTipService.ToolTip="Filters">
-                    <FontIcon Glyph="&#xE71C;" FontSize="14"/>
+                    <FontIcon Glyph="&#xE71C;" FontSize="16"/>
                 </Button>
 
                 <!-- Segmented Toggle Mode -->
                 <controls:Segmented
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
-                    SelectedIndex="{x:Bind ViewModel.IsCharacterFocusMode, Mode=TwoWay, Converter={StaticResource BoolToSelectedIndexConverter}}">
+                    SelectedIndex="{x:Bind ViewModel.BrowseMode, Mode=TwoWay, Converter={StaticResource BrowseModeToSelectedIndexConverter}}">
                     <controls:SegmentedItem
                         Content="Tracking"
-                        ToolTipService.ToolTip="Scroll &amp; tracking mode"
                         Icon="{ui:FontIcon Glyph=&#xE762;}" />
                     <controls:SegmentedItem
                         Content="Focused"
-                        ToolTipService.ToolTip="Character focus mode"
                         Icon="{ui:FontIcon Glyph=&#xE734;}" />
                 </controls:Segmented>
             </Grid>
 
             <!-- Search Field -->
-            <Grid Grid.Row="1" Padding="8">
+            <Grid Grid.Row="2" Padding="8,6,8,8">
                 <commmonControls:SearchTextBox
                     x:Name="SectionSearchTextBox"
                     Grid.Column="0"
-                    PlaceholderText="Search characters..."
+                    PlaceholderText="Search sections..."
                     Text="{x:Bind ViewModel.SectionSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
             <!-- Character / Section List -->
             <ListView
-                Grid.Row="2"
+                Grid.Row="3"
                 x:Name="SectionsList"
                 ItemsSource="{x:Bind ViewModel.Sections, Mode=OneWay}"
                 SelectionMode="Extended"
@@ -117,7 +127,7 @@
                             <Image
                                 Width="32"
                                 Height="32"
-                                Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource CharacterIconConverter}}"
+                                Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}"
                                 Visibility="{x:Bind HasIcon, Mode=OneWay}"/>
 
                             <TextBlock

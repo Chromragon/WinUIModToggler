@@ -6,16 +6,13 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels;
-using WinUIModToggler.ViewModels.Characters;
-using WinUIModToggler.ViewModels.Dimensions;
-using WinUIModToggler.ViewModels.ModManagement;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI
 {
     public partial class App : Application
     {
-        public static Window MainWindow { get; private set; }
+        public static MainWindow MainWindow { get; private set; }
         public static IServiceProvider Services { get; private set; }
 
         public App()
@@ -52,22 +49,22 @@ namespace WinUIModToggler.UI
             services.AddSingleton<BrowsePageViewModel>();
             services.AddSingleton<AppNavigationService>();
             services.AddSingleton<GameProfilesPageViewModel>();
-            services.AddSingleton<CharacterIconService>();
-            services.AddSingleton<PreviewImageService>();
-            services.AddSingleton<GameIconService>();
+            services.AddSingleton<SectionIconCacheService>();
+            services.AddSingleton<PreviewImageCacheService>();
+            services.AddSingleton<GameIconCacheService>();
             services.AddSingleton<CardStyleService>();
             services.AddSingleton<ModCardAnimationSyncService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();
-            services.AddTransient<DimensionsPageViewModel>();
-            services.AddTransient<CharactersPageViewModel>();
-            services.AddTransient<CharacterDetailsPageViewModel>();
-            services.AddTransient<CharacterModsPageViewModel>();
-            services.AddTransient<CharacterModDetailsPageViewModel>();
+            //services.AddTransient<DimensionsPageViewModel>();
+            //services.AddTransient<CharactersPageViewModel>();
+            //services.AddTransient<CharacterDetailsPageViewModel>();
+            //services.AddTransient<CharacterModsPageViewModel>();
+            //services.AddTransient<CharacterModDetailsPageViewModel>();
             //services.AddTransient<OtherModsPageViewModel>();
             //services.AddTransient<OtherModDetailsPageViewModel>();
             //services.AddTransient<UnresolvedModsPageViewModel>();
-            services.AddTransient<ModsPageViewModel>();
+            //services.AddTransient<ModsPageViewModel>();
         }
     }
 }

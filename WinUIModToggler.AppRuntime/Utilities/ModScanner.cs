@@ -5,7 +5,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 
 public sealed class ModScanResult
 {
-    public ObservableCollection<Mod> ParsedMods { get; } = [];
+    public ObservableCollection<ParsedMod> ParsedMods { get; } = [];
     public ObservableCollection<UnresolvedMod> UnresolvedMods { get; } = [];
 
     public int TotalFolders => ParsedMods.Count + UnresolvedMods.Count;
@@ -47,13 +47,18 @@ public static class ModScanner
                 continue;
             }
 
-            result.ParsedMods.Add(new Mod
+            string namespaceRoutingKeyword =
+                string.IsNullOrWhiteSpace(parsed.TargetNamespace)
+                    ? gameProfile.Settings.PrimaryNamespaceRoutingKeyword
+                    : parsed.TargetNamespace;
+
+            result.ParsedMods.Add(new ParsedMod
             {
                 FolderName = parsed.FolderName,
                 FolderPath = folderPath,
                 IsDisabled = parsed.IsDisabled,
 
-                TargetNamespace = parsed.TargetNamespace,
+                NamespaceRoutingKeyword = namespaceRoutingKeyword,
                 Target = parsed.Target,
 
                 ModName = parsed.ModName,
@@ -70,7 +75,7 @@ public static class ModScanner
     private static void Sort(ModScanResult result)
     {
         var parsed = result.ParsedMods
-            .OrderBy(m => m.TargetNamespace, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.Target, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.IsDisabled)
             .ThenBy(m => m.ModName, StringComparer.OrdinalIgnoreCase)

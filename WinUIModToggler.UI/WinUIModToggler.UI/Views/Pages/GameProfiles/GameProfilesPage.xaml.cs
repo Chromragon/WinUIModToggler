@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Utilities;
+using WinUIModToggler.UI.Views.Controls.GameProfiles;
 using WinUIModToggler.ViewModels;
 
 namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
@@ -17,6 +19,14 @@ public sealed partial class GameProfilesPage : Page
         ViewModel = App.Services.GetRequiredService<GameProfilesPageViewModel>();
 
         this.InitializeComponent();
+    }
+
+    private void GameProfilesList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        ListViewVirtualizationHelper.ProcessPhasedUpdate<GameProfileListItemViewModel, GameProfileCard>(
+            args,
+            (card, vm, phase) => card.UpdateProperties(vm, phase)
+        );
     }
 
     private void GameProfileCard_Click(object sender, RoutedEventArgs e)
@@ -35,5 +45,11 @@ public sealed partial class GameProfilesPage : Page
                 GameProfileId = clickedProfile.ProfileId
             });
         }
+    }
+
+    private async void CreateProfileConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        CreateProfileFlyout.Hide();
+        await ViewModel.CreateGameProfileForm.SubmitAsync();
     }
 }

@@ -14,9 +14,9 @@ public sealed partial class GameIconConverter : IValueConverter
         string language)
     {
         var iconService =
-            App.Services.GetRequiredService<GameIconService>();
+            App.Services.GetRequiredService<GameIconCacheService>();
 
-        var imageResource = iconService.Get(value as string);
+        var imageResource = iconService.Get(value as string, GameIconSize.Selector);
 
         if (imageResource is not null)
         {

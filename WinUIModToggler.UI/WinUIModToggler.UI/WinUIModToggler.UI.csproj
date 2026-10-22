@@ -15,6 +15,12 @@
 	<GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
 	<LangVersion>latest</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Views\Controls\GameProfiles\GameProfileCard.xaml" />
+    <None Remove="Views\Pages\CardStyleVisualEditor\LabelPropertiesPage.xaml" />
+    <None Remove="Views\Pages\CardStyleVisualEditor\RootPropertiesPage.xaml" />
+    <None Remove="Views\Pages\CardStyleVisualEditor\StackPropertiesPage.xaml" />
+  </ItemGroup>
  
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
@@ -40,8 +46,38 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\CommunityToolkit.DependencyPropertyGenerator.SourceGenerators\CommunityToolkit.DependencyPropertyGenerator.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <ProjectReference Include="..\..\CommunityToolkit.TokenView\CommunityToolkit.TokenView.csproj" />
     <ProjectReference Include="..\..\WinUIModToggler.AppRuntime\WinUIModToggler.AppRuntime.csproj" />
     <ProjectReference Include="..\..\WinUIModToggler.ViewModels\WinUIModToggler.ViewModels.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\Pages\CardStyleVisualEditor\RootPropertiesPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\Pages\CardStyleVisualEditor\LabelPropertiesPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\Pages\CardStyleVisualEditor\StackPropertiesPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Views\Pages\Mods\" />
+    <Folder Include="Views\Pages\Namespaces\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\Controls\GameProfiles\GameProfileCard.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
     <!-- Publish Properties -->

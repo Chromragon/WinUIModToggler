@@ -20,9 +20,10 @@ public sealed class AppRuntimeContext
     // ===========================================================================
 
     private readonly BehaviorSubject<bool> _isModifyingFiles = new(false);
-    private readonly BehaviorSubject<GameProfile?> _currentGameProfile = new(null);
+    private readonly BehaviorSubject<GameProfile?> _selectedGameProfile = new(null);
     private readonly BehaviorSubject<List<GameProfile>> _gameProfiles = new([]);
-    private readonly BehaviorSubject<ObservableCollection<Mod>> _parsedMods = new([]);
+    private readonly IObservable<List<GameProfile>> _enabledGameProfiles;
+    private readonly BehaviorSubject<ObservableCollection<ParsedMod>> _parsedMods = new([]);
     private readonly BehaviorSubject<ObservableCollection<UnresolvedMod>> _unresolvedMods = new([]);
 
     private static readonly TimeSpan FileWatcherGracePeriod = TimeSpan.FromMilliseconds(250);
@@ -34,9 +35,11 @@ public sealed class AppRuntimeContext
     // 📢 PUBLIC OBSERVABLE STREAMS
     // ===========================================================================
 
-    public IObservable<GameProfile?> CurrentGameProfile => _currentGameProfile;
-    public IObservable<List<GameProfile>> AvailableGameProfiles => _gameProfiles;
-    public IObservable<ObservableCollection<Mod>> ParsedMods => _parsedMods;
+    public IObservable<GameProfile?> SelectedGameProfile => _selectedGameProfile;
+    public IObservable<List<GameProfile>> GameProfiles => _gameProfiles;
+    public IObservable<List<GameProfile>> EnabledGameProfiles =>
+    _enabledGameProfiles;
+    public IObservable<ObservableCollection<ParsedMod>> ParsedMods => _parsedMods;
     public IObservable<ObservableCollection<UnresolvedMod>> UnresolvedMods => _unresolvedMods;
 
     // ===========================================================================
@@ -55,11 +58,11 @@ public sealed class AppRuntimeContext
         return _gameProfiles.Value.First(p => p.Settings.ProfileId == profileId);
     }
 
-    public CharacterDefinition GetCharacter(string profileId, string characterKey)
+    public NamespaceDefinition GetCharacter(string profileId, string routingKeyword)
     {
         return GetGameProfile(profileId)
-            .Characters
-            .First(c => c.Key == characterKey);
+            .Namespaces
+            .First(c => c.RoutingKeyword == routingKeyword);
     }
 
     // ===========================================================================
@@ -75,16 +78,26 @@ public sealed class AppRuntimeContext
                    : Observable.Return(false)
                        .Delay(FileWatcherGracePeriod))
            .Switch();
+
+        _enabledGameProfiles = _gameProfiles
+            .Select(profiles => profiles
+                .Where(profile => profile.Settings.IsProfileEnabled)
+                .ToList());
     }
 
     public void Initialize()
     {
         var gameProfiles = UserWorkspaceStorage.LoadGameProfiles();
+
         _gameProfiles.OnNext(gameProfiles);
 
-        if (gameProfiles.Count > 0)
+        var enabledGameProfiles = gameProfiles
+            .Where(profile => profile.Settings.IsProfileEnabled)
+            .ToList();
+
+        if (enabledGameProfiles.Count > 0)
         {
-            SelectGameProfile(gameProfiles[0]);
+            SelectGameProfile(enabledGameProfiles[0]);
         }
     }
 
@@ -107,14 +120,14 @@ public sealed class AppRuntimeContext
 
     public void SelectGameProfile(GameProfile gameProfile)
     {
-        _currentGameProfile.OnNext(gameProfile);
+        _selectedGameProfile.OnNext(gameProfile);
         SetActiveWatcher(gameProfile);
         ReloadMods(gameProfile);
     }
 
     public void ClearSelectedGame()
     {
-        _currentGameProfile.OnNext(null);
+        _selectedGameProfile.OnNext(null);
     }
 
     // ===========================================================================
@@ -177,16 +190,16 @@ public sealed class AppRuntimeContext
         }
     }
 
-    public Task ToggleModAsync(Mod mod)
+    public Task ToggleModAsync(ParsedMod mod)
     {
         return ExecuteFileOperationAsync(() =>
         {
-            ModActivation.ToggleMod(mod, _currentGameProfile.Value!.Settings);
+            ModActivation.ToggleMod(mod, _selectedGameProfile.Value!.Settings);
             return Task.CompletedTask;
         });
     }
 
-    public async Task<string> RenameModAsync(Mod mod, string modName)
+    public async Task<string> RenameModAsync(ParsedMod mod, string modName)
     {
         string newFolderPath = mod.FolderPath;
 
@@ -195,11 +208,11 @@ public sealed class AppRuntimeContext
             newFolderPath = ModFolderRenamer.Rename(
                 mod.FolderPath,
                 // should be profile containing mod
-                disabledPrefix: _currentGameProfile.Value!.Settings.DisabledFolderPrefix,
+                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
                 modName: modName,
                 author: mod.Author,
                 version: mod.Version,
-                targetNamespace: mod.TargetNamespace,
+                targetNamespace: mod.NamespaceRoutingKeyword,
                 target: mod.Target,
                 isDisabled: mod.IsDisabled);
 
@@ -212,7 +225,7 @@ public sealed class AppRuntimeContext
         return newFolderPath;
     }
 
-    public async Task<string> UpdateModAuthorAsync(Mod mod, string? author)
+    public async Task<string> UpdateModAuthorAsync(ParsedMod mod, string? author)
     {
         string newFolderPath = mod.FolderPath;
 
@@ -220,11 +233,11 @@ public sealed class AppRuntimeContext
         {
             newFolderPath = ModFolderRenamer.Rename(
                 mod.FolderPath,
-                disabledPrefix: _currentGameProfile.Value!.Settings.DisabledFolderPrefix,
+                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
                 modName: mod.ModName,
                 author: author,
                 version: mod.Version,
-                targetNamespace: mod.TargetNamespace,
+                targetNamespace: mod.NamespaceRoutingKeyword,
                 target: mod.Target,
                 isDisabled: mod.IsDisabled);
 
@@ -237,7 +250,7 @@ public sealed class AppRuntimeContext
         return newFolderPath;
     }
 
-    public async Task<string> UpdateModVersionAsync(Mod mod, string? version)
+    public async Task<string> UpdateModVersionAsync(ParsedMod mod, string? version)
     {
         string newFolderPath = mod.FolderPath;
 
@@ -245,11 +258,11 @@ public sealed class AppRuntimeContext
         {
             newFolderPath = ModFolderRenamer.Rename(
                 mod.FolderPath,
-                disabledPrefix: _currentGameProfile.Value!.Settings.DisabledFolderPrefix,
+                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
                 modName: mod.ModName,
                 author: mod.Author,
                 version: version,
-                targetNamespace: mod.TargetNamespace,
+                targetNamespace: mod.NamespaceRoutingKeyword,
                 target: mod.Target,
                 isDisabled: mod.IsDisabled);
 
@@ -265,328 +278,328 @@ public sealed class AppRuntimeContext
     // ===========================================================================
     // 🧬 DIMENSION DOMAIN MUTATIONS (Mutates local tree, skips heavy full Rx broadcasts)
     // ===========================================================================
-    public string CreateCharacter(string gameProfileId, string displayName)
-    {
-        var profile = GetGameProfile(gameProfileId);
+    //public string CreateCharacter(string gameProfileId, string displayName)
+    //{
+    //    var profile = GetGameProfile(gameProfileId);
 
-        var key = SlugHelper.GenerateSlug(
-            displayName,
-            proposedKey => !profile.Characters.Any(c =>
-                string.Equals(c.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+    //    var key = SlugHelper.GenerateSlug(
+    //        displayName,
+    //        proposedKey => !profile.Characters.Any(c =>
+    //            string.Equals(c.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
 
-        var character = new CharacterDefinition
-        {
-            Key = key,
-            DisplayName = displayName,
-            OutfitVariants = [],
-            Dimensions = []
-        };
+    //    var character = new CharacterDefinition
+    //    {
+    //        Key = key,
+    //        DisplayName = displayName,
+    //        OutfitVariants = [],
+    //        Dimensions = []
+    //    };
 
-        profile.Characters.Add(character);
+    //    profile.Characters.Add(character);
 
-        SaveProfileToDisk(profile);
+    //    SaveProfileToDisk(profile);
 
-        return key;
-    }
+    //    return key;
+    //}
 
-    public void DeleteCharacter(string gameProfileId, string characterKey)
-    {
-        var profile = GetGameProfile(gameProfileId);
+    //public void DeleteCharacter(string gameProfileId, string characterKey)
+    //{
+    //    var profile = GetGameProfile(gameProfileId);
 
-        var character = profile.Characters.FirstOrDefault(c => c.Key == characterKey);
-        if (character is null)
-        {
-            return;
-        }
+    //    var character = profile.Characters.FirstOrDefault(c => c.Key == characterKey);
+    //    if (character is null)
+    //    {
+    //        return;
+    //    }
 
-        var iconPath = GameProfileAssets.GetCharacterIconPath(profile.ProfileFolderPath, characterKey);
+    //    var iconPath = GameProfileAssets.GetCharacterIconPath(profile.ProfileFolderPath, characterKey);
 
-        if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
-        {
-            File.Delete(iconPath);
-        }
+    //    if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+    //    {
+    //        File.Delete(iconPath);
+    //    }
 
-        profile.Characters.Remove(character);
+    //    profile.Characters.Remove(character);
 
-        SaveProfileToDisk(profile);
-    }
+    //    SaveProfileToDisk(profile);
+    //}
 
-    public string AddDimension(string profileId, string dimensionName)
-    {
-        var targetProfile = GetGameProfile(profileId);
+    //public string AddDimension(string profileId, string dimensionName)
+    //{
+    //    var targetProfile = GetGameProfile(profileId);
 
-        var key = SlugHelper.GenerateSlug(
-            dimensionName,
-            proposedKey => !targetProfile.Dimensions.Any(d =>
-                string.Equals(d.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+    //    var key = SlugHelper.GenerateSlug(
+    //        dimensionName,
+    //        proposedKey => !targetProfile.Dimensions.Any(d =>
+    //            string.Equals(d.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
 
-        targetProfile.Dimensions.Add(new DimensionDefinition
-        {
-            Key = key,
-            DisplayName = dimensionName,
-            Values = []
-        });
+    //    targetProfile.Dimensions.Add(new DimensionDefinition
+    //    {
+    //        Key = key,
+    //        DisplayName = dimensionName,
+    //        Values = []
+    //    });
 
-        SaveProfileToDisk(targetProfile);
+    //    SaveProfileToDisk(targetProfile);
 
-        return key;
-    }
+    //    return key;
+    //}
 
-    public void RemoveDimension(string profileId, string dimensionKey)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-        if (target?.Dimensions == null) return;
+    //public void RemoveDimension(string profileId, string dimensionKey)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
+    //    if (target?.Dimensions == null) return;
 
-        var dimension = target.Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
-        if (dimension != null)
-        {
-            target.Dimensions.Remove(dimension);
-            SaveProfileToDisk(target);
-        }
-    }
+    //    var dimension = target.Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
+    //    if (dimension != null)
+    //    {
+    //        target.Dimensions.Remove(dimension);
+    //        SaveProfileToDisk(target);
+    //    }
+    //}
 
-    public string AddDimensionValue(string profileId, string dimensionKey, string displayName)
-    {
-        var targetProfile = GetGameProfile(profileId);
-        var dimension = targetProfile.Dimensions.First(d => d.Key == dimensionKey);
+    //public string AddDimensionValue(string profileId, string dimensionKey, string displayName)
+    //{
+    //    var targetProfile = GetGameProfile(profileId);
+    //    var dimension = targetProfile.Dimensions.First(d => d.Key == dimensionKey);
 
-        var key = SlugHelper.GenerateSlug(
-            displayName,
-            proposedKey => !dimension.Values.Any(v =>
-                string.Equals(v.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+    //    var key = SlugHelper.GenerateSlug(
+    //        displayName,
+    //        proposedKey => !dimension.Values.Any(v =>
+    //            string.Equals(v.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
 
-        dimension.Values.Add(new DimensionValueDefinition
-        {
-            Key = key,
-            DisplayName = displayName
-        });
+    //    dimension.Values.Add(new DimensionValueDefinition
+    //    {
+    //        Key = key,
+    //        DisplayName = displayName
+    //    });
 
-        SaveProfileToDisk(targetProfile);
+    //    SaveProfileToDisk(targetProfile);
 
-        return key;
-    }
+    //    return key;
+    //}
 
-    public void RemoveDimensionValue(string profileId, string dimensionKey, string valueKey)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-        var dimension = target?.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-        if (dimension?.Values == null) return;
+    //public void RemoveDimensionValue(string profileId, string dimensionKey, string valueKey)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
+    //    var dimension = target?.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
+    //    if (dimension?.Values == null) return;
 
-        var value = dimension.Values.FirstOrDefault(v => v.Key == valueKey);
-        if (value != null)
-        {
-            dimension.Values.Remove(value);
-            SaveProfileToDisk(target);
-        }
-    }
+    //    var value = dimension.Values.FirstOrDefault(v => v.Key == valueKey);
+    //    if (value != null)
+    //    {
+    //        dimension.Values.Remove(value);
+    //        SaveProfileToDisk(target);
+    //    }
+    //}
 
-    public void UpdateDimensionValue(string profileId, string dimensionKey, string valueKey, string newDisplayName)
-    {
-        if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey) || string.IsNullOrEmpty(valueKey)) return;
-        if (string.IsNullOrWhiteSpace(newDisplayName)) return;
+    //public void UpdateDimensionValue(string profileId, string dimensionKey, string valueKey, string newDisplayName)
+    //{
+    //    if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey) || string.IsNullOrEmpty(valueKey)) return;
+    //    if (string.IsNullOrWhiteSpace(newDisplayName)) return;
 
-        // 1. Locate the targeted profile using your internal collection reference pattern
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-        if (target == null) return;
+    //    // 1. Locate the targeted profile using your internal collection reference pattern
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
+    //    if (target == null) return;
 
-        // 2. Locate the specific dimension group (e.g., "Element", "OutfitType")
-        var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-        if (dimension == null) return;
+    //    // 2. Locate the specific dimension group (e.g., "Element", "OutfitType")
+    //    var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
+    //    if (dimension == null) return;
 
-        // 3. Locate the target option value via its unchangeable slug key
-        var targetValue = dimension.Values?.FirstOrDefault(v => v.Key == valueKey);
-        if (targetValue != null)
-        {
-            // Update the human-readable string in place
-            targetValue.DisplayName = newDisplayName.Trim();
+    //    // 3. Locate the target option value via its unchangeable slug key
+    //    var targetValue = dimension.Values?.FirstOrDefault(v => v.Key == valueKey);
+    //    if (targetValue != null)
+    //    {
+    //        // Update the human-readable string in place
+    //        targetValue.DisplayName = newDisplayName.Trim();
 
-            // 4. Cleanly serialize changes back using your established disk wrapper
-            SaveProfileToDisk(target);
-        }
-    }
+    //        // 4. Cleanly serialize changes back using your established disk wrapper
+    //        SaveProfileToDisk(target);
+    //    }
+    //}
 
-    public void UpdateDimension(string profileId, string dimensionKey, string newDisplayName)
-    {
-        if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey)) return;
-        if (string.IsNullOrWhiteSpace(newDisplayName)) return;
+    //public void UpdateDimension(string profileId, string dimensionKey, string newDisplayName)
+    //{
+    //    if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey)) return;
+    //    if (string.IsNullOrWhiteSpace(newDisplayName)) return;
 
-        // 1. Locate the targeted game/mod profile configuration block
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-        if (target == null) return;
+    //    // 1. Locate the targeted game/mod profile configuration block
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
+    //    if (target == null) return;
 
-        // 2. Locate the specific dimension group (e.g., "Element", "Server", "OutfitType")
-        var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-        if (dimension != null)
-        {
-            // 3. Update the human-readable string in place
-            dimension.DisplayName = newDisplayName.Trim();
+    //    // 2. Locate the specific dimension group (e.g., "Element", "Server", "OutfitType")
+    //    var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
+    //    if (dimension != null)
+    //    {
+    //        // 3. Update the human-readable string in place
+    //        dimension.DisplayName = newDisplayName.Trim();
 
-            // 4. Serialize changes back to disk using your established pipeline
-            SaveProfileToDisk(target);
-        }
-    }
+    //        // 4. Serialize changes back to disk using your established pipeline
+    //        SaveProfileToDisk(target);
+    //    }
+    //}
 
-    public void SaveCharacterBaseOutfit(string profileId, string characterKey, string? outfitId)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //public void SaveCharacterBaseOutfit(string profileId, string characterKey, string? outfitId)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        character.SelectedBaseOutfitId = outfitId;
+    //    character.SelectedBaseOutfitId = outfitId;
 
-        SaveProfileToDisk(target);
-    }
+    //    SaveProfileToDisk(target);
+    //}
 
-    public void SaveCharacterDimension(string profileId, string characterKey, string dimensionKey, string selectedValueId)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //public void SaveCharacterDimension(string profileId, string characterKey, string dimensionKey, string selectedValueId)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
        
-        // Update or initialize the dimensions dictionary
-        character.Dimensions ??= new Dictionary<string, string>();
-        character.Dimensions[dimensionKey] = selectedValueId;
+    //    // Update or initialize the dimensions dictionary
+    //    character.Dimensions ??= new Dictionary<string, string>();
+    //    character.Dimensions[dimensionKey] = selectedValueId;
 
-        // Flush the updated structure back to the user's workspace configuration file
-        SaveProfileToDisk(target);
-    }
+    //    // Flush the updated structure back to the user's workspace configuration file
+    //    SaveProfileToDisk(target);
+    //}
 
-    public void SaveCharacterDisplayName(string profileId, string characterKey, string newDisplayName)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //public void SaveCharacterDisplayName(string profileId, string characterKey, string newDisplayName)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        character.DisplayName = newDisplayName;
+    //    character.DisplayName = newDisplayName;
 
-        SaveProfileToDisk(target);
-    }
+    //    SaveProfileToDisk(target);
+    //}
 
-    public void SaveCharacterIcon(string profileId, string characterKey, string sourceFilePath)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        string assetsFolder = Path.Combine(target.ProfileFolderPath, "Assets", "Characters");
+    //public void SaveCharacterIcon(string profileId, string characterKey, string sourceFilePath)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    string assetsFolder = Path.Combine(target.ProfileFolderPath, "Assets", "Characters");
 
-        if (!Directory.Exists(assetsFolder))
-        {
-            Directory.CreateDirectory(assetsFolder);
-        }
+    //    if (!Directory.Exists(assetsFolder))
+    //    {
+    //        Directory.CreateDirectory(assetsFolder);
+    //    }
 
-        // 1. Clear out any previous extensions for this character
-        ClearExistingIconAssets(assetsFolder, characterKey);
+    //    // 1. Clear out any previous extensions for this character
+    //    ClearExistingIconAssets(assetsFolder, characterKey);
 
-        // 2. Write the new file directly to the convention target location
-        string extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
-        string destinationPath = Path.Combine(assetsFolder, $"{characterKey.ToLowerInvariant()}{extension}");
+    //    // 2. Write the new file directly to the convention target location
+    //    string extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+    //    string destinationPath = Path.Combine(assetsFolder, $"{characterKey.ToLowerInvariant()}{extension}");
 
-        File.Copy(sourceFilePath, destinationPath, overwrite: true);
-    }
+    //    File.Copy(sourceFilePath, destinationPath, overwrite: true);
+    //}
 
-    public void DeleteCharacterIcon(string profileId, string characterKey)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        string assetsFolder = Path.Combine(target.ProfileFolderPath, "Assets", "Characters");
+    //public void DeleteCharacterIcon(string profileId, string characterKey)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    string assetsFolder = Path.Combine(target.ProfileFolderPath, "Assets", "Characters");
 
-        // Just wipe the convention assets directly off the disk
-        ClearExistingIconAssets(assetsFolder, characterKey);
-    }
+    //    // Just wipe the convention assets directly off the disk
+    //    ClearExistingIconAssets(assetsFolder, characterKey);
+    //}
 
-    private static void ClearExistingIconAssets(string assetsFolder, string characterKey)
-    {
-        if (!Directory.Exists(assetsFolder)) return;
+    //private static void ClearExistingIconAssets(string assetsFolder, string characterKey)
+    //{
+    //    if (!Directory.Exists(assetsFolder)) return;
 
-        string filePrefix = characterKey.ToLowerInvariant();
-        string[] supportedExtensions = { ".png", ".webp", ".jpg", ".jpeg" };
+    //    string filePrefix = characterKey.ToLowerInvariant();
+    //    string[] supportedExtensions = { ".png", ".webp", ".jpg", ".jpeg" };
 
-        // Loop through known image extensions to confidently drop all target variations
-        foreach (string ext in supportedExtensions)
-        {
-            string targetFile = Path.Combine(assetsFolder, filePrefix + ext);
-            if (File.Exists(targetFile))
-            {
-                File.Delete(targetFile);
-            }
-        }
-    }
+    //    // Loop through known image extensions to confidently drop all target variations
+    //    foreach (string ext in supportedExtensions)
+    //    {
+    //        string targetFile = Path.Combine(assetsFolder, filePrefix + ext);
+    //        if (File.Exists(targetFile))
+    //        {
+    //            File.Delete(targetFile);
+    //        }
+    //    }
+    //}
 
-    public void SaveOutfitKeywords(string profileId, string characterKey, string outfitId, string[] updatedKeywords)
-    {
-        // 1. Locate the target profile from your active profiles collection
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //public void SaveOutfitKeywords(string profileId, string characterKey, string outfitId, string[] updatedKeywords)
+    //{
+    //    // 1. Locate the target profile from your active profiles collection
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
 
-        // 2. Locate the specific character configuration block
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //    // 2. Locate the specific character configuration block
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        // 3. Find the exact outfit variant matching the identifier
-        var outfit = character.OutfitVariants?.FirstOrDefault(o => o.Id == outfitId);
-        if (outfit is not null)
-        {
-            // 4. Update the keywords tracking collection list
-            outfit.Keywords = updatedKeywords.ToList();
+    //    // 3. Find the exact outfit variant matching the identifier
+    //    var outfit = character.OutfitVariants?.FirstOrDefault(o => o.Id == outfitId);
+    //    if (outfit is not null)
+    //    {
+    //        // 4. Update the keywords tracking collection list
+    //        outfit.Keywords = updatedKeywords.ToList();
 
-            // 5. Flush the updated structure back to the user's workspace configuration file
-            SaveProfileToDisk(target);
-        }
-    }
+    //        // 5. Flush the updated structure back to the user's workspace configuration file
+    //        SaveProfileToDisk(target);
+    //    }
+    //}
 
-    public string CreateCharacterOutfit(string profileId, string characterKey, string newOutfitName)
-    {
-        // 1. Locate the target profile from your active profiles collection
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //public string CreateCharacterOutfit(string profileId, string characterKey, string newOutfitName)
+    //{
+    //    // 1. Locate the target profile from your active profiles collection
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
 
-        // 2. Locate the specific character configuration block
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //    // 2. Locate the specific character configuration block
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        // 3. Generate a new outfit variant with a unique identifier
-        var newOutfit = new OutfitVariantDefinition
-        {
-            Id = Guid.NewGuid().ToString(),
-            DisplayName = newOutfitName,
-            Keywords = []
-        };
+    //    // 3. Generate a new outfit variant with a unique identifier
+    //    var newOutfit = new OutfitVariantDefinition
+    //    {
+    //        Id = Guid.NewGuid().ToString(),
+    //        DisplayName = newOutfitName,
+    //        Keywords = []
+    //    };
 
-        character.OutfitVariants.Add(newOutfit);
+    //    character.OutfitVariants.Add(newOutfit);
 
-        // 5. Flush the updated structure back to the user's workspace configuration file
-        SaveProfileToDisk(target);
-        return newOutfit.Id;
-    }
+    //    // 5. Flush the updated structure back to the user's workspace configuration file
+    //    SaveProfileToDisk(target);
+    //    return newOutfit.Id;
+    //}
 
-    public void RemoveCharacterOutfit(string profileId, string characterKey, string outfitId)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //public void RemoveCharacterOutfit(string profileId, string characterKey, string outfitId)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        var outfit = character.OutfitVariants
-            .FirstOrDefault(o => o.Id == outfitId);
+    //    var outfit = character.OutfitVariants
+    //        .FirstOrDefault(o => o.Id == outfitId);
 
-        if (outfit is null)
-            return;
+    //    if (outfit is null)
+    //        return;
 
-        character.OutfitVariants.Remove(outfit);
+    //    character.OutfitVariants.Remove(outfit);
 
-        SaveProfileToDisk(target);
-    }
+    //    SaveProfileToDisk(target);
+    //}
 
-    public void UpdateCharacterOutfitDisplayName(
-        string profileId,
-        string characterKey,
-        string outfitId,
-        string newDisplayName)
-    {
-        var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
-        var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
+    //public void UpdateCharacterOutfitDisplayName(
+    //    string profileId,
+    //    string characterKey,
+    //    string outfitId,
+    //    string newDisplayName)
+    //{
+    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId)!;
+    //    var character = target.Characters?.FirstOrDefault(c => c.Key == characterKey)!;
 
-        var outfit = character.OutfitVariants
-            .FirstOrDefault(o => o.Id == outfitId);
+    //    var outfit = character.OutfitVariants
+    //        .FirstOrDefault(o => o.Id == outfitId);
 
-        if (outfit is null)
-            return;
+    //    if (outfit is null)
+    //        return;
 
-        outfit.DisplayName = newDisplayName;
+    //    outfit.DisplayName = newDisplayName;
 
-        SaveProfileToDisk(target);
-    }
+    //    SaveProfileToDisk(target);
+    //}
 
     public Task<ModLinkInfo> AddModLinkAsync(
-        Mod mod,
+        ParsedMod mod,
         string displayName,
         string url)
     {
@@ -612,13 +625,13 @@ public sealed class AppRuntimeContext
         return ModLinkResolver.DeleteLink(shortcutPath);
     }
 
-    public List<string> FindPreviewImages(Mod mod)
+    public List<string> FindPreviewImages(ParsedMod mod)
     {
         return ModPreviewImages.FindPreviewImages(mod.FolderPath);
     }
 
     public async Task<Result> ReplaceModPreviewImageAsync(
-    Mod mod,
+    ParsedMod mod,
     int previewIndex,
     string sourceImagePath)
     {
@@ -636,7 +649,7 @@ public sealed class AppRuntimeContext
     }
 
     public async Task<Result> InsertModPreviewImageAsync(
-        Mod mod,
+        ParsedMod mod,
         int insertIndex,
         string sourceImagePath)
     {
@@ -654,7 +667,7 @@ public sealed class AppRuntimeContext
     }
 
     public async Task<Result> DeleteModPreviewImageAsync(
-    Mod mod,
+    ParsedMod mod,
     int previewIndex)
     {
         var result = await ModPreviewImages.RemovePreviewImage(
@@ -669,20 +682,20 @@ public sealed class AppRuntimeContext
         return Result.Success();
     }
 
-    public CharacterResolvedMod? ResolveMod(
-        Mod mod,
+    public ResolvedMod? ResolveMod(
+        ParsedMod mod,
         GameProfile profile)
     {
-        return CharacterModMetadataResolver.Resolve(
+        return ModResolver.Resolve(
             mod,
             profile);
     }
 
-    public IReadOnlyList<CharacterResolvedMod> ResolveMods(
-        IEnumerable<Mod> mods,
+    public IReadOnlyList<ResolvedMod> ResolveMods(
+        IEnumerable<ParsedMod> mods,
         GameProfile profile)
     {
-        return CharacterModMetadataResolver.Resolve(
+        return ModResolver.Resolve(
             mods,
             profile);
     }
@@ -695,12 +708,25 @@ public sealed class AppRuntimeContext
     // ===========================================================================
     // 🖼️ ASSET HELPERS
     // ===========================================================================
-
-    public string? GetCharacterIconPath(string profileId, string characterKey)
+    public string? GetSectionIconPath(
+    string profileId,
+    string namespaceRoutingKeyword,
+    string sectionKey)
     {
         var profile = GetGameProfile(profileId);
 
-        return GameProfileAssets.GetCharacterIconPath(profile.ProfileFolderPath, characterKey);
+        var namespaceDefinition = profile.Namespaces.FirstOrDefault(
+            x => string.Equals(
+                x.RoutingKeyword,
+                namespaceRoutingKeyword,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (namespaceDefinition is null)
+            return null;
+
+        return GameProfileAssets.GetSectionIconPath(
+            namespaceDefinition.NamespaceFolderPath,
+            sectionKey);
     }
 
     public string? GetGameProfileIconPath(string profileId)

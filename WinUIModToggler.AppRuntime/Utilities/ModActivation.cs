@@ -4,7 +4,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 
 public static class ModActivation
 {
-    public static void ToggleMod(Mod mod, GameProfileSettings config)
+    public static void ToggleMod(ParsedMod mod, GameProfileSettings config)
     {
         string disabledPrefix = config.DisabledFolderPrefix;
         string? parentFolder = Path.GetDirectoryName(mod.FolderPath);
@@ -50,8 +50,5 @@ public static class ModActivation
         mod.FolderName = newFolderName;
         mod.FolderPath = newPath;
         mod.IsDisabled = !isActuallyDisabled; // Sync back correctly
-
-        //mod.PreviewImagePaths.Clear();
-        //mod.PreviewImagePaths.AddRange(ModPreviewImages.FindPreviewImages(newPath));
     }
 }

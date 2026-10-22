@@ -53,7 +53,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
         GameProfileId = gameProfileId;
 
         // Stream pipeline intercepts updates from the central runtime context
-        _runtime.AvailableGameProfiles
+        _runtime.GameProfiles
             .Select(profiles => profiles.FirstOrDefault(p => p.Settings.ProfileId == GameProfileId))
             .Where(profile => profile != null)
             .ObserveOnUI(_uiScheduler)

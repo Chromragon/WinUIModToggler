@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,8 +36,13 @@ public partial class FormField<T> : ObservableObject, IFormField
         EvaluateValidationRules(initialValue);
     }
 
+    private bool _isResetting;
+
     partial void OnValueChanging(T value)
     {
+        if (_isResetting)
+            return;
+
         IsPristine = EqualityComparer<T>.Default.Equals(value, _initialValue);
         IsTouched = true;
 
@@ -71,15 +76,23 @@ public partial class FormField<T> : ObservableObject, IFormField
 
     public void Reset()
     {
-        IsPristine = true;
-        IsTouched = false;
-        HasBecomeInvalidAfterEdit = false;
-        InlineErrorMessage = null;
+        _isResetting = true;
 
-        Value = _initialValue;
-        OnPropertyChanged(nameof(Value));
+        try
+        {
+            _value = _initialValue;
+            OnPropertyChanged(nameof(Value));
 
-        EvaluateValidationRules(_initialValue);
+            IsPristine = true;
+            IsTouched = false;
+            HasBecomeInvalidAfterEdit = false;
+
+            EvaluateValidationRules(_initialValue);
+        }
+        finally
+        {
+            _isResetting = false;
+        }
     }
 
     private void NotifyUIComputedProperties()

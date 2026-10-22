@@ -47,7 +47,7 @@ public static class BrowseSectionTracker
             for (int i = firstIndex; i <= lastIndex; i++)
             {
                 var mod = mods[i];
-                var section = getSectionForCharacterKey(mod.CharacterKey);
+                var section = getSectionForCharacterKey(mod.SectionKey);
 
                 if (section is null)
                     continue;

@@ -47,7 +47,7 @@ internal static class ModFolderParser
         if (string.IsNullOrWhiteSpace(normalized))
             return false;
 
-        string targetNamespace = "Character";
+        string targetNamespace = string.Empty;
         string remainder = normalized;
 
         Match namespaceMatch = NamespaceRegex.Match(normalized);
@@ -63,21 +63,30 @@ internal static class ModFolderParser
 
         Match match = ConventionRegex.Match(remainder);
 
-        if (!match.Success)
-            return false;
+        string target;
+        string? author;
+        string modName;
 
-        string target = match.Groups["target"].Value.Trim();
-        string? author = match.Groups["author"].Success
-            ? match.Groups["author"].Value.Trim()
-            : null;
-
-        string modName = match.Groups["mod"].Value.Trim();
-
-        if (string.IsNullOrWhiteSpace(target) ||
-            string.IsNullOrWhiteSpace(modName))
+        if (match.Success)
         {
-            return false;
+            target = match.Groups["target"].Value.Trim();
+
+            author = match.Groups["author"].Success
+                ? match.Groups["author"].Value.Trim()
+                : null;
+
+            modName = match.Groups["mod"].Value.Trim();
         }
+        else
+        {
+            // A mod can exist without a target.
+            target = string.Empty;
+            author = null;
+            modName = remainder.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(modName))
+            return false;
 
         string? version = null;
 

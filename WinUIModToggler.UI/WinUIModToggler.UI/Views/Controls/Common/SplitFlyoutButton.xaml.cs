@@ -4,6 +4,11 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
+using System.Reactive.Disposables;
+using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
+using Windows.Foundation;
+using WinUIModToggler.UI.Extensions;
 
 namespace WinUIModToggler.UI.Views.Controls.Common
 {
@@ -27,10 +32,42 @@ namespace WinUIModToggler.UI.Views.Controls.Common
         private bool _isPointerOverChevron;
         private bool _isPressed;
 
+        private CompositeDisposable? _windowSubscriptions;
+
         public SplitFlyoutButton()
         {
             InitializeComponent();
+
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
+
             UpdateVisualState();
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            _windowSubscriptions?.Dispose();
+            _windowSubscriptions = new CompositeDisposable();
+
+            var window = App.MainWindow; // Use your app's existing main-window reference.
+
+            Observable.FromEventPattern<
+                    TypedEventHandler<object, WindowActivatedEventArgs>,
+                    WindowActivatedEventArgs>(
+                    h => window.Activated += h,
+                    h => window.Activated -= h)
+                .Where(x =>
+                    x.EventArgs.WindowActivationState !=
+                    WindowActivationState.Deactivated)
+                .ObserveOnWinUI()
+                .Subscribe(_ => ResetTransientVisualState())
+                .DisposeWith(_windowSubscriptions);
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            _windowSubscriptions?.Dispose();
+            _windowSubscriptions = null;
         }
 
         public object? LeftContent
@@ -166,6 +203,15 @@ namespace WinUIModToggler.UI.Views.Controls.Common
                 AnimatedIcon.SetState(ChevronIcon, "PointerOver");
                 return;
             }
+        }
+
+        public void ResetTransientVisualState()
+        {
+            //_isPointerOverChevron = false;
+            //_isPressed = false;
+
+            //ChevronReleasedStoryboard.Begin();
+            //UpdateVisualState();
         }
     }
 }

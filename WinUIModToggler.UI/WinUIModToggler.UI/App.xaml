@@ -27,8 +27,9 @@
             <converters:BoolToListViewSelectionModeConverter x:Key="BoolToSelectionModeConverter"/>
             <converters:BoolToScrollBarVisibilityConverter x:Key="BoolToScrollBarVisibilityConverter"/>
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
-            <converters:CharacterIconConverter x:Key="CharacterIconConverter"/>
+            <converters:SectionIconConverter x:Key="SectionIconConverter"/>
             <converters:BoolToSelectedIndexConverter x:Key="BoolToSelectedIndexConverter"/>
+            <converters:BrowseModeToSelectedIndexConverter x:Key="BrowseModeToSelectedIndexConverter" />
 
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>
             <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>
@@ -76,15 +77,15 @@
                         <ControlTemplate TargetType="Button">
                             <!-- Added CornerRadius="{TemplateBinding CornerRadius}" below -->
                             <ContentPresenter x:Name="ContentPresenter"
-                      Background="{TemplateBinding Background}"
-                      BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="{TemplateBinding BorderThickness}"
-                      CornerRadius="{TemplateBinding CornerRadius}"
-                      Content="{TemplateBinding Content}"
-                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                      Padding="{TemplateBinding Padding}"
-                      HorizontalContentAlignment="Center"
-                      VerticalContentAlignment="Center">
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Padding="{TemplateBinding Padding}"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center">
                                 <VisualStateManager.VisualStateGroups>
                                     <VisualStateGroup x:Name="CommonStates">
                                         <VisualState x:Name="Normal" />
@@ -123,13 +124,13 @@
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Grid
-                                            x:Name="ButtonLayoutGrid"
-                                            Margin="{ThemeResource TextBoxInnerButtonMargin}"
-                                            Background="{ThemeResource TextControlButtonBackground}"
-                                            BackgroundSizing="{TemplateBinding BackgroundSizing}"
-                                            BorderBrush="{ThemeResource TextControlButtonBorderBrush}"
-                                            BorderThickness="{TemplateBinding BorderThickness}"
-                                            CornerRadius="{TemplateBinding CornerRadius}">
+                                                        x:Name="ButtonLayoutGrid"
+                                                        Margin="{ThemeResource TextBoxInnerButtonMargin}"
+                                                        Background="{ThemeResource TextControlButtonBackground}"
+                                                        BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                                                        BorderBrush="{ThemeResource TextControlButtonBorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                                        CornerRadius="{TemplateBinding CornerRadius}">
                                                         <VisualStateManager.VisualStateGroups>
                                                             <VisualStateGroup x:Name="CommonStates">
                                                                 <VisualState x:Name="Normal" />
@@ -159,15 +160,15 @@
                                                         </VisualStateManager.VisualStateGroups>
 
                                                         <TextBlock
-                                                x:Name="GlyphElement"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                AutomationProperties.AccessibilityView="Raw"
-                                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                                FontSize="{ThemeResource TextBoxIconFontSize}"
-                                                FontStyle="Normal"
-                                                Foreground="{ThemeResource TextControlButtonForeground}"
-                                                Text="&#xE10A;" />
+                                                            x:Name="GlyphElement"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            AutomationProperties.AccessibilityView="Raw"
+                                                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                                            FontSize="{ThemeResource TextBoxIconFontSize}"
+                                                            FontStyle="Normal"
+                                                            Foreground="{ThemeResource TextControlButtonForeground}"
+                                                            Text="&#xE10A;" />
                                                     </Grid>
                                                 </ControlTemplate>
                                             </Setter.Value>
@@ -236,87 +237,87 @@
                                 </Grid.ColumnDefinitions>
 
                                 <ContentPresenter
-                        x:Name="HeaderContentPresenter"
-                        Grid.Row="0"
-                        Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        Margin="{ThemeResource TextBoxTopHeaderMargin}"
-                        VerticalAlignment="Top"
-                        Content="{TemplateBinding Header}"
-                        ContentTemplate="{TemplateBinding HeaderTemplate}"
-                        FontWeight="Normal"
-                        Foreground="{ThemeResource TextControlHeaderForeground}"
-                        TextWrapping="Wrap"
-                        Visibility="{Binding Header, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NotNullToVisibilityConverter}}" />
+                                    x:Name="HeaderContentPresenter"
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    Margin="{ThemeResource TextBoxTopHeaderMargin}"
+                                    VerticalAlignment="Top"
+                                    Content="{TemplateBinding Header}"
+                                    ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                    FontWeight="Normal"
+                                    Foreground="{ThemeResource TextControlHeaderForeground}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{Binding Header, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NotNullToVisibilityConverter}}" />
 
                                 <Border
-                        x:Name="BorderElement"
-                        Grid.Row="1"
-                        Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        MinWidth="{TemplateBinding MinWidth}"
-                        MinHeight="{TemplateBinding MinHeight}"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        Control.IsTemplateFocusTarget="True"
-                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                    x:Name="BorderElement"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    MinWidth="{TemplateBinding MinWidth}"
+                                    MinHeight="{TemplateBinding MinHeight}"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    Control.IsTemplateFocusTarget="True"
+                                    CornerRadius="{TemplateBinding CornerRadius}" />
 
                                 <ScrollViewer
-                        x:Name="ContentElement"
-                        Grid.Row="1"
-                        Grid.Column="0"
-                        Margin="{TemplateBinding BorderThickness}"
-                        Padding="{TemplateBinding Padding}"
-                        AutomationProperties.AccessibilityView="Raw"
-                        Foreground="{TemplateBinding Foreground}"
-                        HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                        HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
-                        IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
-                        IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
-                        IsTabStop="False"
-                        IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
-                        VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
-                        VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
-                        ZoomMode="Disabled" />
+                                    x:Name="ContentElement"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Margin="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                    HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                    IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                    IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                    IsTabStop="False"
+                                    IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                    VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                    ZoomMode="Disabled" />
 
                                 <TextBlock
-                        x:Name="PlaceholderTextContentPresenter"
-                        Grid.Row="1"
-                        Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        Margin="{TemplateBinding BorderThickness}"
-                        Padding="{TemplateBinding Padding}"
-                        Foreground="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={ThemeResource TextControlPlaceholderForeground}}"
-                        IsHitTestVisible="False"
-                        Text="{TemplateBinding PlaceholderText}"
-                        TextAlignment="{TemplateBinding TextAlignment}"
-                        TextWrapping="{TemplateBinding TextWrapping}" />
+                                    x:Name="PlaceholderTextContentPresenter"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    Margin="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}"
+                                    Foreground="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={ThemeResource TextControlPlaceholderForeground}}"
+                                    IsHitTestVisible="False"
+                                    Text="{TemplateBinding PlaceholderText}"
+                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                    TextWrapping="{TemplateBinding TextWrapping}" />
 
                                 <Button
-                        x:Name="ClearButton"
-                        Grid.Row="1"
-                        Grid.Column="1"
-                        Width="30"
-                        Padding="{ThemeResource HelperButtonThemePadding}"
-                        VerticalAlignment="Stretch"
-                        AutomationProperties.AccessibilityView="Raw"
-                        AutomationProperties.Name="Clear text"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}"
-                        FontSize="{TemplateBinding FontSize}"
-                        IsTabStop="False"
-                        Style="{StaticResource SearchTextBoxDeleteButtonStyle}"
-                        Visibility="Collapsed"
-                        />
+                                    x:Name="ClearButton"
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    Width="30"
+                                    Padding="{ThemeResource HelperButtonThemePadding}"
+                                    VerticalAlignment="Stretch"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    AutomationProperties.Name="Clear text"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    FontSize="{TemplateBinding FontSize}"
+                                    IsTabStop="False"
+                                    Style="{StaticResource SearchTextBoxDeleteButtonStyle}"
+                                    Visibility="Collapsed"
+                                    />
 
                                 <ContentPresenter
-                        x:Name="DescriptionPresenter"
-                        Grid.Row="2"
-                        Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        Content="{TemplateBinding Description}"
-                        Foreground="{ThemeResource SystemControlDescriptionTextForegroundBrush}" />
+                                    x:Name="DescriptionPresenter"
+                                    Grid.Row="2"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    Content="{TemplateBinding Description}"
+                                    Foreground="{ThemeResource SystemControlDescriptionTextForegroundBrush}" />
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>

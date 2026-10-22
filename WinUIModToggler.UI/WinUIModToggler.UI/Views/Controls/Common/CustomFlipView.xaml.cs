@@ -170,7 +170,7 @@ public sealed partial class CustomFlipView : UserControl
             Width = 250,
             Height = 400,
             Stretch = Stretch.UniformToFill,
-            Source = App.Services.GetRequiredService<PreviewImageService>().Get(imagePath)!.Image
+            Source = App.Services.GetRequiredService<PreviewImageCacheService>().Get(imagePath)!.Image
         };
     }
 

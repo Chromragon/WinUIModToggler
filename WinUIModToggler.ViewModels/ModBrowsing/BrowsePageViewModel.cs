@@ -1,13 +1,21 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using System.Collections.ObjectModel;
+using System.Reactive;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.Mods;
+
+public enum BrowseMode
+{
+    Tracking = 0,
+    Focused = 1
+}
 
 public sealed partial class BrowsePageViewModel : ObservableObject
 {
@@ -31,7 +39,22 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     public partial string SectionSearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsCharacterFocusMode { get; set; }
+    public partial BrowseMode BrowseMode { get; set; } = BrowseMode.Tracking;
+
+    public Selection<StringSelectionOption> NamespaceSelection { get; private set; } = null!;
+
+    private IReadOnlyList<ResolvedMod> _resolvedMods = [];
+
+    private GameProfile _gameProfile;
+
+    private readonly Subject<Unit> _browseContentRefreshed = new();
+
+    public IObservable<Unit> BrowseContentRefreshed =>
+        _browseContentRefreshed.AsObservable();
+
+    private IReadOnlyList<ResolvedMod> _currentNamespaceMods = [];
+
+    private string? _focusedSectionKey;
 
     public BrowsePageViewModel(AppRuntimeContext runtime, IUiScheduler uiScheduler)
     {
@@ -47,7 +70,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
         _runtime.ParsedMods
             .CombineLatest(
-                _runtime.CurrentGameProfile,
+                _runtime.SelectedGameProfile,
                 (mods, profile) => (
                     Mods: mods,
                     Profile: profile))
@@ -56,20 +79,96 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             .Subscribe(x => RefreshMods(
                 x.Mods,
                 x.Profile!));
+
+        NamespaceSelection = new Selection<StringSelectionOption>(ChangeNamespace);
+    }
+
+    private void ChangeNamespace(SelectionOption<string>? option)
+    {
+        if (option is null || _gameProfile is null)
+        {
+            _currentNamespaceMods = [];
+            _allSections.Clear();
+            RefreshVisibleMods();
+            return;
+        }
+
+        _currentNamespaceMods = _resolvedMods
+            .Where(x => string.Equals(
+                x.NamespaceRoutingKeyword,
+                option.Value,
+                StringComparison.OrdinalIgnoreCase))
+            .Where(x =>
+                !x.IsNamespaceManaged ||
+                x.SectionDefinition is not null)
+            .ToList();
+
+        RefreshSections(
+            option.Value,
+            _gameProfile,
+            _currentNamespaceMods);
+
+        RefreshVisibleMods();
     }
 
     private void RefreshMods(
-        IReadOnlyCollection<Mod> mods,
+        IReadOnlyCollection<ParsedMod> mods,
         GameProfile profile)
+    {
+        var previousSelection = NamespaceSelection.SelectedOption?.Value;
+
+        CurrentCardStyle = ResolveCardStyle(
+            profile.Settings.SelectedCardStyleId);
+
+        _resolvedMods = _runtime.ResolveMods(mods, profile);
+        _gameProfile = profile;
+
+        var namespaceKeywords = _resolvedMods
+            .Select(x => x.NamespaceRoutingKeyword)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // Clear the current selection so the new selection triggers
+        // the namespace-change callback, even when its keyword is unchanged.
+        NamespaceSelection.SelectedOption = null;
+        NamespaceSelection.Options.Clear();
+
+        foreach (var keyword in namespaceKeywords)
+        {
+            NamespaceSelection.Options.Add(
+                new StringSelectionOption(
+                    value: keyword,
+                    label: keyword));
+        }
+
+        var selectedOption = NamespaceSelection.Options.FirstOrDefault(
+            x => string.Equals(
+                x.Value,
+                previousSelection,
+                StringComparison.OrdinalIgnoreCase))
+            ?? NamespaceSelection.Options.FirstOrDefault();
+
+        if (selectedOption is null)
+        {
+            _allMods.Clear();
+            _allSections.Clear();
+            LoadingState = LoadingState.Error;
+            return;
+        }
+
+        NamespaceSelection.SelectedOption = selectedOption;
+
+        LoadingState = LoadingState.Success;
+    }
+
+    private void RefreshModCards(
+    IReadOnlyCollection<ResolvedMod> namespaceMods)
     {
         _allMods.Clear();
 
-        // Resolve style based on profile setting with built-in fallbacks
-        CurrentCardStyle = ResolveCardStyle(profile.Settings.SelectedCardStyleId);
-
-        var resolvedMods = _runtime.ResolveMods(mods, profile);
-
-        foreach (var mod in resolvedMods)
+        foreach (var mod in namespaceMods)
         {
             _allMods.Add(new ModCardViewModel(
                 mod,
@@ -77,10 +176,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 CurrentCardStyle,
                 onToggleRequested: ToggleModAsync));
         }
-
-        RefreshSections(profile.Settings.ProfileId, resolvedMods);
-
-        LoadingState = LoadingState.Success;
     }
 
     private CardStyle ResolveCardStyle(string? styleId)
@@ -101,17 +196,26 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             {
                 var targetMod = targetCard.Model.Mod;
 
-                var conflictingMods = _allMods
-                    .Where(vm => vm != targetCard
-                                 && vm.IsEnabled
-                                 && string.Equals(vm.Model.Mod.Target, targetMod.Target, StringComparison.OrdinalIgnoreCase)
-                                 && string.Equals(vm.Model.Mod.TargetNamespace, targetMod.TargetNamespace, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-                foreach (var sibling in conflictingMods)
+                if (!string.IsNullOrWhiteSpace(targetMod.Target))
                 {
-                    await _runtime.ToggleModAsync(sibling.Model.Mod);
-                    sibling.RefreshState();
+                    var conflictingMods = _allMods
+                        .Where(vm => vm != targetCard
+                                     && vm.IsEnabled
+                                     && string.Equals(
+                                         vm.Model.Mod.Target,
+                                         targetMod.Target,
+                                         StringComparison.OrdinalIgnoreCase)
+                                     && string.Equals(
+                                         vm.Model.Mod.NamespaceRoutingKeyword,
+                                         targetMod.NamespaceRoutingKeyword,
+                                         StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    foreach (var sibling in conflictingMods)
+                    {
+                        await _runtime.ToggleModAsync(sibling.Model.Mod);
+                        sibling.RefreshState();
+                    }
                 }
             }
 
@@ -124,20 +228,95 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         }
     }
 
-    private void RefreshSections(string profileId, IReadOnlyCollection<CharacterResolvedMod> resolvedMods)
+    private void RefreshSections(
+        string selectedNamespace,
+        GameProfile profile,
+        IReadOnlyCollection<ResolvedMod> resolvedMods)
     {
         _allSections.Clear();
 
-        foreach (var characterGroup in resolvedMods
-            .GroupBy(x => x.TargetInfo.Character.Key)
-            .OrderBy(x => x.First().TargetInfo.Character.DisplayName))
+        var namespaceMods = resolvedMods
+            .Where(x => string.Equals(
+                x.NamespaceRoutingKeyword,
+                selectedNamespace,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var namespaceDefinition = profile.Namespaces.FirstOrDefault(
+            x => string.Equals(
+                x.RoutingKeyword,
+                selectedNamespace,
+                StringComparison.OrdinalIgnoreCase));   
+
+        if (namespaceDefinition is not null)
         {
-            CharacterDefinition character = characterGroup.First().TargetInfo.Character;
+            RefreshManagedSections(profile.Settings.ProfileId, namespaceDefinition, namespaceMods);
+            return;
+        }
+
+        RefreshInferredSections(selectedNamespace, resolvedMods);
+    }
+
+    private void RefreshManagedSections(
+    string profileId,
+    NamespaceDefinition namespaceDefinition,
+    IReadOnlyCollection<ResolvedMod> namespaceMods)
+    {
+        var populatedSectionKeys = namespaceMods
+            .Where(x =>
+                x.SectionDefinition is not null &&
+                x.TargetDefinition is not null)
+            .Select(x => x.SectionDefinition!.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var section in namespaceDefinition.Sections
+            .Where(x => populatedSectionKeys.Contains(x.Key))
+            .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
+            string? iconPath = _runtime.GetSectionIconPath(
+                profileId,
+                namespaceDefinition.RoutingKeyword,
+                section.Key);
 
             _allSections.Add(new BrowseSectionViewModel(
-                key: character.Key,
-                displayName: character.DisplayName,
-                iconPath: _runtime.GetCharacterIconPath(profileId, character.Key)));
+                key: section.Key,
+                displayName: section.DisplayName,
+                iconPath: iconPath));
+        }
+    }
+
+    private void RefreshInferredSections(
+        string selectedNamespace,
+        IReadOnlyCollection<ResolvedMod> resolvedMods)
+    {
+        var namespaceMods = resolvedMods
+            .Where(x => string.Equals(
+                x.NamespaceRoutingKeyword,
+                selectedNamespace,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var targetGroup in namespaceMods
+            .Where(x => !string.IsNullOrWhiteSpace(x.Mod.Target))
+            .GroupBy(
+                x => x.Mod.Target,
+                StringComparer.OrdinalIgnoreCase)
+            .OrderBy(
+                x => x.Key,
+                StringComparer.OrdinalIgnoreCase))
+        {
+            _allSections.Add(new BrowseSectionViewModel(
+                key: targetGroup.Key,
+                displayName: targetGroup.First().TargetDisplayName,
+                iconPath: null));
+        }
+
+        if (namespaceMods.Any(x => string.IsNullOrWhiteSpace(x.Mod.Target)))
+        {
+            _allSections.Add(new BrowseSectionViewModel(
+                key: string.Empty,
+                displayName: "No Target",
+                iconPath: null));
         }
     }
 
@@ -159,20 +338,66 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             StringComparison.OrdinalIgnoreCase);
     }
 
-    public ModCardViewModel? GetFirstModForCharacter(string characterKey)
+    public ModCardViewModel? GetFirstModForSection(string sectionKey)
     {
-        return _allMods.FirstOrDefault(x => x.CharacterKey == characterKey);
+        return _allMods.FirstOrDefault(x => x.SectionKey == sectionKey);
     }
 
-    public BrowseSectionViewModel? GetSectionForCharacter(string characterKey)
+    public BrowseSectionViewModel? GetSectionByKey(string sectionKey)
     {
-        return _allSections.FirstOrDefault(x => x.Key == characterKey);
+        return _allSections.FirstOrDefault(x => x.Key == sectionKey);
     }
 
-    public BrowseSectionViewModel? GetVisibleSectionForCharacter(string characterKey)
+    public BrowseSectionViewModel? GetVisibleSectionByKey(string sectionKey)
     {
         return Sections
             .Cast<BrowseSectionViewModel>()
-            .FirstOrDefault(x => x.Key == characterKey);
+            .FirstOrDefault(x => x.Key == sectionKey);
+    }
+
+    public void SetFocusedSection(string? sectionKey)
+    {
+        _focusedSectionKey = sectionKey;
+
+        if (BrowseMode == BrowseMode.Focused)
+            RefreshVisibleMods();
+    }
+
+    private void RefreshVisibleMods()
+    {
+        if (BrowseMode == BrowseMode.Tracking)
+        {
+            RefreshModCards(_currentNamespaceMods);
+        }
+        else if (_focusedSectionKey is null)
+        {
+            RefreshModCards([]);
+        }
+        else
+        {
+            var focusedMods = _currentNamespaceMods
+                .Where(x => string.Equals(
+                    GetSectionKey(x),
+                    _focusedSectionKey,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            RefreshModCards(focusedMods);
+        }
+
+        _browseContentRefreshed.OnNext(Unit.Default);
+    }
+
+    private static string GetSectionKey(ResolvedMod mod)
+    {
+        return mod.SectionDefinition?.Key ?? mod.Mod.Target;
+    }
+
+    partial void OnBrowseModeChanged(BrowseMode value)
+    {
+        if (value == BrowseMode.Focused)
+            _focusedSectionKey = null;
+
+        RefreshVisibleMods();
     }
 }

@@ -11,8 +11,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(GameProfileSettings))]
-[JsonSerializable(typeof(List<CharacterDefinition>))]
-[JsonSerializable(typeof(List<DimensionDefinition>))]
+[JsonSerializable(typeof(List<NamespaceDefinition>))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }
@@ -54,48 +53,83 @@ internal static class UserWorkspaceStorage
     }
 
     public static GameProfile LoadGameConfigWorkspace(
-        string gameProfileFolderPath)
+    string gameProfileFolderPath)
     {
-        GameProfileSettings config = LoadJson<GameProfileSettings>(
-            Path.Combine(gameProfileFolderPath, "GameProfileSettings.json"));
+        GameProfileSettings settings = LoadJson<GameProfileSettings>(
+            Path.Combine(gameProfileFolderPath, "GameProfile.json"));
 
-        List<CharacterDefinition> characters =
-            LoadJson<List<CharacterDefinition>>(
-                Path.Combine(
-                    gameProfileFolderPath,
-                    "Characters.json"));
+        string namespacesFolderPath = Path.Combine(
+            gameProfileFolderPath,
+            "Namespaces");
 
-        List<DimensionDefinition> dimensions =
-            LoadJson<List<DimensionDefinition>>(
-                Path.Combine(
-                    gameProfileFolderPath,
-                    "Dimensions.json"));
+        if (!Directory.Exists(namespacesFolderPath))
+        {
+            throw new WorkspaceDataException(
+                "Namespaces folder was not found.",
+                namespacesFolderPath);
+        }
+
+        List<NamespaceDefinition> namespaces = [];
+
+        foreach (string namespaceFolderPath in
+                 Directory.GetDirectories(namespacesFolderPath))
+        {
+            string routingKeyword = Path.GetFileName(namespaceFolderPath);
+
+            if (string.IsNullOrWhiteSpace(routingKeyword))
+            {
+                throw new WorkspaceDataException(
+                    "Namespace folder name is invalid.",
+                    namespaceFolderPath);
+            }
+
+            List<DimensionDefinition> dimensions =
+                LoadJson<List<DimensionDefinition>>(
+                    Path.Combine(namespaceFolderPath, "Dimensions.json"));
+
+            List<SectionDefinition> sections =
+                LoadJson<List<SectionDefinition>>(
+                    Path.Combine(namespaceFolderPath, "Sections.json"));
+
+            namespaces.Add(new NamespaceDefinition
+            {
+                RoutingKeyword = routingKeyword,
+                NamespaceFolderPath = namespaceFolderPath,
+                Dimensions = dimensions,
+                Sections = sections
+            });
+        }
 
         return new GameProfile
         {
             ProfileFolderPath = gameProfileFolderPath,
-            Settings = config,
-            Characters = characters,
-            Dimensions = dimensions
+            Settings = settings,
+            Namespaces = namespaces
         };
     }
 
     public static void SaveGameConfigWorkspace(
-        GameProfile profile)
+    GameProfile profile)
     {
         string folder = profile.ProfileFolderPath;
 
         SaveJson(
-            Path.Combine(folder, "GameProfileSettings.json"),
+            Path.Combine(folder, "GameProfile.json"),
             profile.Settings);
 
-        SaveJson(
-            Path.Combine(folder, "Characters.json"),
-            profile.Characters);
+        foreach (NamespaceDefinition namespaceDefinition in profile.Namespaces)
+        {
+            string namespaceFolderPath = Path.Combine(
+                folder,
+                "Namespaces",
+                namespaceDefinition.RoutingKeyword);
 
-        SaveJson(
-            Path.Combine(folder, "Dimensions.json"),
-            profile.Dimensions);
+            Directory.CreateDirectory(namespaceFolderPath);
+
+            SaveJson(
+                Path.Combine(namespaceFolderPath, "Namespace.json"),
+                namespaceDefinition);
+        }
     }
 
     private static T LoadJson<T>(string path)
