@@ -1,4 +1,5 @@
-﻿using System.IO;
+using System;
+using System.IO;
 
 namespace WinUIModToggler.AppRuntime.Utilities;
 
@@ -42,6 +43,64 @@ public static class GameProfileAssets
         return FindImageFile(
             assetsFolder,
             sectionKey.ToLowerInvariant());
+    }
+
+    public static void SaveSectionIcon(
+        string namespaceFolderPath,
+        string sectionKey,
+        string sourceFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(namespaceFolderPath)
+            || string.IsNullOrWhiteSpace(sectionKey)
+            || !File.Exists(sourceFilePath))
+        {
+            return;
+        }
+
+        var assetsFolder = Path.Combine(
+            namespaceFolderPath,
+            "Assets");
+
+        Directory.CreateDirectory(assetsFolder);
+
+        DeleteSectionIcon(namespaceFolderPath, sectionKey);
+
+        var extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+        var destinationPath = Path.Combine(
+            assetsFolder,
+            sectionKey.ToLowerInvariant() + extension);
+
+        File.Copy(sourceFilePath, destinationPath, overwrite: true);
+    }
+
+    public static void DeleteSectionIcon(
+        string namespaceFolderPath,
+        string sectionKey)
+    {
+        if (string.IsNullOrWhiteSpace(namespaceFolderPath)
+            || string.IsNullOrWhiteSpace(sectionKey))
+        {
+            return;
+        }
+
+        var assetsFolder = Path.Combine(
+            namespaceFolderPath,
+            "Assets");
+
+        if (!Directory.Exists(assetsFolder))
+            return;
+
+        foreach (var extension in SupportedImageExtensions)
+        {
+            var path = Path.Combine(
+                assetsFolder,
+                sectionKey.ToLowerInvariant() + extension);
+
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     private static string? FindImageFile(

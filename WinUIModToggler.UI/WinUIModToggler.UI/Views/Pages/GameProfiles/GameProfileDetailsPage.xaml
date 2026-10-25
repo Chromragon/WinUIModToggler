@@ -85,18 +85,11 @@
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Mods Interpretation" />
 
                     <toolkitControls:SettingsCard
-                        Header="Dimensions"
-                        Description="Manage semantic dimensions used for character classification, filtering, and grouping"
+                        Header="Namespaces"
+                        Description="Manage namespaces, sections, targets, and dimension classifications"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
                         IsClickEnabled="True"
-                        Click="DimensionsSettingsCard_Click" />
-
-                    <toolkitControls:SettingsCard
-                        Header="Characters"
-                        Description="Manage characters, their outfit variants, and semantic classification"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE716;}"
-                        IsClickEnabled="True"
-                        Click="CharactersSettingsCard_Click" />
+                        Click="NamespacesSettingsCard_Click" />
 
                     <toolkitControls:SettingsExpander
                         Header="Mods"

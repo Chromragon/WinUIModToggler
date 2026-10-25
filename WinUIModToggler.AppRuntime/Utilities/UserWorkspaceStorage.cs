@@ -12,6 +12,8 @@ namespace WinUIModToggler.AppRuntime.Utilities;
     PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(GameProfileSettings))]
 [JsonSerializable(typeof(List<NamespaceDefinition>))]
+[JsonSerializable(typeof(List<DimensionDefinition>))]
+[JsonSerializable(typeof(List<SectionDefinition>))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }
@@ -83,13 +85,15 @@ internal static class UserWorkspaceStorage
                     namespaceFolderPath);
             }
 
-            List<DimensionDefinition> dimensions =
-                LoadJson<List<DimensionDefinition>>(
-                    Path.Combine(namespaceFolderPath, "Dimensions.json"));
+            string dimensionsPath = Path.Combine(namespaceFolderPath, "Dimensions.json");
+            List<DimensionDefinition> dimensions = File.Exists(dimensionsPath)
+                ? LoadJson<List<DimensionDefinition>>(dimensionsPath)
+                : [];
 
-            List<SectionDefinition> sections =
-                LoadJson<List<SectionDefinition>>(
-                    Path.Combine(namespaceFolderPath, "Sections.json"));
+            string sectionsPath = Path.Combine(namespaceFolderPath, "Sections.json");
+            List<SectionDefinition> sections = File.Exists(sectionsPath)
+                ? LoadJson<List<SectionDefinition>>(sectionsPath)
+                : [];
 
             namespaces.Add(new NamespaceDefinition
             {
@@ -109,7 +113,7 @@ internal static class UserWorkspaceStorage
     }
 
     public static void SaveGameConfigWorkspace(
-    GameProfile profile)
+        GameProfile profile)
     {
         string folder = profile.ProfileFolderPath;
 
@@ -117,18 +121,25 @@ internal static class UserWorkspaceStorage
             Path.Combine(folder, "GameProfile.json"),
             profile.Settings);
 
+        string namespacesFolder = Path.Combine(folder, "Namespaces");
+        Directory.CreateDirectory(namespacesFolder);
+
         foreach (NamespaceDefinition namespaceDefinition in profile.Namespaces)
         {
             string namespaceFolderPath = Path.Combine(
-                folder,
-                "Namespaces",
+                namespacesFolder,
                 namespaceDefinition.RoutingKeyword);
 
             Directory.CreateDirectory(namespaceFolderPath);
+            Directory.CreateDirectory(Path.Combine(namespaceFolderPath, "Assets"));
 
             SaveJson(
-                Path.Combine(namespaceFolderPath, "Namespace.json"),
-                namespaceDefinition);
+                Path.Combine(namespaceFolderPath, "Dimensions.json"),
+                namespaceDefinition.Dimensions);
+
+            SaveJson(
+                Path.Combine(namespaceFolderPath, "Sections.json"),
+                namespaceDefinition.Sections);
         }
     }
 

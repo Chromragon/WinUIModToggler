@@ -39,19 +39,12 @@ public sealed partial class GameProfileDetailsPage : Page
         ViewModel.Dispose();
     }
 
-    private void DimensionsSettingsCard_Click(object sender, RoutedEventArgs e)
+    private void NamespacesSettingsCard_Click(object sender, RoutedEventArgs e)
     {
-        _navService.NavigateTo(AppRoute.Dimensions, new NavigationContext
+        _navService.NavigateTo(AppRoute.Namespaces, new NavigationContext
         {
-            GameProfileId = ViewModel.GameProfileId
-        });
-    }
-
-    private void CharactersSettingsCard_Click(object sender, RoutedEventArgs e)
-    {
-        _navService.NavigateTo(AppRoute.Characters, new NavigationContext
-        {
-            GameProfileId = ViewModel.GameProfileId
+            GameProfileId = ViewModel.GameProfileId,
+            GameDisplayName = ViewModel.CurrentDisplayName
         });
     }
 

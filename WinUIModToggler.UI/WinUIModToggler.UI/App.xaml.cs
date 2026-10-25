@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using System;
 using System.Threading.Tasks;
@@ -6,6 +6,7 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels;
+using WinUIModToggler.ViewModels.GameProfiles;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI
@@ -56,6 +57,9 @@ namespace WinUIModToggler.UI
             services.AddSingleton<ModCardAnimationSyncService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();
+            services.AddTransient<NamespacesPageViewModel>();
+            services.AddTransient<NamespaceDetailsPageViewModel>();
+            services.AddTransient<SectionDetailsPageViewModel>();
             //services.AddTransient<DimensionsPageViewModel>();
             //services.AddTransient<CharactersPageViewModel>();
             //services.AddTransient<CharacterDetailsPageViewModel>();

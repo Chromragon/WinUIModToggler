@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WinUIModToggler.AppRuntime.Models;
 
 public sealed class GameProfile
@@ -30,7 +32,17 @@ public sealed class SectionDefinition
 {
     public string Key { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
-    public Dictionary<string, string> DimensionValues { get; set; } = [];
+
+    [JsonPropertyName("dimensions")]
+    public Dictionary<string, string> Dimensions { get; set; } = [];
+
+    [JsonIgnore]
+    public Dictionary<string, string> DimensionValues
+    {
+        get => Dimensions;
+        set => Dimensions = value;
+    }
+
     public List<TargetDefinition> Targets { get; set; } = [];
 }
 

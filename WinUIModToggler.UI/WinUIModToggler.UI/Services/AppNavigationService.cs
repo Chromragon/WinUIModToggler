@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -222,7 +222,10 @@ public sealed class AppNavigationService
         SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
         SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
         SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
+        SetInitialPresentation(AppRoute.Namespaces, "Namespaces");
+        SetInitialPresentation(AppRoute.NamespaceDetails, "Namespace");
         SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
+        SetInitialPresentation(AppRoute.SectionDetails, "Section");
         SetInitialPresentation(AppRoute.Characters, "Characters");
         SetInitialPresentation(AppRoute.CharacterDetails, "Character");
         SetInitialPresentation(AppRoute.ModsCoordinator, "Mods");
@@ -263,7 +266,10 @@ public sealed class AppNavigationService
         GameProfilesCoordinator,
         GameProfiles,
         GameProfileDetails,
+        Namespaces,
+        NamespaceDetails,
         Dimensions,
+        SectionDetails,
         Characters,
         CharacterDetails,
             // Mods Coordinator
@@ -336,42 +342,23 @@ public sealed class NavigationGraph
                             .WithChildren(
                                 new NavigationNode(
                                     AppRoute.GameProfileDetails,
-                                    typeof(GameProfileDetailsPage)))))
-                                    //.WithChildren(
-                                    //    new NavigationNode(
-                                    //        AppRoute.Dimensions,
-                                    //        typeof(DimensionsPage)),
-
-                                    //    new NavigationNode(
-                                    //        AppRoute.Characters,
-                                    //        typeof(CharactersPage))
-                                    //        .WithChildren(
-                                    //            new NavigationNode(
-                                    //                AppRoute.CharacterDetails,
-                                    //                typeof(CharacterDetailsPage))
-                                    //        ),
-
-                                    //    new NavigationNode(
-                                    //        AppRoute.ModsCoordinator,
-                                    //        typeof(ModsCoordinatorPage))
-                                    //        .WithChildren(
-                                    //            new NavigationNode(
-                                    //                AppRoute.CharacterMods,
-                                    //                typeof(CharacterModsPage))
-                                    //                .WithChildren(
-                                    //                    new NavigationNode(
-                                    //                        AppRoute.CharacterModDetails,
-                                    //                        typeof(CharacterModDetailsPage))
-                                    //                ),
-
-                                    //            new NavigationNode(
-                                    //                AppRoute.OtherMods,
-                                    //                typeof(OtherModsPage)),
-
-                                    //            new NavigationNode(
-                                    //                AppRoute.UnresolvedMods,
-                                    //                typeof(UnresolvedModsPage))
-                                    //        )))))
+                                    typeof(GameProfileDetailsPage))
+                                    .WithChildren(
+                                        new NavigationNode(
+                                            AppRoute.Namespaces,
+                                            typeof(NamespacesPage))
+                                            .WithChildren(
+                                                new NavigationNode(
+                                                    AppRoute.NamespaceDetails,
+                                                    typeof(NamespaceDetailsPage))
+                                                    .WithChildren(
+                                                        new NavigationNode(
+                                                            AppRoute.Dimensions,
+                                                            typeof(DimensionsPage)),
+                                                        new NavigationNode(
+                                                            AppRoute.SectionDetails,
+                                                            typeof(SectionDetailsPage))
+                                                    ))))))
     ];
 
     private readonly Dictionary<AppRoute, NavigationNode> _nodes = new();

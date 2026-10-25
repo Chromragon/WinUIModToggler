@@ -1,0 +1,22 @@
+<toolkitControls:SettingsCard
+    x:Class="WinUIModToggler.UI.Views.Controls.GameProfiles.SectionDimensionCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
+    Padding="16,12,16,12"
+    Header="{x:Bind ViewModel.Name, Mode=OneWay}"
+    mc:Ignorable="d">
+
+    <ComboBox
+        behaviors:CursorFix.Enabled="True"
+        Width="200"
+        DisplayMemberPath="Label"
+        PlaceholderText="Unselected"
+        IsEnabled="{x:Bind ViewModel.Selection.HasOptions, Mode=OneWay}"
+        ItemsSource="{x:Bind ViewModel.Selection.Options, Mode=OneWay}"
+        SelectedItem="{x:Bind ViewModel.Selection.SelectedOption, Mode=TwoWay}" />
+</toolkitControls:SettingsCard>

@@ -207,11 +207,294 @@ public sealed class AppRuntimeContext
         return _gameProfiles.Value.First(p => p.Settings.ProfileId == profileId);
     }
 
-    public NamespaceDefinition GetCharacter(string profileId, string routingKeyword)
+    public NamespaceDefinition GetNamespace(string profileId, string routingKeyword)
     {
         return GetGameProfile(profileId)
             .Namespaces
-            .First(c => c.RoutingKeyword == routingKeyword);
+            .First(c => string.Equals(c.RoutingKeyword, routingKeyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public NamespaceDefinition CreateNamespace(string profileId, string routingKeyword)
+    {
+        var profile = GetGameProfile(profileId);
+        var cleanedKeyword = routingKeyword.Trim();
+
+        if (profile.Namespaces.Any(n => string.Equals(n.RoutingKeyword, cleanedKeyword, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException($"Namespace '{cleanedKeyword}' already exists in profile '{profile.Settings.DisplayName}'.");
+        }
+
+        var namespaceFolderPath = Path.Combine(profile.ProfileFolderPath, "Namespaces", cleanedKeyword);
+        Directory.CreateDirectory(namespaceFolderPath);
+        Directory.CreateDirectory(Path.Combine(namespaceFolderPath, "Assets"));
+
+        var dimensionsPath = Path.Combine(namespaceFolderPath, "Dimensions.json");
+        if (!File.Exists(dimensionsPath))
+        {
+            File.WriteAllText(dimensionsPath, "[]");
+        }
+
+        var sectionsPath = Path.Combine(namespaceFolderPath, "Sections.json");
+        if (!File.Exists(sectionsPath))
+        {
+            File.WriteAllText(sectionsPath, "[]");
+        }
+
+        var namespaceDef = new NamespaceDefinition
+        {
+            RoutingKeyword = cleanedKeyword,
+            NamespaceFolderPath = namespaceFolderPath,
+            Dimensions = [],
+            Sections = []
+        };
+
+        profile.Namespaces.Add(namespaceDef);
+
+        if (string.IsNullOrEmpty(profile.Settings.PrimaryNamespaceRoutingKeyword))
+        {
+            profile.Settings.PrimaryNamespaceRoutingKeyword = cleanedKeyword;
+        }
+
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+
+        return namespaceDef;
+    }
+
+    public void DeleteNamespace(string profileId, string routingKeyword)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = profile.Namespaces.FirstOrDefault(
+            n => string.Equals(n.RoutingKeyword, routingKeyword, StringComparison.OrdinalIgnoreCase));
+
+        if (namespaceDef is null)
+        {
+            return;
+        }
+
+        if (Directory.Exists(namespaceDef.NamespaceFolderPath))
+        {
+            DeleteDirectoryWithRetry(namespaceDef.NamespaceFolderPath);
+        }
+
+        profile.Namespaces.Remove(namespaceDef);
+
+        if (string.Equals(profile.Settings.PrimaryNamespaceRoutingKeyword, routingKeyword, StringComparison.OrdinalIgnoreCase))
+        {
+            profile.Settings.PrimaryNamespaceRoutingKeyword = profile.Namespaces.FirstOrDefault()?.RoutingKeyword ?? string.Empty;
+        }
+
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void SetPrimaryNamespace(string profileId, string routingKeyword)
+    {
+        var profile = GetGameProfile(profileId);
+        profile.Settings.PrimaryNamespaceRoutingKeyword = routingKeyword;
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public SectionDefinition CreateSection(string profileId, string routingKeyword, string displayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var cleanedName = displayName.Trim();
+
+        var key = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedKey => !namespaceDef.Sections.Any(s => string.Equals(s.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+
+        var section = new SectionDefinition
+        {
+            Key = key,
+            DisplayName = cleanedName,
+            DimensionValues = [],
+            Targets =
+            [
+                new TargetDefinition
+                {
+                    Id = "default",
+                    DisplayName = cleanedName,
+                    Keywords = [cleanedName]
+                }
+            ]
+        };
+
+        namespaceDef.Sections.Add(section);
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+
+        return section;
+    }
+
+    public void DeleteSection(string profileId, string routingKeyword, string sectionKey)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.FirstOrDefault(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        if (section is null)
+        {
+            return;
+        }
+
+        namespaceDef.Sections.Remove(section);
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void UpdateSectionDisplayName(string profileId, string routingKeyword, string sectionKey, string newDisplayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        section.DisplayName = newDisplayName.Trim();
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void SaveSectionDimension(string profileId, string routingKeyword, string sectionKey, string dimensionKey, string? selectedValueId)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        section.Dimensions ??= new Dictionary<string, string>();
+        if (!string.IsNullOrEmpty(selectedValueId))
+        {
+            section.Dimensions[dimensionKey] = selectedValueId;
+        }
+        else
+        {
+            section.Dimensions.Remove(dimensionKey);
+        }
+
+        SaveProfileToDisk(profile);
+    }
+
+    public void UpdateSectionDimensionValues(string profileId, string routingKeyword, string sectionKey, Dictionary<string, string> dimensionValues)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        section.Dimensions = dimensionValues;
+        SaveProfileToDisk(profile);
+    }
+
+    public TargetDefinition AddTarget(string profileId, string routingKeyword, string sectionKey, string targetDisplayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        var cleanedName = targetDisplayName.Trim();
+        var targetId = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedId => !section.Targets.Any(t => string.Equals(t.Id, proposedId, StringComparison.OrdinalIgnoreCase)));
+
+        var target = new TargetDefinition
+        {
+            Id = targetId,
+            DisplayName = cleanedName,
+            Keywords = [cleanedName]
+        };
+
+        section.Targets.Add(target);
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+
+        return target;
+    }
+
+    public void DeleteTarget(string profileId, string routingKeyword, string sectionKey, string targetId)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        var target = section.Targets.FirstOrDefault(
+            t => string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
+
+        if (target is null)
+        {
+            return;
+        }
+
+        section.Targets.Remove(target);
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void UpdateTargetDisplayName(string profileId, string routingKeyword, string sectionKey, string targetId, string newDisplayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        var target = section.Targets.First(
+            t => string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
+
+        target.DisplayName = newDisplayName.Trim();
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void UpdateTargetKeywords(string profileId, string routingKeyword, string sectionKey, string targetId, List<string> keywords)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var section = namespaceDef.Sections.First(
+            s => string.Equals(s.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
+
+        var target = section.Targets.First(
+            t => string.Equals(t.Id, targetId, StringComparison.OrdinalIgnoreCase));
+
+        target.Keywords = keywords;
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void SaveSectionIcon(
+        string profileId,
+        string routingKeyword,
+        string sectionKey,
+        string sourceFilePath)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+
+        GameProfileAssets.SaveSectionIcon(
+            namespaceDef.NamespaceFolderPath,
+            sectionKey,
+            sourceFilePath);
+
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void DeleteSectionIcon(
+        string profileId,
+        string routingKeyword,
+        string sectionKey)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+
+        GameProfileAssets.DeleteSectionIcon(
+            namespaceDef.NamespaceFolderPath,
+            sectionKey);
+
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
     }
 
     // ===========================================================================
