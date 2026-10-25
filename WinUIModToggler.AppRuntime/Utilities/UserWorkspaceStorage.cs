@@ -18,7 +18,7 @@ internal partial class AppJsonContext : JsonSerializerContext
 
 internal static class UserWorkspaceStorage
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         // 💡 Encoder Note: We use 'UnsafeRelaxedJsonEscaping' to allow raw non-ASCII text 
         // (e.g., Cyrillic 'Элемент', Chinese '元素') to save directly to disk instead of 

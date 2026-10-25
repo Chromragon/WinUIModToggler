@@ -1,7 +1,10 @@
+using System;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Views.Controls.GameProfiles;
@@ -35,6 +38,44 @@ public sealed partial class GameProfilesPage : Page
         if (created is not null)
         {
             NavigateToProfile(created);
+        }
+    }
+
+    private async void ImportProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hWnd);
+
+        picker.SuggestedStartLocation = PickerLocationId.Downloads;
+        picker.FileTypeFilter.Add(GameProfilePackage.PackageExtension);
+        picker.FileTypeFilter.Add(".zip");
+
+        var file = await picker.PickSingleFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var imported = await ViewModel.ImportGameProfileAsync(file.Path);
+            if (imported is not null)
+            {
+                NavigateToProfile(imported);
+            }
+        }
+        catch (Exception ex)
+        {
+            ContentDialog dialog = new()
+            {
+                Title = "Import Failed",
+                Content = $"Could not import the selected game profile.\n\n{ex.Message}",
+                CloseButtonText = "OK",
+                XamlRoot = XamlRoot
+            };
+
+            await dialog.ShowAsync();
         }
     }
 

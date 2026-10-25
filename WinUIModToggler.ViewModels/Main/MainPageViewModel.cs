@@ -38,14 +38,11 @@ public sealed partial class MainPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(SyncGameProfiles);
 
-        // Only triggers when CurrentGameProfile emits, passing both the current profile and latest profiles
         _runtime.SelectedGameProfile
-            .WithLatestFrom(_runtime.EnabledGameProfiles, (current, profiles) => (current, profiles))
             .ObserveOnUI(_uiScheduler)
-            .Subscribe(pair =>
+            .Subscribe(current =>
             {
-                // Guaranteed to have profiles available here
-                SyncSelectedGame(pair.current);
+                SyncSelectedGame(current);
                 LoadingState = LoadingState.Success;
             });
     }
@@ -55,20 +52,35 @@ public sealed partial class MainPageViewModel : ObservableObject
     // ==========================================
     private void SyncGameProfiles(List<GameProfile> profiles)
     {
-        GameProfileSelection.Options.Clear();
+        for (int i = GameProfileSelection.Options.Count - 1; i >= 0; i--)
+        {
+            var existingOption = GameProfileSelection.Options[i];
+            if (!profiles.Any(p => p.Settings.ProfileId == existingOption.Value))
+            {
+                GameProfileSelection.Options.RemoveAt(i);
+            }
+        }
 
         foreach (var profile in profiles)
         {
-            var iconPath = _runtime.GetGameProfileIconPath(
-                profile.Settings.ProfileId);
+            var existing = GameProfileSelection.Options.FirstOrDefault(o => o.Value == profile.Settings.ProfileId);
+            if (existing is null)
+            {
+                var iconPath = _runtime.GetGameProfileIconPath(profile.Settings.ProfileId);
+                var option = new StringSelectionOption(
+                    profile.Settings.ProfileId,
+                    profile.Settings.DisplayName,
+                    iconPath);
 
-            var option = new StringSelectionOption(
-                profile.Settings.ProfileId,
-                profile.Settings.DisplayName,
-                iconPath);
-
-            GameProfileSelection.Options.Add(option);
+                GameProfileSelection.Options.Add(option);
+            }
+            else if (existing.Label != profile.Settings.DisplayName)
+            {
+                existing.Label = profile.Settings.DisplayName;
+            }
         }
+
+        SyncSelectedGame(_runtime.CurrentGameProfile);
     }
 
     private void SyncSelectedGame(GameProfile? activeProfile)

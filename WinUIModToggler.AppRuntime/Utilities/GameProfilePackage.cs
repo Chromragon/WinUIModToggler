@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.AppRuntime.Utilities;
@@ -88,5 +89,143 @@ public static class GameProfilePackage
 
             throw;
         }
+    }
+
+    public static GameProfileSettings PeekSettings(string packageFilePath)
+    {
+        using var archive = ZipFile.OpenRead(packageFilePath);
+        var entry = FindGameProfileEntry(archive, out _);
+        if (entry == null)
+        {
+            throw new InvalidDataException("The package does not contain a valid GameProfile.json file.");
+        }
+
+        using var stream = entry.Open();
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        string json = reader.ReadToEnd();
+
+        return JsonSerializer.Deserialize<GameProfileSettings>(json, UserWorkspaceStorage.JsonOptions)
+            ?? throw new InvalidDataException("GameProfile.json is empty or invalid.");
+    }
+
+    public static GameProfileSettings Import(
+        string packageFilePath,
+        string targetProfileFolderPath,
+        IEnumerable<string> existingProfileIds)
+    {
+        try
+        {
+            Directory.CreateDirectory(targetProfileFolderPath);
+
+            using (var archive = ZipFile.OpenRead(packageFilePath))
+            {
+                var jsonEntry = FindGameProfileEntry(archive, out string rootPrefix);
+                if (jsonEntry == null)
+                {
+                    throw new InvalidDataException("The package does not contain a valid GameProfile.json file.");
+                }
+
+                foreach (var entry in archive.Entries)
+                {
+                    if (!string.IsNullOrEmpty(rootPrefix) && !entry.FullName.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var relativePath = string.IsNullOrEmpty(rootPrefix)
+                        ? entry.FullName
+                        : entry.FullName[rootPrefix.Length..];
+
+                    if (string.IsNullOrWhiteSpace(relativePath))
+                    {
+                        continue;
+                    }
+
+                    var destinationPath = Path.Combine(targetProfileFolderPath, relativePath);
+                    var fullDestPath = Path.GetFullPath(destinationPath);
+                    var fullTargetPath = Path.GetFullPath(targetProfileFolderPath);
+
+                    if (!fullDestPath.StartsWith(fullTargetPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException("Package contains invalid entry paths.");
+                    }
+
+                    if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+                    {
+                        Directory.CreateDirectory(fullDestPath);
+                    }
+                    else
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(fullDestPath)!);
+                        entry.ExtractToFile(fullDestPath, overwrite: true);
+                    }
+                }
+            }
+
+            // Ensure required folders exist
+            Directory.CreateDirectory(Path.Combine(targetProfileFolderPath, "Assets"));
+            Directory.CreateDirectory(Path.Combine(targetProfileFolderPath, "Namespaces"));
+
+            // Read, sanitize, and resolve collision for GameProfile.json
+            string gameProfileJsonPath = Path.Combine(targetProfileFolderPath, "GameProfile.json");
+            var settings = UserWorkspaceStorage.LoadJson<GameProfileSettings>(gameProfileJsonPath);
+
+            var existingIds = new HashSet<string>(existingProfileIds, StringComparer.OrdinalIgnoreCase);
+            var uniqueId = SlugHelper.GenerateSlug(
+                settings.ProfileId,
+                id => !existingIds.Contains(id));
+
+            settings.ProfileId = uniqueId;
+            settings.ModsFolderPath = string.Empty;
+            settings.IsProfileEnabled = false;
+
+            string sanitizedJson = UserWorkspaceStorage.SerializeJson(settings);
+            File.WriteAllText(gameProfileJsonPath, sanitizedJson);
+
+            return settings;
+        }
+        catch
+        {
+            try
+            {
+                if (Directory.Exists(targetProfileFolderPath))
+                {
+                    Directory.Delete(targetProfileFolderPath, recursive: true);
+                }
+            }
+            catch
+            {
+                // Suppress secondary cleanup exceptions
+            }
+
+            throw;
+        }
+    }
+
+    private static ZipArchiveEntry? FindGameProfileEntry(ZipArchive archive, out string rootPrefix)
+    {
+        rootPrefix = string.Empty;
+
+        // 1. Direct flat root
+        var entry = archive.GetEntry("GameProfile.json");
+        if (entry != null)
+        {
+            return entry;
+        }
+
+        // 2. Wrapped inside a single parent folder (e.g. "Zenless Zone Zero/GameProfile.json")
+        var entries = archive.Entries
+            .Where(e => e.FullName.EndsWith("/GameProfile.json", StringComparison.OrdinalIgnoreCase) ||
+                        e.FullName.EndsWith("\\GameProfile.json", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (entries.Count == 1)
+        {
+            var match = entries[0];
+            rootPrefix = match.FullName[..^"GameProfile.json".Length];
+            return match;
+        }
+
+        return null;
     }
 }

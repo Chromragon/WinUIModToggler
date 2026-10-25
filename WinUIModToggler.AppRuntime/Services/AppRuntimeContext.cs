@@ -36,6 +36,7 @@ public sealed class AppRuntimeContext
     // ===========================================================================
 
     public IObservable<GameProfile?> SelectedGameProfile => _selectedGameProfile;
+    public GameProfile? CurrentGameProfile => _selectedGameProfile.Value;
     public IObservable<List<GameProfile>> GameProfiles => _gameProfiles;
     public IObservable<List<GameProfile>> EnabledGameProfiles =>
     _enabledGameProfiles;
@@ -141,6 +142,36 @@ public sealed class AppRuntimeContext
     {
         var profile = GetGameProfile(profileId);
         return Task.Run(() => GameProfilePackage.Export(profile.ProfileFolderPath, destinationFilePath));
+    }
+
+    public GameProfile ImportGameProfile(string packageFilePath)
+    {
+        var existingProfileIds = _gameProfiles.Value.Select(p => p.Settings.ProfileId).ToList();
+
+        var peekedSettings = GameProfilePackage.PeekSettings(packageFilePath);
+        var safeFolderName = ToSafeFolderName(peekedSettings.DisplayName);
+        var baseFolderPath = Path.Combine(UserWorkspaceStorage.GamesFolderPath, safeFolderName);
+        var profileFolderPath = baseFolderPath;
+        int folderCounter = 1;
+        while (Directory.Exists(profileFolderPath))
+        {
+            profileFolderPath = $"{baseFolderPath}_{folderCounter++}";
+        }
+
+        GameProfilePackage.Import(packageFilePath, profileFolderPath, existingProfileIds);
+
+        var profile = UserWorkspaceStorage.LoadGameConfigWorkspace(profileFolderPath);
+
+        var updatedProfiles = _gameProfiles.Value.ToList();
+        updatedProfiles.Add(profile);
+        _gameProfiles.OnNext(updatedProfiles);
+
+        return profile;
+    }
+
+    public Task<GameProfile> ImportGameProfileAsync(string packageFilePath)
+    {
+        return Task.Run(() => ImportGameProfile(packageFilePath));
     }
 
     private static void DeleteDirectoryWithRetry(string directoryPath)

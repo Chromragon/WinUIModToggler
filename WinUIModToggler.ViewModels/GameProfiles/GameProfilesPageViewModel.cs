@@ -151,6 +151,23 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
     {
         return _runtime.ExportGameProfileAsync(profileId, destinationFilePath);
     }
+
+    public async Task<GameProfileListItemViewModel?> ImportGameProfileAsync(string packageFilePath)
+    {
+        var profile = await _runtime.ImportGameProfileAsync(packageFilePath);
+
+        var item = _allGameProfiles.FirstOrDefault(p => p.ProfileId == profile.Settings.ProfileId)
+            ?? new GameProfileListItemViewModel(
+                profile.Settings.ProfileId,
+                profile.Settings.DisplayName,
+                _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
+                profile.Settings.IsProfileEnabled,
+                profile.ProfileFolderPath,
+                DeleteGameProfile,
+                ExportGameProfileAsync);
+
+        return item;
+    }
 }
 
 public sealed class CreateGameProfileFields

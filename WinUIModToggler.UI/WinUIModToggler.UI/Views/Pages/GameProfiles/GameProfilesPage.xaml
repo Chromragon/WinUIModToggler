@@ -70,6 +70,8 @@
                                         </toolkitControls:SettingsCard.Header>
 
                                         <Button
+                                            x:Name="ImportProfileButton"
+                                            Click="ImportProfileButton_Click"
                                             Content="Import…"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Center" />

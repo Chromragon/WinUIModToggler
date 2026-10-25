@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using System.Collections.ObjectModel;
 using System.Reactive;
@@ -74,11 +74,18 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 (mods, profile) => (
                     Mods: mods,
                     Profile: profile))
-            .Where(x => x.Profile is not null)
             .ObserveOnUI(_uiScheduler)
-            .Subscribe(x => RefreshMods(
-                x.Mods,
-                x.Profile!));
+            .Subscribe(x =>
+            {
+                if (x.Profile is not null)
+                {
+                    RefreshMods(x.Mods, x.Profile);
+                }
+                else
+                {
+                    ClearMods();
+                }
+            });
 
         NamespaceSelection = new Selection<StringSelectionOption>(ChangeNamespace);
     }
@@ -108,6 +115,22 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             _gameProfile,
             _currentNamespaceMods);
 
+        RefreshVisibleMods();
+    }
+
+    private void ClearMods()
+    {
+        _gameProfile = null!;
+        _resolvedMods = [];
+        _currentNamespaceMods = [];
+        _allSections.Clear();
+        _allMods.Clear();
+        if (NamespaceSelection != null)
+        {
+            NamespaceSelection.SelectedOption = null;
+            NamespaceSelection.Options.Clear();
+        }
+        CurrentCardStyle = null!;
         RefreshVisibleMods();
     }
 
