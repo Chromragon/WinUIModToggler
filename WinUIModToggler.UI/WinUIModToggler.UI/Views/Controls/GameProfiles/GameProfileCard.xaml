@@ -35,6 +35,7 @@
         <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuFlyoutItem
+                    Click="ExportProfile_Click"
                     Text="Export Profile">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xEDE1;" />

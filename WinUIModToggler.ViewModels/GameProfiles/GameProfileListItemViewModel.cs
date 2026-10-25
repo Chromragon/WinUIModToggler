@@ -15,6 +15,7 @@ public sealed class GameProfileListItemViewModel
     // ⚡ Actions
     // ==========================================
     public Action DeleteProfile { get; }
+    public Func<string, Task> ExportProfileAsync { get; }
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -25,7 +26,8 @@ public sealed class GameProfileListItemViewModel
         string? iconPath,
         bool isEnabled,
         string? profileFolderPath = null,
-        Action<string>? deleteProfile = null)
+        Action<string>? deleteProfile = null,
+        Func<string, string, Task>? exportProfile = null)
     {
         ProfileId = profileId;
         DisplayName = displayName;
@@ -33,5 +35,8 @@ public sealed class GameProfileListItemViewModel
         IsEnabled = isEnabled;
         ProfileFolderPath = profileFolderPath;
         DeleteProfile = () => deleteProfile?.Invoke(ProfileId);
+        ExportProfileAsync = destinationPath => exportProfile != null
+            ? exportProfile(ProfileId, destinationPath)
+            : Task.CompletedTask;
     }
 }

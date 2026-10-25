@@ -137,6 +137,12 @@ public sealed class AppRuntimeContext
         _gameProfiles.OnNext(updatedProfiles);
     }
 
+    public Task ExportGameProfileAsync(string profileId, string destinationFilePath)
+    {
+        var profile = GetGameProfile(profileId);
+        return Task.Run(() => GameProfilePackage.Export(profile.ProfileFolderPath, destinationFilePath));
+    }
+
     private static void DeleteDirectoryWithRetry(string directoryPath)
     {
         const int maxAttempts = 3;

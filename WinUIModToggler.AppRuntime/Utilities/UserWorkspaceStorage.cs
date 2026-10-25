@@ -132,7 +132,7 @@ internal static class UserWorkspaceStorage
         }
     }
 
-    private static T LoadJson<T>(string path)
+    internal static T LoadJson<T>(string path)
     {
         if (!File.Exists(path))
         {
@@ -162,6 +162,13 @@ internal static class UserWorkspaceStorage
                 CreateJsonErrorDetail(ex),
                 ex);
         }
+    }
+
+    internal static string SerializeJson<T>(T data)
+    {
+        return JsonSerializer.Serialize(
+            data,
+            JsonOptions);
     }
 
     private static void SaveJson<T>(

@@ -109,7 +109,8 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
                 _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
                 profile.Settings.IsProfileEnabled,
                 profile.ProfileFolderPath,
-                DeleteGameProfile));
+                DeleteGameProfile,
+                ExportGameProfileAsync));
         }
 
         LoadingState = LoadingState.Success;
@@ -129,7 +130,8 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
                 _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
                 profile.Settings.IsProfileEnabled,
                 profile.ProfileFolderPath,
-                DeleteGameProfile);
+                DeleteGameProfile,
+                ExportGameProfileAsync);
 
         return item;
     }
@@ -143,6 +145,11 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
         {
             _allGameProfiles.Remove(item);
         }
+    }
+
+    public Task ExportGameProfileAsync(string profileId, string destinationFilePath)
+    {
+        return _runtime.ExportGameProfileAsync(profileId, destinationFilePath);
     }
 }
 

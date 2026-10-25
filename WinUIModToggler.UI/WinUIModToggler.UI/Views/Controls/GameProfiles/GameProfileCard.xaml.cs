@@ -1,9 +1,12 @@
+using System;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
+using Windows.Storage.Pickers;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels;
 
@@ -108,6 +111,31 @@ public sealed partial class GameProfileCard : SettingsCard
                 }
                 break;
         }
+    }
+
+    private async void ExportProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = ViewModel ?? DataContext as GameProfileListItemViewModel;
+        if (vm is null)
+        {
+            return;
+        }
+
+        var savePicker = new FileSavePicker();
+        var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        WinRT.Interop.InitializeWithWindow.Initialize(savePicker, hWnd);
+
+        savePicker.SuggestedStartLocation = PickerLocationId.Downloads;
+        savePicker.FileTypeChoices.Add(GameProfilePackage.PackageFilterName, [GameProfilePackage.PackageExtension]);
+        savePicker.SuggestedFileName = vm.DisplayName;
+
+        var file = await savePicker.PickSaveFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        await vm.ExportProfileAsync(file.Path);
     }
 
     private void DeleteProfile_Click(object sender, RoutedEventArgs e)
