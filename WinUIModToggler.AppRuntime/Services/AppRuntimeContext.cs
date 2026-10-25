@@ -104,6 +104,59 @@ public sealed class AppRuntimeContext
         return profile;
     }
 
+    public void DeleteGameProfile(string profileId)
+    {
+        var targetProfile = _gameProfiles.Value.FirstOrDefault(p => p.Settings.ProfileId == profileId);
+        if (targetProfile == null)
+        {
+            return;
+        }
+
+        var updatedProfiles = _gameProfiles.Value
+            .Where(p => p.Settings.ProfileId != profileId)
+            .ToList();
+
+        if (_selectedGameProfile.Value?.Settings.ProfileId == profileId)
+        {
+            var nextProfile = updatedProfiles.FirstOrDefault(p => p.Settings.IsProfileEnabled);
+            if (nextProfile != null)
+            {
+                SelectGameProfile(nextProfile);
+            }
+            else
+            {
+                ClearSelectedGame();
+            }
+        }
+
+        if (Directory.Exists(targetProfile.ProfileFolderPath))
+        {
+            DeleteDirectoryWithRetry(targetProfile.ProfileFolderPath);
+        }
+
+        _gameProfiles.OnNext(updatedProfiles);
+    }
+
+    private static void DeleteDirectoryWithRetry(string directoryPath)
+    {
+        const int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(directoryPath))
+                {
+                    Directory.Delete(directoryPath, recursive: true);
+                }
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && attempt < maxAttempts)
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
+
     private static string ToSafeFolderName(string name)
     {
         var invalidChars = Path.GetInvalidFileNameChars();
@@ -187,6 +240,8 @@ public sealed class AppRuntimeContext
     public void ClearSelectedGame()
     {
         _selectedGameProfile.OnNext(null);
+        SetActiveWatcher(null);
+        ReloadMods(null);
     }
 
     // ===========================================================================

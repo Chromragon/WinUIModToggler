@@ -43,7 +43,7 @@
 
                 <MenuFlyoutSeparator />
 
-                <MenuFlyoutItem Text="Delete Profile">
+                <MenuFlyoutItem Click="DeleteProfile_Click" Text="Delete Profile">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE74D;" />
                     </MenuFlyoutItem.Icon>

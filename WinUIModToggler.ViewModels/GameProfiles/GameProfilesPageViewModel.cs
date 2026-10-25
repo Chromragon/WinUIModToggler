@@ -107,7 +107,9 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
                 profile.Settings.ProfileId,
                 profile.Settings.DisplayName,
                 _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
-                profile.Settings.IsProfileEnabled));
+                profile.Settings.IsProfileEnabled,
+                profile.ProfileFolderPath,
+                DeleteGameProfile));
         }
 
         LoadingState = LoadingState.Success;
@@ -125,9 +127,22 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
                 profile.Settings.ProfileId,
                 profile.Settings.DisplayName,
                 _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
-                profile.Settings.IsProfileEnabled);
+                profile.Settings.IsProfileEnabled,
+                profile.ProfileFolderPath,
+                DeleteGameProfile);
 
         return item;
+    }
+
+    public void DeleteGameProfile(string profileId)
+    {
+        _runtime.DeleteGameProfile(profileId);
+
+        var item = _allGameProfiles.FirstOrDefault(p => p.ProfileId == profileId);
+        if (item is not null)
+        {
+            _allGameProfiles.Remove(item);
+        }
     }
 }
 

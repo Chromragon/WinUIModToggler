@@ -1,4 +1,4 @@
-﻿namespace WinUIModToggler.ViewModels;
+namespace WinUIModToggler.ViewModels;
 
 public sealed class GameProfileListItemViewModel
 {
@@ -9,6 +9,12 @@ public sealed class GameProfileListItemViewModel
     public string DisplayName { get; }
     public string? IconPath { get; }
     public bool IsEnabled { get; }
+    public string? ProfileFolderPath { get; }
+
+    // ==========================================
+    // ⚡ Actions
+    // ==========================================
+    public Action DeleteProfile { get; }
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -17,11 +23,15 @@ public sealed class GameProfileListItemViewModel
         string profileId,
         string displayName,
         string? iconPath,
-        bool isEnabled)
+        bool isEnabled,
+        string? profileFolderPath = null,
+        Action<string>? deleteProfile = null)
     {
         ProfileId = profileId;
         DisplayName = displayName;
         IconPath = iconPath;
         IsEnabled = isEnabled;
+        ProfileFolderPath = profileFolderPath;
+        DeleteProfile = () => deleteProfile?.Invoke(ProfileId);
     }
 }

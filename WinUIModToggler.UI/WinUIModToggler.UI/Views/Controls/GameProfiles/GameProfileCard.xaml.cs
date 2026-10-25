@@ -1,6 +1,9 @@
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Documents;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels;
 
@@ -105,5 +108,82 @@ public sealed partial class GameProfileCard : SettingsCard
                 }
                 break;
         }
+    }
+
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmationFlyout = new Flyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedRight
+        };
+
+        confirmationFlyout.Content = CreateDeleteConfirmationContent(confirmationFlyout);
+        confirmationFlyout.ShowAt(OptionsButton);
+    }
+
+    private FrameworkElement CreateDeleteConfirmationContent(Flyout confirmationFlyout)
+    {
+        var panel = new StackPanel
+        {
+            Spacing = 12,
+            Style = (Style)Application.Current.Resources[
+                "SettingsFlyoutStackPanelStyle"]
+        };
+
+        var title = new TextBlock
+        {
+            Text = "Delete this game profile?",
+            Style = (Style)Application.Current.Resources[
+                "SubtitleTextBlockStyle"]
+        };
+
+        var description = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources[
+                "BodyTextBlockStyle"]
+        };
+
+        description.Inlines.Add(new Run
+        {
+            Text = "Are you sure you want to delete "
+        });
+
+        description.Inlines.Add(new Run
+        {
+            Text = ViewModel?.DisplayName ?? DisplayName.Text,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        description.Inlines.Add(new Run
+        {
+            Text =
+                "? This permanently removes the game profile, its namespace configurations, and assets."
+        });
+
+        var confirmButton = new Button
+        {
+            Content = "Yes, Delete Profile",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Style = (Style)Application.Current.Resources[
+                "AccentButtonStyle"]
+        };
+
+        confirmButton.Click += (_, _) =>
+        {
+            confirmationFlyout.Hide();
+            var vm = ViewModel ?? DataContext as GameProfileListItemViewModel;
+            if (vm is not null)
+            {
+                _gameIconCacheService.InvalidateGameProfile(vm.ProfileFolderPath);
+                vm.DeleteProfile();
+            }
+        };
+
+        panel.Children.Add(title);
+        panel.Children.Add(description);
+        panel.Children.Add(confirmButton);
+
+        return panel;
     }
 }
