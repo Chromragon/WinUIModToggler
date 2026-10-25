@@ -39,7 +39,7 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
     // ==========================================
     // 🧪 Validation & Form Infrastructure
     // ==========================================
-    public FormGroup<CreateGameProfileFields, Unit> CreateGameProfileForm { get; }
+    public FormGroup<CreateGameProfileFields, GameProfileListItemViewModel> CreateGameProfileForm { get; }
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -73,10 +73,7 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
         CreateGameProfileForm = FormGroup
             .Create(fields)
             .OnSubmit(f =>
-            {
-                CreateGameProfile(f.DisplayName.Value);
-                return Task.CompletedTask;
-            })
+                Task.FromResult(CreateGameProfile(f.DisplayName.Value)))
             .ResetOnSubmit()
             .Build();
 
@@ -91,10 +88,21 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
     // ==========================================
     private void ProjectGameProfiles(List<GameProfile> profiles)
     {
-        _allGameProfiles.Clear();
+        for (int i = _allGameProfiles.Count - 1; i >= 0; i--)
+        {
+            if (!profiles.Any(p => p.Settings.ProfileId == _allGameProfiles[i].ProfileId))
+            {
+                _allGameProfiles.RemoveAt(i);
+            }
+        }
 
         foreach (var profile in profiles)
         {
+            if (_allGameProfiles.Any(p => p.ProfileId == profile.Settings.ProfileId))
+            {
+                continue;
+            }
+
             _allGameProfiles.Add(new GameProfileListItemViewModel(
                 profile.Settings.ProfileId,
                 profile.Settings.DisplayName,
@@ -108,9 +116,18 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
     // ==========================================
     // ⚡ Actions
     // ==========================================
-    public void CreateGameProfile(string displayName)
+    public GameProfileListItemViewModel CreateGameProfile(string displayName)
     {
-        // Placeholder: Game profile creation functionality is not yet implemented
+        var profile = _runtime.CreateGameProfile(displayName);
+
+        var item = _allGameProfiles.FirstOrDefault(p => p.ProfileId == profile.Settings.ProfileId)
+            ?? new GameProfileListItemViewModel(
+                profile.Settings.ProfileId,
+                profile.Settings.DisplayName,
+                _runtime.GetGameProfileIconPath(profile.Settings.ProfileId),
+                profile.Settings.IsProfileEnabled);
+
+        return item;
     }
 }
 

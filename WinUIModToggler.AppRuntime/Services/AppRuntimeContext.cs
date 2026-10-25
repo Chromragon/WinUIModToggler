@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
@@ -52,6 +52,65 @@ public sealed class AppRuntimeContext
     }
 
     public IReadOnlyDictionary<string, CardStyle> GetCardStyles() => CardStylesLoader.Load();
+
+    public GameProfile CreateGameProfile(string displayName)
+    {
+        var cleanedName = displayName.Trim();
+
+        // 1. Generate unique profileId via SlugHelper
+        var profileId = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedId => !_gameProfiles.Value.Any(p =>
+                string.Equals(p.Settings.ProfileId, proposedId, StringComparison.OrdinalIgnoreCase)));
+
+        // 2. Generate safe folder name
+        var safeFolderName = ToSafeFolderName(cleanedName);
+        var baseFolderPath = Path.Combine(UserWorkspaceStorage.GamesFolderPath, safeFolderName);
+        var profileFolderPath = baseFolderPath;
+        int folderCounter = 1;
+        while (Directory.Exists(profileFolderPath))
+        {
+            profileFolderPath = $"{baseFolderPath}_{folderCounter++}";
+        }
+
+        Directory.CreateDirectory(profileFolderPath);
+        Directory.CreateDirectory(Path.Combine(profileFolderPath, "Assets"));
+        Directory.CreateDirectory(Path.Combine(profileFolderPath, "Namespaces"));
+
+        var settings = new GameProfileSettings
+        {
+            ProfileId = profileId,
+            DisplayName = cleanedName,
+            DisabledFolderPrefix = "DISABLED ",
+            ModsFolderPath = string.Empty,
+            IsProfileEnabled = false,
+            SelectedCardStyleId = "zzz-basic",
+            PrimaryNamespaceRoutingKeyword = string.Empty
+        };
+
+        var profile = new GameProfile
+        {
+            ProfileFolderPath = profileFolderPath,
+            Settings = settings,
+            Namespaces = []
+        };
+
+        SaveProfileToDisk(profile);
+
+        var updatedProfiles = _gameProfiles.Value.ToList();
+        updatedProfiles.Add(profile);
+        _gameProfiles.OnNext(updatedProfiles);
+
+        return profile;
+    }
+
+    private static string ToSafeFolderName(string name)
+    {
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var sanitized = string.Concat(name.Select(c => invalidChars.Contains(c) ? ' ' : c));
+        sanitized = System.Text.RegularExpressions.Regex.Replace(sanitized, @"\s+", " ").Trim();
+        return string.IsNullOrWhiteSpace(sanitized) ? "New Game Profile" : sanitized;
+    }
 
     public GameProfile GetGameProfile(string profileId)
     {

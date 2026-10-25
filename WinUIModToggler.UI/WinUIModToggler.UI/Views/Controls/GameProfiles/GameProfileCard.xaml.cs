@@ -4,41 +4,92 @@ using Microsoft.UI.Xaml;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels;
 
-namespace WinUIModToggler.UI.Views.Controls.GameProfiles
-{
-    public sealed partial class GameProfileCard : SettingsCard
-    {
-        private readonly GameIconCacheService _gameIconCacheService;
-        
-        public GameProfileCard()
-        {
-            _gameIconCacheService = App.Services.GetRequiredService<GameIconCacheService>();
+namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-            InitializeComponent();
+public sealed partial class GameProfileCard : SettingsCard
+{
+    private readonly GameIconCacheService _gameIconCacheService;
+
+    public static readonly DependencyProperty ViewModelProperty =
+        DependencyProperty.Register(
+            nameof(ViewModel),
+            typeof(GameProfileListItemViewModel),
+            typeof(GameProfileCard),
+            new PropertyMetadata(null, OnViewModelChanged));
+
+    public GameProfileListItemViewModel? ViewModel
+    {
+        get => (GameProfileListItemViewModel?)GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
+
+    private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is GameProfileCard card && e.NewValue is GameProfileListItemViewModel vm)
+        {
+            card.BindViewModel(vm);
+        }
+    }
+
+    public GameProfileCard()
+    {
+        _gameIconCacheService = App.Services.GetRequiredService<GameIconCacheService>();
+
+        InitializeComponent();
+
+        DataContextChanged += (s, e) =>
+        {
+            if (e.NewValue is GameProfileListItemViewModel vm)
+            {
+                BindViewModel(vm);
+            }
+        };
+    }
+
+    private void BindViewModel(GameProfileListItemViewModel viewModel)
+    {
+        DisplayName.Text = viewModel.DisplayName;
+
+        if (string.IsNullOrEmpty(viewModel.IconPath))
+        {
+            GameIcon.Visibility = Visibility.Collapsed;
+            return;
         }
 
-        public void UpdateProperties(GameProfileListItemViewModel viewModel, uint phase)
+        var imageResource =
+           _gameIconCacheService.Get(viewModel.IconPath, GameIconSize.ProfileCard);
+
+        if (imageResource is not null)
         {
-            switch (phase)
+            GameIcon.Source = imageResource.Image;
+
+            imageResource.InvokeWhenLoaded(() =>
             {
-                case 0:
-                    // Phase 0: Reset recycled UI state before new data is applied.
-                    // Hide the previous icon immediately to prevent visual ghosts,
-                    // but keep the existing Source to avoid unnecessary image churn.
-                    DisplayName.Text = string.Empty;
-                    GameIcon.Visibility = Visibility.Collapsed;
-                    break;
+                GameIcon.Visibility = Visibility.Visible;
+            });
+        }
+        else
+        {
+            GameIcon.Visibility = Visibility.Collapsed;
+        }
+    }
 
-                case 1:
-                    // Phase 1: Apply lightweight textual content.
-                    // Text renders immediately while heavier visual content continues loading.
-                    DisplayName.Text = viewModel.DisplayName;
-                    break;
+    public void UpdateProperties(GameProfileListItemViewModel viewModel, uint phase)
+    {
+        switch (phase)
+        {
+            case 0:
+                DisplayName.Text = string.Empty;
+                GameIcon.Visibility = Visibility.Collapsed;
+                break;
 
-                case 2:
-                    // Phase 2: Attach the cached image resource.
-                    // This only swaps an existing BitmapImage reference — no disk I/O or decoding
-                    // occurs here. Reveal the image once WinUI reports it is ready.
+            case 1:
+                DisplayName.Text = viewModel.DisplayName;
+                break;
+
+            case 2:
+                if (!string.IsNullOrEmpty(viewModel.IconPath))
+                {
                     var imageResource =
                        _gameIconCacheService.Get(viewModel.IconPath, GameIconSize.ProfileCard);
 
@@ -51,8 +102,8 @@ namespace WinUIModToggler.UI.Views.Controls.GameProfiles
                             GameIcon.Visibility = Visibility.Visible;
                         });
                     }
-                    break;
-            }
+                }
+                break;
         }
     }
 }

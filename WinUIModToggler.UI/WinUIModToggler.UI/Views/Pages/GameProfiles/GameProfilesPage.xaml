@@ -13,27 +13,21 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <toolkitControls:SwitchPresenter
-            Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
-            TargetType="uiPrimitivesModels:LoadingState">
+        <ScrollViewer>
+            <Grid Padding="24,16,24,24">
+                <toolkitControls:SwitchPresenter
+                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
+                    TargetType="uiPrimitivesModels:LoadingState">
 
-            <toolkitControls:Case Value="Success">
-                <ListView
-                    x:Name="GameProfilesList"
-                    Padding="24,16,24,24"
-                    ItemsSource="{x:Bind ViewModel.GameProfiles, Mode=OneWay}"
-                    SelectionMode="None"
-                    IsItemClickEnabled="False"
-                    HorizontalAlignment="Stretch"
-                    ShowsScrollingPlaceholders="False"
-                    ContainerContentChanging="GameProfilesList_ContainerContentChanging">
-
-                    <ListView.Header>
+                    <toolkitControls:Case Value="Success">
                         <StackPanel
                             MaxWidth="1064"
                             HorizontalAlignment="Stretch"
-                            Spacing="12"
-                            Margin="0,0,0,4">
+                            Spacing="4">
+
+                            <StackPanel.ChildrenTransitions>
+                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                            </StackPanel.ChildrenTransitions>
 
                             <toolkitControls:SettingsExpander
                                 Header="Add Game Profile"
@@ -143,27 +137,35 @@
 
                                 </toolkitControls:SettingsExpander.Items>
                             </toolkitControls:SettingsExpander>
+
+                            <!-- Game Profiles List -->
+                            <ItemsControl
+                                x:Name="GameProfilesControl"
+                                ItemsSource="{x:Bind ViewModel.GameProfiles, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="4">
+                                            <StackPanel.ChildrenTransitions>
+                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                                            </StackPanel.ChildrenTransitions>
+                                        </StackPanel>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:GameProfileListItemViewModel">
+                                        <gameProfilesControls:GameProfileCard
+                                            ViewModel="{x:Bind}"
+                                            IsClickEnabled="True" 
+                                            Click="GameProfileCard_Click" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
                         </StackPanel>
-                    </ListView.Header>
-
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="MaxWidth" Value="1064" />
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Margin" Value="0,0,0,4" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
-
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="viewModels:GameProfileListItemViewModel">
-                            <gameProfilesControls:GameProfileCard
-                                IsClickEnabled="True" 
-                                Click="GameProfileCard_Click" />
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </toolkitControls:Case>
-        </toolkitControls:SwitchPresenter>
+                    </toolkitControls:Case>
+                </toolkitControls:SwitchPresenter>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </Page>
