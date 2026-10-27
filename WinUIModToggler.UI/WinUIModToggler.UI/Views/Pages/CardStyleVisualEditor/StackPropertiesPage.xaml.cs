@@ -1,23 +1,13 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.ViewModels.CardStyleEditor.Pages;
 
 namespace WinUIModToggler.UI.Views.Pages.Main.CardStyleVisualEditor;
 
 public sealed partial class StackPropertiesPage : Page
 {
-    public StackElementModel Element { get; private set; } = null!;
-
-    public int SelectedOrientationIndex
-    {
-        get => Element?.Orientation == StackOrientation.Horizontal ? 1 : 0;
-        set
-        {
-            if (Element != null)
-            {
-                Element.Orientation = value == 1 ? StackOrientation.Horizontal : StackOrientation.Vertical;
-            }
-        }
-    }
+    public StackPropertiesPageViewModel ViewModel { get; private set; } = null!;
 
     public StackPropertiesPage()
     {
@@ -27,9 +17,9 @@ public sealed partial class StackPropertiesPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (e.Parameter is StackElementModel stackModel)
+        if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardStackElement stackModel } args)
         {
-            Element = stackModel;
+            ViewModel = new StackPropertiesPageViewModel(stackModel, args.OnElementChanged);
         }
     }
 }

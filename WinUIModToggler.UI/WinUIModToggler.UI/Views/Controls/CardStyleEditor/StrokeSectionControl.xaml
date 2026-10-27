@@ -1,0 +1,89 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardStyleEditor.StrokeSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="10">
+        <TextBlock
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <Grid ColumnSpacing="8" RowSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <NumberBox
+                Grid.Row="0"
+                Grid.Column="0"
+                Header="Top Left Radius"
+                Value="{x:Bind ViewModel.CornerTopLeft, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="100"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+
+            <NumberBox
+                Grid.Row="0"
+                Grid.Column="1"
+                Header="Top Right Radius"
+                Value="{x:Bind ViewModel.CornerTopRight, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="100"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+
+            <NumberBox
+                Grid.Row="1"
+                Grid.Column="0"
+                Header="Bottom Left Radius"
+                Value="{x:Bind ViewModel.CornerBottomLeft, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="100"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+
+            <NumberBox
+                Grid.Row="1"
+                Grid.Column="1"
+                Header="Bottom Right Radius"
+                Value="{x:Bind ViewModel.CornerBottomRight, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="100"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+        </Grid>
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="108" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <NumberBox
+                Grid.Column="0"
+                Header="Stroke Width"
+                Value="{x:Bind ViewModel.BorderThickness, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="30"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+
+            <TextBox
+                Grid.Column="1"
+                Header="Stroke Color (Hex)"
+                Text="{x:Bind ViewModel.BorderColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                PlaceholderText="#FF525C75" />
+        </Grid>
+
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

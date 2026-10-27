@@ -17,6 +17,7 @@ public sealed class GameProfileSettings
     public string ModsFolderPath { get; set; } = string.Empty;
     public bool IsProfileEnabled { get; set; } = false;
     public string SelectedCardStyleId { get; set; } = string.Empty;
+    public string SelectedCardStyle2Id { get; set; } = "default";
     public string PrimaryNamespaceRoutingKeyword { get; set; } = string.Empty;
 }
 

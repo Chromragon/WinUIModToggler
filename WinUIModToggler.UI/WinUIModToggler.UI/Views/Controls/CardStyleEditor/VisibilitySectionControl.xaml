@@ -1,0 +1,24 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardStyleEditor.VisibilitySectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="10">
+        <TextBlock
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <ComboBox
+            Header="Condition"
+            HorizontalAlignment="Stretch"
+            SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
+            <ComboBoxItem Content="Always Show" />
+            <ComboBoxItem Content="No Card Preview" />
+        </ComboBox>
+
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

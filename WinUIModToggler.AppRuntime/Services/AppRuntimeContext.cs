@@ -54,6 +54,38 @@ public sealed class AppRuntimeContext
 
     public IReadOnlyDictionary<string, CardStyle> GetCardStyles() => CardStylesLoader.Load();
 
+    public IReadOnlyDictionary<string, CardStyle2> GetCardStyles2() => CardStyle2Storage.LoadAll();
+
+    public CardStyle2 LoadDefaultCardStyle2() => CardStyle2Storage.LoadDefaultOrFirst();
+
+    public void SaveCardStyle2(CardStyle2 style) => CardStyle2Storage.Save(style);
+
+    public void ImportCardStyle2Asset(CardStyle2 style, string sourceFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(style.FolderPath) || !File.Exists(sourceFilePath))
+            return;
+
+        string assetsDir = Path.Combine(style.FolderPath, "Assets");
+        Directory.CreateDirectory(assetsDir);
+
+        string destPath = Path.Combine(assetsDir, Path.GetFileName(sourceFilePath));
+        File.Copy(sourceFilePath, destPath, overwrite: true);
+        CardStyle2Storage.RefreshAssetsMetadata(style);
+    }
+
+    public void DeleteCardStyle2Asset(CardStyle2 style, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(style.FolderPath) || string.IsNullOrWhiteSpace(fileName))
+            return;
+
+        string filePath = Path.Combine(style.FolderPath, "Assets", fileName);
+        if (File.Exists(filePath))
+        {
+            File.Delete(filePath);
+        }
+        CardStyle2Storage.RefreshAssetsMetadata(style);
+    }
+
     public GameProfile CreateGameProfile(string displayName)
     {
         var cleanedName = displayName.Trim();

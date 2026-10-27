@@ -14,6 +14,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 [JsonSerializable(typeof(List<NamespaceDefinition>))]
 [JsonSerializable(typeof(List<DimensionDefinition>))]
 [JsonSerializable(typeof(List<SectionDefinition>))]
+[JsonSerializable(typeof(CardStyle2))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }
@@ -182,7 +183,7 @@ internal static class UserWorkspaceStorage
             JsonOptions);
     }
 
-    private static void SaveJson<T>(
+    internal static void SaveJson<T>(
         string path,
         T data)
     {

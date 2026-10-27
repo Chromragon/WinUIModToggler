@@ -4,54 +4,20 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:local="using:WinUIModToggler.UI.Views.Pages.Main"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardStyleEditor"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-        <StackPanel Spacing="16">
-            <!-- Common Info -->
-            <TextBlock Text="Stack Container" Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-            <TextBox 
-                Header="Display Name" 
-                Text="{x:Bind Element.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-            <!-- Orientation -->
-            <RadioButtons Header="Layout Orientation" SelectedIndex="{x:Bind SelectedOrientationIndex, Mode=TwoWay}">
-                <RadioButton Content="Vertical (VStack)" />
-                <RadioButton Content="Horizontal (HStack)" />
-            </RadioButtons>
-
-            <!-- Spacing -->
-            <NumberBox 
-                Header="Item Spacing" 
-                Value="{x:Bind Element.Spacing, Mode=TwoWay}" 
-                Minimum="0" 
-                Maximum="100" 
-                SmallChange="1" 
-                SpinButtonPlacementMode="Compact" />
-
-            <!-- Background Color -->
-            <TextBox 
-                Header="Background Color (Hex)" 
-                Text="{x:Bind Element.BackgroundColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                PlaceholderText="#00000000 or Transparent" />
-
-            <!-- Corner Radius -->
-            <NumberBox 
-                Header="Corner Radius" 
-                Value="{x:Bind Element.CornerRadius, Mode=TwoWay}" 
-                Minimum="0" 
-                Maximum="50" 
-                SmallChange="1" 
-                SpinButtonPlacementMode="Compact" />
-
-            <!-- Visibility -->
-            <ToggleSwitch 
-                Header="Visibility" 
-                IsOn="{x:Bind Element.IsVisible, Mode=TwoWay}" 
-                OnContent="Visible" 
-                OffContent="Hidden" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,8,16">
+        <StackPanel Spacing="14">
+            <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
+            <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
+            <editorControls:AutoLayoutSectionControl ViewModel="{x:Bind ViewModel.AutoLayoutSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.ContentAlignmentSection, Mode=OneWay}" />
+            <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
+            <editorControls:MarginSectionControl ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
+            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.FillSection, Mode=OneWay}" />
+            <editorControls:StrokeSectionControl ViewModel="{x:Bind ViewModel.StrokeSection, Mode=OneWay}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

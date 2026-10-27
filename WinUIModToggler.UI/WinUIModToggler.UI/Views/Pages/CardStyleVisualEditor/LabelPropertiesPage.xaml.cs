@@ -1,11 +1,13 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.ViewModels.CardStyleEditor.Pages;
 
 namespace WinUIModToggler.UI.Views.Pages.Main.CardStyleVisualEditor;
 
 public sealed partial class LabelPropertiesPage : Page
 {
-    public LabelElementModel Element { get; private set; } = null!;
+    public LabelPropertiesPageViewModel ViewModel { get; private set; } = null!;
 
     public LabelPropertiesPage()
     {
@@ -15,9 +17,9 @@ public sealed partial class LabelPropertiesPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (e.Parameter is LabelElementModel labelModel)
+        if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardLabelElement labelModel } args)
         {
-            Element = labelModel;
+            ViewModel = new LabelPropertiesPageViewModel(labelModel, args.Style, args.OnElementChanged);
         }
     }
 }

@@ -1,0 +1,28 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardStyleEditor.EffectsSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="10">
+        <TextBlock
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <ToggleSwitch
+            Header="Drop Shadow"
+            IsOn="{x:Bind ViewModel.ShadowEnabled, Mode=TwoWay}"
+            OnContent="Enabled"
+            OffContent="Disabled" />
+
+        <TextBox
+            Header="Shadow Translation (X, Y, Z)"
+            Visibility="{x:Bind ViewModel.ShadowEnabled, Mode=OneWay}"
+            Text="{x:Bind ViewModel.ShadowTranslation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            PlaceholderText="0, 0, 16" />
+
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

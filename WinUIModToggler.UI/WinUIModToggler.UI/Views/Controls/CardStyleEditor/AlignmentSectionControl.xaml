@@ -1,0 +1,45 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardStyleEditor.AlignmentSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="10">
+        <TextBlock
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox
+                Grid.Column="0"
+                Header="Horizontal"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.HorizontalAlignmentIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Left" />
+                <ComboBoxItem Content="Center" />
+                <ComboBoxItem Content="Right" />
+                <ComboBoxItem Content="Stretch" />
+            </ComboBox>
+
+            <ComboBox
+                Grid.Column="1"
+                Header="Vertical"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.VerticalAlignmentIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Top" />
+                <ComboBoxItem Content="Center" />
+                <ComboBoxItem Content="Bottom" />
+                <ComboBoxItem Content="Stretch" />
+            </ComboBox>
+        </Grid>
+
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

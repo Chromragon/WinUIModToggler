@@ -1,0 +1,97 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardStyleEditor.TypographySectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="10">
+        <TextBlock
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <ComboBox
+            Header="Content Source"
+            HorizontalAlignment="Stretch"
+            SelectedIndex="{x:Bind ViewModel.BindingSourceIndex, Mode=TwoWay}">
+            <ComboBoxItem Content="Literal Text" />
+            <ComboBoxItem Content="Mod Name" />
+            <ComboBoxItem Content="Mod Name (Truncated)" />
+            <ComboBoxItem Content="Target Display Name" />
+            <ComboBoxItem Content="Author" />
+            <ComboBoxItem Content="Namespace" />
+            <ComboBoxItem Content="Version" />
+        </ComboBox>
+
+        <TextBox
+            Header="Literal Text"
+            Visibility="{x:Bind ViewModel.IsLiteralText, Mode=OneWay}"
+            Text="{x:Bind ViewModel.LiteralText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            PlaceholderText="Enter static text..." />
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="96" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox
+                Grid.Column="0"
+                Header="Font Family"
+                HorizontalAlignment="Stretch"
+                IsEditable="True"
+                ItemsSource="{x:Bind ViewModel.AvailableFonts, Mode=OneWay}"
+                Text="{x:Bind ViewModel.FontFamily, Mode=TwoWay}" />
+
+            <NumberBox
+                Grid.Column="1"
+                Header="Size"
+                Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}"
+                Minimum="6"
+                Maximum="96"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+        </Grid>
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <CheckBox
+                Grid.Column="0"
+                Content="Bold"
+                IsChecked="{x:Bind ViewModel.IsBold, Mode=TwoWay}"
+                MinWidth="0" />
+
+            <CheckBox
+                Grid.Column="1"
+                Content="Italic"
+                IsChecked="{x:Bind ViewModel.IsItalic, Mode=TwoWay}"
+                MinWidth="0" />
+        </Grid>
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <CheckBox
+                Grid.Column="0"
+                Content="Ellipsis"
+                IsChecked="{x:Bind ViewModel.EnableCharacterEllipsis, Mode=TwoWay}"
+                MinWidth="0" />
+
+            <CheckBox
+                Grid.Column="1"
+                Content="Scale to Fit"
+                IsChecked="{x:Bind ViewModel.ScaleToFit, Mode=TwoWay}"
+                MinWidth="0" />
+        </Grid>
+
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

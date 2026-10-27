@@ -4,49 +4,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:local="using:WinUIModToggler.UI.Views.Pages.Main"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardStyleEditor"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-        <StackPanel Spacing="16">
-            <TextBlock Text="Text Label" Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-            <TextBox 
-                Header="Display Name" 
-                Text="{x:Bind Element.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-            <TextBox 
-                Header="Text Template" 
-                Text="{x:Bind Element.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                PlaceholderText="e.g. {ModName}" />
-
-            <NumberBox 
-                Header="Font Size" 
-                Value="{x:Bind Element.FontSize, Mode=TwoWay}" 
-                Minimum="8" 
-                Maximum="72" 
-                SmallChange="1" 
-                SpinButtonPlacementMode="Compact" />
-
-            <TextBox 
-                Header="Text Color (Hex)" 
-                Text="{x:Bind Element.TextColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                PlaceholderText="#FFFFFF" />
-
-            <StackPanel Orientation="Horizontal" Spacing="24">
-                <CheckBox Content="Bold" IsChecked="{x:Bind Element.IsBold, Mode=TwoWay}" />
-                <CheckBox Content="Italic" IsChecked="{x:Bind Element.IsItalic, Mode=TwoWay}" />
-            </StackPanel>
-
-            <ToggleSwitch 
-                Header="Ellipsis Truncation" 
-                IsOn="{x:Bind Element.EnableCharacterEllipsis, Mode=TwoWay}" />
-
-            <ToggleSwitch 
-                Header="Visibility" 
-                IsOn="{x:Bind Element.IsVisible, Mode=TwoWay}" 
-                OnContent="Visible" 
-                OffContent="Hidden" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,8,16">
+        <StackPanel Spacing="14">
+            <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
+            <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
+            <editorControls:TypographySectionControl ViewModel="{x:Bind ViewModel.TypographySection, Mode=OneWay}" />
+            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.ForegroundSection, Mode=OneWay}" />
+            <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
+            <editorControls:MarginSectionControl ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

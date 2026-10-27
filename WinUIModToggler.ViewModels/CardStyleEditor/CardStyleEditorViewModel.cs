@@ -1,0 +1,246 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.AppRuntime.Services;
+
+namespace WinUIModToggler.ViewModels.CardStyleEditor;
+
+public sealed partial class CardStyleEditorViewModel : ObservableObject
+{
+    private readonly AppRuntimeContext _runtime;
+
+    public CardStyle2 CurrentStyle { get; private set; } = null!;
+
+    public ObservableCollection<CardLayerTreeItemViewModel> RootNodes { get; } = [];
+    public ObservableCollection<CardAssetItemViewModel> Assets { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasUnsavedChanges { get; set; }
+
+    [ObservableProperty]
+    public partial string StyleDisplayName { get; set; } = "Default";
+
+    public event Action? StyleChanged;
+
+    public CardStyleEditorViewModel(AppRuntimeContext runtime)
+    {
+        _runtime = runtime;
+        LoadStyle();
+    }
+
+    public void LoadStyle()
+    {
+        CurrentStyle = _runtime.LoadDefaultCardStyle2();
+        StyleDisplayName = CurrentStyle.DisplayName;
+
+        RootNodes.Clear();
+        RootNodes.Add(new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified));
+
+        RefreshAssetsList();
+        HasUnsavedChanges = false;
+    }
+
+    public void SaveStyle()
+    {
+        _runtime.SaveCardStyle2(CurrentStyle);
+        HasUnsavedChanges = false;
+    }
+
+    public void NotifyElementModified()
+    {
+        if (RootNodes.Count > 0)
+        {
+            RefreshTreeNodesRecursive(RootNodes[0]);
+        }
+
+        HasUnsavedChanges = true;
+        StyleChanged?.Invoke();
+    }
+
+    private static void RefreshTreeNodesRecursive(CardLayerTreeItemViewModel node)
+    {
+        node.RefreshMetadataFromModel();
+        foreach (var child in node.Children)
+        {
+            RefreshTreeNodesRecursive(child);
+        }
+    }
+
+    public CardLayerTreeItemViewModel AddChildElement(
+        CardLayerTreeItemViewModel targetContainer,
+        CardElementType elementType)
+    {
+        CardLayerTreeItemViewModel parentNode = targetContainer.Model.CanHaveChildren
+            ? targetContainer
+            : (targetContainer.Parent ?? RootNodes[0]);
+
+        CardElementDefinition newModel = elementType switch
+        {
+            CardElementType.HStack => new CardStackElement(CardStackOrientation.Horizontal),
+            CardElementType.VStack => new CardStackElement(CardStackOrientation.Vertical),
+            CardElementType.Label => new CardLabelElement
+            {
+                DisplayName = "Text Label",
+                BindingSource = CardLabelBindingSource.LiteralText,
+                LiteralText = "New Label"
+            },
+            CardElementType.Image => new CardImageElement(),
+            CardElementType.Icon => new CardIconElement(),
+            _ => new CardLabelElement()
+        };
+
+        parentNode.Model.Children.Add(newModel);
+
+        var newTreeVm = new CardLayerTreeItemViewModel(newModel, NotifyElementModified, parentNode);
+        parentNode.Children.Add(newTreeVm);
+        parentNode.IsExpanded = true;
+
+        NotifyElementModified();
+        return newTreeVm;
+    }
+
+    public CardLayerTreeItemViewModel? DuplicateElement(CardLayerTreeItemViewModel node)
+    {
+        if (node.IsRoot || node.Model.IsSystemElement)
+            return null;
+
+        var parentNode = node.Parent ?? RootNodes[0];
+        var clonedModel = node.Model.DeepClone(generateNewIds: true);
+
+        int existingIndex = parentNode.Children.IndexOf(node);
+        int insertIndex = existingIndex >= 0 ? existingIndex + 1 : parentNode.Children.Count;
+
+        if (insertIndex <= parentNode.Model.Children.Count)
+            parentNode.Model.Children.Insert(insertIndex, clonedModel);
+        else
+            parentNode.Model.Children.Add(clonedModel);
+
+        var clonedTreeVm = new CardLayerTreeItemViewModel(clonedModel, NotifyElementModified, parentNode);
+        if (insertIndex <= parentNode.Children.Count)
+            parentNode.Children.Insert(insertIndex, clonedTreeVm);
+        else
+            parentNode.Children.Add(clonedTreeVm);
+
+        NotifyElementModified();
+        return clonedTreeVm;
+    }
+
+    public void DeleteElement(CardLayerTreeItemViewModel node)
+    {
+        if (node.IsRoot || node.Model.IsSystemElement)
+            return;
+
+        var parentNode = node.Parent ?? RootNodes[0];
+        parentNode.Model.Children.Remove(node.Model);
+        parentNode.Children.Remove(node);
+
+        NotifyElementModified();
+    }
+
+    /// <summary>
+    /// Enforces that Root stays the sole top-level node and that leaf elements do not retain dropped children,
+    /// then synchronizes the TreeView hierarchy back into the semantic CardStyle2 domain model.
+    /// </summary>
+    public void EnforceAndSyncTreeHierarchy()
+    {
+        if (RootNodes.Count == 0)
+            return;
+
+        // 1. Find the true Root node
+        var rootNode = RootNodes.FirstOrDefault(n => n.IsRoot);
+        if (rootNode is null)
+            return;
+
+        // 2. If any nodes were dropped at the top level (above or below Root), move them inside Root
+        if (RootNodes.Count > 1)
+        {
+            var strayTopNodes = RootNodes.Where(n => !ReferenceEquals(n, rootNode)).ToList();
+            int rootIndex = RootNodes.IndexOf(rootNode);
+
+            foreach (var stray in strayTopNodes)
+            {
+                int strayIndex = RootNodes.IndexOf(stray);
+                RootNodes.Remove(stray);
+                stray.Parent = rootNode;
+
+                // If dropped above root, place at start of root's children; otherwise at end
+                if (strayIndex < rootIndex)
+                {
+                    rootNode.Children.Insert(0, stray);
+                }
+                else
+                {
+                    rootNode.Children.Add(stray);
+                }
+            }
+        }
+
+        // 3. Enforce that leaf nodes (CanHaveChildren == false) cannot hold children
+        NormalizeNodeChildrenRecursive(rootNode);
+
+        // 4. Synchronize underlying semantic model Children lists from the TreeView hierarchy
+        SyncModelChildrenRecursive(rootNode);
+
+        HasUnsavedChanges = true;
+        StyleChanged?.Invoke();
+    }
+
+    private static void NormalizeNodeChildrenRecursive(CardLayerTreeItemViewModel parent)
+    {
+        for (int i = 0; i < parent.Children.Count; i++)
+        {
+            var child = parent.Children[i];
+            child.Parent = parent;
+
+            if (!child.Model.CanHaveChildren && child.Children.Count > 0)
+            {
+                // Move any accidentally dropped grandchildren out to become siblings after 'child'
+                var misplaced = child.Children.ToList();
+                child.Children.Clear();
+
+                int insertPos = i + 1;
+                foreach (var item in misplaced)
+                {
+                    item.Parent = parent;
+                    parent.Children.Insert(insertPos++, item);
+                }
+            }
+
+            NormalizeNodeChildrenRecursive(child);
+        }
+    }
+
+    private static void SyncModelChildrenRecursive(CardLayerTreeItemViewModel node)
+    {
+        node.Model.Children.Clear();
+        foreach (var childVm in node.Children)
+        {
+            childVm.Parent = node;
+            node.Model.Children.Add(childVm.Model);
+            SyncModelChildrenRecursive(childVm);
+        }
+    }
+
+    public void ImportAsset(string filePath)
+    {
+        _runtime.ImportCardStyle2Asset(CurrentStyle, filePath);
+        RefreshAssetsList();
+        StyleChanged?.Invoke();
+    }
+
+    public void DeleteAsset(string fileName)
+    {
+        _runtime.DeleteCardStyle2Asset(CurrentStyle, fileName);
+        RefreshAssetsList();
+        StyleChanged?.Invoke();
+    }
+
+    private void RefreshAssetsList()
+    {
+        Assets.Clear();
+        foreach (var file in CurrentStyle.AssetFiles)
+        {
+            Assets.Add(new CardAssetItemViewModel(file, DeleteAsset));
+        }
+    }
+}

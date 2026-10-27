@@ -6,6 +6,7 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels;
+using WinUIModToggler.ViewModels.CardStyleEditor;
 using WinUIModToggler.ViewModels.GameProfiles;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -60,6 +61,7 @@ namespace WinUIModToggler.UI
             services.AddTransient<NamespacesPageViewModel>();
             services.AddTransient<NamespaceDetailsPageViewModel>();
             services.AddTransient<SectionDetailsPageViewModel>();
+            services.AddSingleton<CardStyleEditorViewModel>();
             //services.AddTransient<DimensionsPageViewModel>();
             //services.AddTransient<CharactersPageViewModel>();
             //services.AddTransient<CharacterDetailsPageViewModel>();

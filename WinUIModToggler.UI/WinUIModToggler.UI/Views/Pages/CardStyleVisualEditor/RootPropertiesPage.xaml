@@ -4,62 +4,17 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:local="using:WinUIModToggler.UI.Views.Pages.Main"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardStyleEditor"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-        <StackPanel Spacing="16">
-            <TextBlock Text="Card Canvas Settings" Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <NumberBox 
-                    Grid.Column="0" 
-                    Header="Card Width" 
-                    Value="{x:Bind Element.CardWidth, Mode=TwoWay}" 
-                    Minimum="120" 
-                    Maximum="600" 
-                    SmallChange="10" 
-                    SpinButtonPlacementMode="Compact" />
-
-                <NumberBox 
-                    Grid.Column="1" 
-                    Header="Card Height" 
-                    Value="{x:Bind Element.CardHeight, Mode=TwoWay}" 
-                    Minimum="160" 
-                    Maximum="800" 
-                    SmallChange="10" 
-                    SpinButtonPlacementMode="Compact" />
-            </Grid>
-
-            <NumberBox 
-                Header="Corner Radius" 
-                Value="{x:Bind Element.CornerRadius, Mode=TwoWay}" 
-                Minimum="0" 
-                Maximum="40" 
-                SmallChange="1" 
-                SpinButtonPlacementMode="Compact" />
-
-            <NumberBox 
-                Header="Border Thickness" 
-                Value="{x:Bind Element.BorderThickness, Mode=TwoWay}" 
-                Minimum="0" 
-                Maximum="10" 
-                SmallChange="1" 
-                SpinButtonPlacementMode="Compact" />
-
-            <TextBox 
-                Header="Border Brush (Hex)" 
-                Text="{x:Bind Element.BorderBrushHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                PlaceholderText="#1AFFFFFF" />
-
-            <ToggleSwitch 
-                Header="Elevation Shadow" 
-                IsOn="{x:Bind Element.ShadowEnabled, Mode=TwoWay}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,8,16">
+        <StackPanel Spacing="14">
+            <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.ContentAlignmentSection, Mode=OneWay}" />
+            <editorControls:AutoLayoutSectionControl ViewModel="{x:Bind ViewModel.PaddingSection, Mode=OneWay}" />
+            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.FillSection, Mode=OneWay}" />
+            <editorControls:StrokeSectionControl ViewModel="{x:Bind ViewModel.StrokeSection, Mode=OneWay}" />
+            <editorControls:EffectsSectionControl ViewModel="{x:Bind ViewModel.EffectsSection, Mode=OneWay}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

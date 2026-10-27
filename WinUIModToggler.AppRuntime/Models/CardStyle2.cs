@@ -1,0 +1,556 @@
+using System.Text.Json.Serialization;
+
+namespace WinUIModToggler.AppRuntime.Models;
+
+public sealed class CardStyle2
+{
+    public string Id { get; set; } = "default";
+    public string DisplayName { get; set; } = "Default";
+    public CardRootElement Root { get; set; } = new();
+
+    [JsonIgnore]
+    public string FolderPath { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public Dictionary<string, string> Fonts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    [JsonIgnore]
+    public List<string> AssetFiles { get; set; } = [];
+}
+
+public enum CardElementType
+{
+    Root,
+    FlipView,
+    PrevButton,
+    NextButton,
+    ActiveBorder,
+    HStack,
+    VStack,
+    Label,
+    Image,
+    Icon,
+    Placeholder
+}
+
+public enum CardStackOrientation
+{
+    Vertical,
+    Horizontal
+}
+
+public enum CardHorizontalAlignment
+{
+    Left,
+    Center,
+    Right,
+    Stretch
+}
+
+public enum CardVerticalAlignment
+{
+    Top,
+    Center,
+    Bottom,
+    Stretch
+}
+
+public enum CardBrushType
+{
+    None,
+    SolidColor,
+    LinearGradient,
+    ThemeResource,
+    DiagonalStripes
+}
+
+public enum CardVisibilityCondition
+{
+    AlwaysShow,
+    NoCardPreview
+}
+
+public enum CardThemeBrushKey
+{
+    None,
+    CardBackgroundDefault,
+    CardBackgroundSecondary,
+    LayerFillDefault,
+    CardStrokeDefault,
+    DividerStrokeDefault,
+    TextPrimary,
+    TextSecondary,
+    TextDisabled,
+    AccentFillDefault,
+    SolidBackgroundBase
+}
+
+public enum CardLabelBindingSource
+{
+    LiteralText,
+    ModName,
+    ModNameTruncated,
+    TargetDisplayName,
+    Author,
+    Namespace,
+    Version
+}
+
+public sealed class CardSpacingThickness
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Right { get; set; }
+    public double Bottom { get; set; }
+
+    public CardSpacingThickness()
+    {
+    }
+
+    public CardSpacingThickness(double uniform)
+    {
+        Left = Top = Right = Bottom = uniform;
+    }
+
+    public CardSpacingThickness(double left, double top, double right, double bottom)
+    {
+        Left = left;
+        Top = top;
+        Right = right;
+        Bottom = bottom;
+    }
+
+    public CardSpacingThickness Clone() => new(Left, Top, Right, Bottom);
+}
+
+public sealed class CardCornerRadius
+{
+    public double TopLeft { get; set; }
+    public double TopRight { get; set; }
+    public double BottomRight { get; set; }
+    public double BottomLeft { get; set; }
+
+    public CardCornerRadius()
+    {
+    }
+
+    public CardCornerRadius(double uniform)
+    {
+        TopLeft = TopRight = BottomRight = BottomLeft = uniform;
+    }
+
+    public CardCornerRadius(double topLeft, double topRight, double bottomRight, double bottomLeft)
+    {
+        TopLeft = topLeft;
+        TopRight = topRight;
+        BottomRight = bottomRight;
+        BottomLeft = bottomLeft;
+    }
+
+    [JsonIgnore]
+    public double UniformValue
+    {
+        get => TopLeft;
+        set => TopLeft = TopRight = BottomRight = BottomLeft = value;
+    }
+
+    public CardCornerRadius Clone() => new(TopLeft, TopRight, BottomRight, BottomLeft);
+}
+
+public sealed class CardGradientStop
+{
+    public string ColorHex { get; set; } = "#FFFFFFFF";
+    public double Offset { get; set; } = 0.0;
+
+    public CardGradientStop()
+    {
+    }
+
+    public CardGradientStop(string colorHex, double offset)
+    {
+        ColorHex = colorHex;
+        Offset = offset;
+    }
+
+    public CardGradientStop Clone() => new(ColorHex, Offset);
+}
+
+public sealed class CardBrushDefinition
+{
+    public CardBrushType Type { get; set; } = CardBrushType.None;
+    public string SolidColorHex { get; set; } = "#FFFFFFFF";
+    public CardThemeBrushKey ThemeKey { get; set; } = CardThemeBrushKey.CardBackgroundDefault;
+    public double StartX { get; set; } = 0.0;
+    public double StartY { get; set; } = 0.5;
+    public double EndX { get; set; } = 1.0;
+    public double EndY { get; set; } = 0.5;
+    public double Opacity { get; set; } = 1.0;
+    public List<CardGradientStop> GradientStops { get; set; } = [];
+    public string PatternBackgroundColorHex { get; set; } = "#FF1B1B1B";
+    public string PatternStripeColorHex { get; set; } = "#FF222222";
+    public double PatternStripeSpacing { get; set; } = 7.0;
+
+    public static CardBrushDefinition CreateNone() => new() { Type = CardBrushType.None };
+
+    public static CardBrushDefinition CreateSolid(string hex, double opacity = 1.0) => new()
+    {
+        Type = CardBrushType.SolidColor,
+        SolidColorHex = hex,
+        Opacity = opacity
+    };
+
+    public static CardBrushDefinition CreateTheme(CardThemeBrushKey key, double opacity = 1.0) => new()
+    {
+        Type = CardBrushType.ThemeResource,
+        ThemeKey = key,
+        Opacity = opacity
+    };
+
+    public static CardBrushDefinition CreateDiagonalStripes(
+        string backgroundHex = "#FF1B1B1B",
+        string stripeHex = "#FF222222",
+        double spacing = 7.0,
+        double opacity = 1.0) => new()
+    {
+        Type = CardBrushType.DiagonalStripes,
+        PatternBackgroundColorHex = backgroundHex,
+        PatternStripeColorHex = stripeHex,
+        PatternStripeSpacing = spacing,
+        Opacity = opacity
+    };
+
+    public static CardBrushDefinition CreateLinearGradient(
+        string startColorHex,
+        string endColorHex,
+        double opacity = 1.0,
+        double startX = 0.0,
+        double startY = 0.5,
+        double endX = 1.0,
+        double endY = 0.5) => new()
+    {
+        Type = CardBrushType.LinearGradient,
+        Opacity = opacity,
+        StartX = startX,
+        StartY = startY,
+        EndX = endX,
+        EndY = endY,
+        GradientStops =
+        [
+            new CardGradientStop(startColorHex, 0.0),
+            new CardGradientStop(endColorHex, 1.0)
+        ]
+    };
+
+    public CardBrushDefinition Clone() => new()
+    {
+        Type = Type,
+        SolidColorHex = SolidColorHex,
+        ThemeKey = ThemeKey,
+        StartX = StartX,
+        StartY = StartY,
+        EndX = EndX,
+        EndY = EndY,
+        Opacity = Opacity,
+        GradientStops = GradientStops.Select(s => s.Clone()).ToList(),
+        PatternBackgroundColorHex = PatternBackgroundColorHex,
+        PatternStripeColorHex = PatternStripeColorHex,
+        PatternStripeSpacing = PatternStripeSpacing
+    };
+}
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
+[JsonDerivedType(typeof(CardRootElement), typeDiscriminator: "root")]
+[JsonDerivedType(typeof(CardSystemElement), typeDiscriminator: "system")]
+[JsonDerivedType(typeof(CardStackElement), typeDiscriminator: "stack")]
+[JsonDerivedType(typeof(CardLabelElement), typeDiscriminator: "label")]
+[JsonDerivedType(typeof(CardImageElement), typeDiscriminator: "image")]
+[JsonDerivedType(typeof(CardIconElement), typeDiscriminator: "icon")]
+public abstract class CardElementDefinition
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string DisplayName { get; set; } = string.Empty;
+    public CardElementType ElementType { get; set; }
+    public bool IsSystemElement { get; set; }
+    public bool CanHaveChildren { get; set; }
+    public bool IsVisible { get; set; } = true;
+    public CardVisibilityCondition VisibilityCondition { get; set; } = CardVisibilityCondition.AlwaysShow;
+    public double? Width { get; set; }
+    public double? Height { get; set; }
+    public CardSpacingThickness Margin { get; set; } = new();
+    public CardHorizontalAlignment HorizontalAlignment { get; set; } = CardHorizontalAlignment.Stretch;
+    public CardVerticalAlignment VerticalAlignment { get; set; } = CardVerticalAlignment.Stretch;
+    public double Opacity { get; set; } = 1.0;
+    public List<CardElementDefinition> Children { get; set; } = [];
+
+    protected void CopyBaseTo(CardElementDefinition target, bool generateNewIds)
+    {
+        target.Id = generateNewIds ? Guid.NewGuid().ToString("N") : Id;
+        target.DisplayName = generateNewIds ? $"{DisplayName} Copy" : DisplayName;
+        target.ElementType = ElementType;
+        target.IsSystemElement = IsSystemElement;
+        target.CanHaveChildren = CanHaveChildren;
+        target.IsVisible = IsVisible;
+        target.VisibilityCondition = VisibilityCondition;
+        target.Width = Width;
+        target.Height = Height;
+        target.Margin = Margin.Clone();
+        target.HorizontalAlignment = HorizontalAlignment;
+        target.VerticalAlignment = VerticalAlignment;
+        target.Opacity = Opacity;
+        target.Children = Children.Select(c => c.DeepClone(generateNewIds)).ToList();
+    }
+
+    public abstract CardElementDefinition DeepClone(bool generateNewIds = true);
+}
+
+public sealed class CardRootElement : CardElementDefinition
+{
+    public CardHorizontalAlignment ContentHorizontalAlignment { get; set; } = CardHorizontalAlignment.Stretch;
+    public CardVerticalAlignment ContentVerticalAlignment { get; set; } = CardVerticalAlignment.Stretch;
+    public CardSpacingThickness Padding { get; set; } = new();
+    public CardBrushDefinition Background { get; set; } = CardBrushDefinition.CreateTheme(CardThemeBrushKey.CardBackgroundDefault);
+    public CardCornerRadius CornerRadius { get; set; } = new(10);
+    public double BorderThickness { get; set; } = 2.0;
+    public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateSolid("#FF525C75");
+    public bool ShadowEnabled { get; set; } = false;
+    public string ShadowTranslation { get; set; } = "0, 0, 16";
+
+    public CardRootElement()
+    {
+        ElementType = CardElementType.Root;
+        DisplayName = "Card (Root)";
+        IsSystemElement = true;
+        CanHaveChildren = true;
+        Width = 250;
+        Height = 400;
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardRootElement
+        {
+            ContentHorizontalAlignment = ContentHorizontalAlignment,
+            ContentVerticalAlignment = ContentVerticalAlignment,
+            Padding = Padding.Clone(),
+            Background = Background.Clone(),
+            CornerRadius = CornerRadius.Clone(),
+            BorderThickness = BorderThickness,
+            BorderBrush = BorderBrush.Clone(),
+            ShadowEnabled = ShadowEnabled,
+            ShadowTranslation = ShadowTranslation
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
+
+public sealed class CardSystemElement : CardElementDefinition
+{
+    public double StrokeThickness { get; set; } = 3.0;
+    public string Glyph { get; set; } = string.Empty;
+    public double FontSize { get; set; } = 8.0;
+
+    public CardSystemElement()
+    {
+        IsSystemElement = true;
+        CanHaveChildren = false;
+    }
+
+    public CardSystemElement(CardElementType systemType, string displayName)
+    {
+        ElementType = systemType;
+        DisplayName = displayName;
+        IsSystemElement = true;
+        CanHaveChildren = false;
+
+        if (systemType == CardElementType.PrevButton)
+        {
+            HorizontalAlignment = CardHorizontalAlignment.Left;
+            VerticalAlignment = CardVerticalAlignment.Center;
+            Margin = new CardSpacingThickness(4, 0, 0, 0);
+            Glyph = "\uEDD9";
+            FontSize = 8.0;
+        }
+        else if (systemType == CardElementType.NextButton)
+        {
+            HorizontalAlignment = CardHorizontalAlignment.Right;
+            VerticalAlignment = CardVerticalAlignment.Center;
+            Margin = new CardSpacingThickness(0, 0, 4, 0);
+            Glyph = "\uEDDA";
+            FontSize = 8.0;
+        }
+        else if (systemType == CardElementType.ActiveBorder)
+        {
+            StrokeThickness = 3.0;
+        }
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardSystemElement
+        {
+            StrokeThickness = StrokeThickness,
+            Glyph = Glyph,
+            FontSize = FontSize
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
+
+public sealed class CardStackElement : CardElementDefinition
+{
+    private CardStackOrientation _orientation = CardStackOrientation.Vertical;
+
+    public CardStackOrientation Orientation
+    {
+        get => _orientation;
+        set
+        {
+            _orientation = value;
+            ElementType = value == CardStackOrientation.Horizontal
+                ? CardElementType.HStack
+                : CardElementType.VStack;
+        }
+    }
+
+    public double Spacing { get; set; } = 4.0;
+    public CardHorizontalAlignment ContentHorizontalAlignment { get; set; } = CardHorizontalAlignment.Stretch;
+    public CardVerticalAlignment ContentVerticalAlignment { get; set; } = CardVerticalAlignment.Stretch;
+    public CardSpacingThickness Padding { get; set; } = new();
+    public CardBrushDefinition Background { get; set; } = CardBrushDefinition.CreateNone();
+    public CardCornerRadius CornerRadius { get; set; } = new(0);
+    public double BorderThickness { get; set; } = 0.0;
+    public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateNone();
+
+    public CardStackElement()
+    {
+        ElementType = CardElementType.VStack;
+        DisplayName = "Vertical Stack";
+        CanHaveChildren = true;
+        IsSystemElement = false;
+    }
+
+    public CardStackElement(CardStackOrientation orientation, string? displayName = null)
+    {
+        Orientation = orientation;
+        DisplayName = displayName ?? (orientation == CardStackOrientation.Horizontal ? "Horizontal Stack" : "Vertical Stack");
+        CanHaveChildren = true;
+        IsSystemElement = false;
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardStackElement
+        {
+            Orientation = Orientation,
+            Spacing = Spacing,
+            ContentHorizontalAlignment = ContentHorizontalAlignment,
+            ContentVerticalAlignment = ContentVerticalAlignment,
+            Padding = Padding.Clone(),
+            Background = Background.Clone(),
+            CornerRadius = CornerRadius.Clone(),
+            BorderThickness = BorderThickness,
+            BorderBrush = BorderBrush.Clone()
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
+
+public sealed class CardLabelElement : CardElementDefinition
+{
+    public CardLabelBindingSource BindingSource { get; set; } = CardLabelBindingSource.ModName;
+    public string LiteralText { get; set; } = "Sample Text";
+    public string FontFamily { get; set; } = "Segoe UI";
+    public double FontSize { get; set; } = 14.0;
+    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFFFF");
+    public bool IsBold { get; set; }
+    public bool IsItalic { get; set; }
+    public bool EnableCharacterEllipsis { get; set; } = true;
+    public bool ScaleToFit { get; set; } = false;
+
+    public CardLabelElement()
+    {
+        ElementType = CardElementType.Label;
+        DisplayName = "Text Label";
+        CanHaveChildren = false;
+        IsSystemElement = false;
+        HorizontalAlignment = CardHorizontalAlignment.Left;
+        VerticalAlignment = CardVerticalAlignment.Center;
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardLabelElement
+        {
+            BindingSource = BindingSource,
+            LiteralText = LiteralText,
+            FontFamily = FontFamily,
+            FontSize = FontSize,
+            Foreground = Foreground.Clone(),
+            IsBold = IsBold,
+            IsItalic = IsItalic,
+            EnableCharacterEllipsis = EnableCharacterEllipsis,
+            ScaleToFit = ScaleToFit
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
+
+public sealed class CardImageElement : CardElementDefinition
+{
+    public string? AssetFileName { get; set; }
+    public string Stretch { get; set; } = "UniformToFill";
+    public CardCornerRadius CornerRadius { get; set; } = new(0);
+
+    public CardImageElement()
+    {
+        ElementType = CardElementType.Image;
+        DisplayName = "Image";
+        CanHaveChildren = false;
+        IsSystemElement = false;
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardImageElement
+        {
+            AssetFileName = AssetFileName,
+            Stretch = Stretch,
+            CornerRadius = CornerRadius.Clone()
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
+
+public sealed class CardIconElement : CardElementDefinition
+{
+    public string Glyph { get; set; } = "\uE713";
+    public double FontSize { get; set; } = 16.0;
+    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFFFF");
+
+    public CardIconElement()
+    {
+        ElementType = CardElementType.Icon;
+        DisplayName = "Icon";
+        CanHaveChildren = false;
+        IsSystemElement = false;
+        HorizontalAlignment = CardHorizontalAlignment.Center;
+        VerticalAlignment = CardVerticalAlignment.Center;
+    }
+
+    public override CardElementDefinition DeepClone(bool generateNewIds = true)
+    {
+        var copy = new CardIconElement
+        {
+            Glyph = Glyph,
+            FontSize = FontSize,
+            Foreground = Foreground.Clone()
+        };
+        CopyBaseTo(copy, generateNewIds);
+        return copy;
+    }
+}
