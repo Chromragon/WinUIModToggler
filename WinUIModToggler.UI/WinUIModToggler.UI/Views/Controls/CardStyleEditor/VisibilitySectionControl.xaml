@@ -6,19 +6,29 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="10">
-        <TextBlock
-            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource BodyStrongTextBlockStyle}" />
+    <StackPanel Spacing="0">
+        <Border
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,1"
+            Padding="14,6">
+            <TextBlock
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                FontSize="11"
+                FontWeight="SemiBold"
+                CharacterSpacing="60"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                VerticalAlignment="Center" />
+        </Border>
 
-        <ComboBox
-            Header="Condition"
-            HorizontalAlignment="Stretch"
-            SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
-            <ComboBoxItem Content="Always Show" />
-            <ComboBoxItem Content="No Card Preview" />
-        </ComboBox>
-
-        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+        <StackPanel Padding="14,12,14,16" Spacing="10">
+            <ComboBox
+                Header="Condition"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Always Show" />
+                <ComboBoxItem Content="No Card Preview" />
+            </ComboBox>
+        </StackPanel>
     </StackPanel>
 </UserControl>

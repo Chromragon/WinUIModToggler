@@ -7,8 +7,8 @@
     xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardStyleEditor"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,8,16">
-        <StackPanel Spacing="14">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,16">
+        <StackPanel Spacing="0">
             <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
             <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
             <editorControls:TypographySectionControl ViewModel="{x:Bind ViewModel.TypographySection, Mode=OneWay}" />

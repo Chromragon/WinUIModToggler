@@ -21,7 +21,7 @@ public sealed partial class VisibilitySectionViewModel : ObservableObject
     {
         _model = model;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         ConditionIndex = (int)model.VisibilityCondition;

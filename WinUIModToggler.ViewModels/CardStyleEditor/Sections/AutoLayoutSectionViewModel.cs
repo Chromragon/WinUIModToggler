@@ -39,7 +39,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
         _stackModel = stackModel;
         _padding = stackModel.Padding;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
         HasStackDirectionAndSpacing = true;
 
         _suppressUpdates = true;
@@ -59,7 +59,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
     {
         _padding = padding;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
         HasStackDirectionAndSpacing = false;
 
         _suppressUpdates = true;

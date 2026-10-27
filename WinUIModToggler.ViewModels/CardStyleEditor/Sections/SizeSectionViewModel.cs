@@ -33,7 +33,7 @@ public sealed partial class SizeSectionViewModel : ObservableObject
         _model = model;
         _onChanged = onChanged;
         IsAutoAllowed = isAutoAllowed;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         IsFixedWidth = !isAutoAllowed || model.Width.HasValue;

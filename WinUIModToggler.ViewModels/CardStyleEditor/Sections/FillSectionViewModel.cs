@@ -59,7 +59,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
     {
         _brush = brush;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         BrushTypeIndex = (int)brush.Type;

@@ -24,7 +24,7 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
     {
         _root = root;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         ShadowEnabled = root.ShadowEnabled;

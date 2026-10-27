@@ -23,7 +23,7 @@ public sealed partial class LayerIdentitySectionViewModel : ObservableObject
     {
         _model = model;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         DisplayName = model.DisplayName;
         OpacityPercent = Math.Round(model.Opacity * 100.0, 0);

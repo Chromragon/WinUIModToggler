@@ -29,7 +29,7 @@ public sealed partial class AlignmentSectionViewModel : ObservableObject
         _setHorizontal = setHorizontal;
         _setVertical = setVertical;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         HorizontalAlignmentIndex = (int)initialHorizontal;

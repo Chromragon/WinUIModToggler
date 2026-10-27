@@ -26,7 +26,7 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
     {
         _systemElement = systemElement;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         StrokeThickness = systemElement.StrokeThickness;

@@ -24,7 +24,7 @@ public sealed partial class IconSectionViewModel : ObservableObject
     {
         _icon = icon;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         Glyph = icon.Glyph;

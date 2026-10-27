@@ -30,7 +30,7 @@ public sealed partial class MarginSectionViewModel : ObservableObject
     {
         _margin = margin;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
         Left = margin.Left;

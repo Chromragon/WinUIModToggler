@@ -6,29 +6,39 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="10">
-        <TextBlock
-            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource BodyStrongTextBlockStyle}" />
+    <StackPanel Spacing="0">
+        <Border
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,1"
+            Padding="14,6">
+            <TextBlock
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                FontSize="11"
+                FontWeight="SemiBold"
+                CharacterSpacing="60"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                VerticalAlignment="Center" />
+        </Border>
 
-        <NumberBox
-            Header="Breathing Border Thickness"
-            Visibility="{x:Bind ViewModel.IsActiveBorder, Mode=OneWay}"
-            Value="{x:Bind ViewModel.StrokeThickness, Mode=TwoWay}"
-            Minimum="0"
-            Maximum="20"
-            SmallChange="1"
-            SpinButtonPlacementMode="Compact" />
+        <StackPanel Padding="14,12,14,16" Spacing="10">
+            <NumberBox
+                Header="Breathing Border Thickness"
+                Visibility="{x:Bind ViewModel.IsActiveBorder, Mode=OneWay}"
+                Value="{x:Bind ViewModel.StrokeThickness, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="20"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
 
-        <NumberBox
-            Header="Icon Font Size"
-            Visibility="{x:Bind ViewModel.IsNavButton, Mode=OneWay}"
-            Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}"
-            Minimum="4"
-            Maximum="36"
-            SmallChange="1"
-            SpinButtonPlacementMode="Compact" />
-
-        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4,0,0" />
+            <NumberBox
+                Header="Icon Font Size"
+                Visibility="{x:Bind ViewModel.IsNavButton, Mode=OneWay}"
+                Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}"
+                Minimum="4"
+                Maximum="36"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

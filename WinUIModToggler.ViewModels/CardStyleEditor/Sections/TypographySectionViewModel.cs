@@ -49,7 +49,7 @@ public sealed partial class TypographySectionViewModel : ObservableObject
     {
         _label = label;
         _onChanged = onChanged;
-        Title = title;
+        Title = title?.ToUpperInvariant() ?? string.Empty;
 
         var fonts = new List<string> { "Segoe UI", "Segoe UI Variable", "Consolas", "Arial" };
         if (customFontKeys is not null)

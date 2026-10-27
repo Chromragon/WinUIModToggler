@@ -212,22 +212,9 @@
         <!-- ========================================== -->
         <!-- 3. RIGHT PANE: PROPERTY PAGE FRAME         -->
         <!-- ========================================== -->
-        <Grid Grid.Column="4" Padding="12">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <TextBlock
-                Grid.Row="0"
-                Text="Properties"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                Margin="4,0,0,12" />
-
-            <Frame
-                x:Name="PropertyFrame"
-                Grid.Row="1"
-                IsNavigationStackEnabled="False" />
-        </Grid>
+        <Frame
+            x:Name="PropertyFrame"
+            Grid.Column="4"
+            IsNavigationStackEnabled="False" />
     </Grid>
 </Page>
