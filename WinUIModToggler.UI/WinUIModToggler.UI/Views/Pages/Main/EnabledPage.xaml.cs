@@ -133,7 +133,7 @@ public sealed partial class EnabledPage : Page
         Type pageType = element.ElementType switch
         {
             CardElementType.Root => typeof(RootPropertiesPage),
-            CardElementType.HStack or CardElementType.VStack => typeof(StackPropertiesPage),
+            CardElementType.HStack or CardElementType.VStack or CardElementType.Frame => typeof(StackPropertiesPage),
             CardElementType.Label => typeof(LabelPropertiesPage),
             CardElementType.Icon => typeof(IconPropertiesPage),
             CardElementType.FlipView or CardElementType.PrevButton or CardElementType.NextButton or CardElementType.ActiveBorder => typeof(SystemPropertiesPage),
@@ -262,8 +262,21 @@ public sealed partial class EnabledPage : Page
                 NavigateToPropertiesPage(added.Model);
             };
 
+            var addFrame = new MenuFlyoutItem
+            {
+                Text = "Frame",
+                Icon = new FontIcon { Glyph = "\uE74C" }
+            };
+            addFrame.Click += (_, _) =>
+            {
+                var added = ViewModel.AddChildElement(targetItem, CardElementType.Frame);
+                ElementTreeView.SelectedItem = added;
+                NavigateToPropertiesPage(added.Model);
+            };
+
             addSubMenu.Items.Add(addHStack);
             addSubMenu.Items.Add(addVStack);
+            addSubMenu.Items.Add(addFrame);
             addSubMenu.Items.Add(addLabel);
             addSubMenu.Items.Add(addIcon);
 
@@ -276,6 +289,64 @@ public sealed partial class EnabledPage : Page
             {
                 menu.Items.Add(new MenuFlyoutSeparator());
             }
+
+            var wrapSubMenu = new MenuFlyoutSubItem
+            {
+                Text = "Wrap in",
+                Icon = new FontIcon { Glyph = "\uE71D" }
+            };
+
+            var wrapHStack = new MenuFlyoutItem
+            {
+                Text = "Horizontal Stack (HStack)",
+                Icon = new FontIcon { Glyph = "\uE8B7" }
+            };
+            wrapHStack.Click += (_, _) =>
+            {
+                var wrapped = ViewModel.WrapElementInStack(targetItem, CardStackOrientation.Horizontal);
+                if (wrapped != null)
+                {
+                    ElementTreeView.SelectedItem = wrapped;
+                    NavigateToPropertiesPage(wrapped.Model);
+                }
+            };
+
+            var wrapVStack = new MenuFlyoutItem
+            {
+                Text = "Vertical Stack (VStack)",
+                Icon = new FontIcon { Glyph = "\uE8FD" }
+            };
+            wrapVStack.Click += (_, _) =>
+            {
+                var wrapped = ViewModel.WrapElementInStack(targetItem, CardStackOrientation.Vertical);
+                if (wrapped != null)
+                {
+                    ElementTreeView.SelectedItem = wrapped;
+                    NavigateToPropertiesPage(wrapped.Model);
+                }
+            };
+
+            var wrapFrame = new MenuFlyoutItem
+            {
+                Text = "Frame",
+                Icon = new FontIcon { Glyph = "\uE74C" }
+            };
+            wrapFrame.Click += (_, _) =>
+            {
+                var wrapped = ViewModel.WrapElementInStack(targetItem, CardStackOrientation.Frame);
+                if (wrapped != null)
+                {
+                    ElementTreeView.SelectedItem = wrapped;
+                    NavigateToPropertiesPage(wrapped.Model);
+                }
+            };
+
+            wrapSubMenu.Items.Add(wrapHStack);
+            wrapSubMenu.Items.Add(wrapVStack);
+            wrapSubMenu.Items.Add(wrapFrame);
+            menu.Items.Add(wrapSubMenu);
+
+            menu.Items.Add(new MenuFlyoutSeparator());
 
             var duplicateItem = new MenuFlyoutItem
             {

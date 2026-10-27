@@ -211,15 +211,22 @@ internal static class CardStyle2Storage
         topBadge.Children.Add(namespaceLabel);
 
         // Bottom Info Overlay
-        var bottomBar = new CardStackElement(CardStackOrientation.Vertical, "Bottom Overlay")
+        var bottomBar = new CardStackElement(CardStackOrientation.Frame, "Bottom Overlay")
         {
             Id = "stack-bottom-overlay",
             HorizontalAlignment = CardHorizontalAlignment.Stretch,
             VerticalAlignment = CardVerticalAlignment.Bottom,
             Height = 58,
             Padding = new CardSpacingThickness(11, 12, 11, 11),
-            Spacing = 6,
             Background = CardBrushDefinition.CreateLinearGradient("#FF525C75", "#FF182337", opacity: 0.65)
+        };
+
+        var modNameRow = new CardStackElement(CardStackOrientation.Horizontal, "Mod Name Row")
+        {
+            Id = "stack-modname-row",
+            HorizontalAlignment = CardHorizontalAlignment.Left,
+            VerticalAlignment = CardVerticalAlignment.Top,
+            ScaleToFit = true
         };
 
         var modNameLabel = new CardLabelElement
@@ -231,17 +238,19 @@ internal static class CardStyle2Storage
             FontSize = 14,
             IsBold = true,
             Foreground = CardBrushDefinition.CreateSolid("#FFFFFFFF"),
-            ScaleToFit = true,
             HorizontalAlignment = CardHorizontalAlignment.Left,
-            VerticalAlignment = CardVerticalAlignment.Top
+            VerticalAlignment = CardVerticalAlignment.Center,
+            TextLineBounds = CardTextLineBounds.Tight
         };
+        modNameRow.Children.Add(modNameLabel);
 
         var metaRow = new CardStackElement(CardStackOrientation.Horizontal, "Metadata Row")
         {
             Id = "stack-meta-row",
             HorizontalAlignment = CardHorizontalAlignment.Left,
             VerticalAlignment = CardVerticalAlignment.Bottom,
-            Spacing = 5
+            Spacing = 5,
+            ScaleToFit = true
         };
 
         metaRow.Children.Add(new CardLabelElement
@@ -251,7 +260,8 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.TargetDisplayName,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD")
+            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            TextLineBounds = CardTextLineBounds.Tight
         });
 
         metaRow.Children.Add(new CardLabelElement
@@ -262,7 +272,8 @@ internal static class CardStyle2Storage
             LiteralText = "|",
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD")
+            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            TextLineBounds = CardTextLineBounds.Tight
         });
 
         metaRow.Children.Add(new CardLabelElement
@@ -272,10 +283,11 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.Author,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD")
+            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            TextLineBounds = CardTextLineBounds.Tight
         });
 
-        bottomBar.Children.Add(modNameLabel);
+        bottomBar.Children.Add(modNameRow);
         bottomBar.Children.Add(metaRow);
 
         var prevBtn = new CardSystemElement(CardElementType.PrevButton, "Previous Button")

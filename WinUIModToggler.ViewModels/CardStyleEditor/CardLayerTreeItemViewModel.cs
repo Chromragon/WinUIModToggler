@@ -80,6 +80,7 @@ public sealed partial class CardLayerTreeItemViewModel : ObservableObject
         CardElementType.ActiveBorder => "\uE91B",
         CardElementType.HStack => "\uE8B7",
         CardElementType.VStack => "\uE8FD",
+        CardElementType.Frame => "\uE74C",
         CardElementType.Label => "\uE8C9",
         CardElementType.Image => "\uEB9F",
         CardElementType.Icon => "\uE734",

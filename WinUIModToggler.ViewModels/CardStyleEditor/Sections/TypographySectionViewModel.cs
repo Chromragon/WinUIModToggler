@@ -39,7 +39,7 @@ public sealed partial class TypographySectionViewModel : ObservableObject
     public partial bool EnableCharacterEllipsis { get; set; }
 
     [ObservableProperty]
-    public partial bool ScaleToFit { get; set; }
+    public partial int TextLineBoundsIndex { get; set; }
 
     public TypographySectionViewModel(
         CardLabelElement label,
@@ -79,7 +79,7 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         IsBold = label.IsBold;
         IsItalic = label.IsItalic;
         EnableCharacterEllipsis = label.EnableCharacterEllipsis;
-        ScaleToFit = label.ScaleToFit;
+        TextLineBoundsIndex = (int)label.TextLineBounds;
         _suppressUpdates = false;
     }
 
@@ -140,10 +140,10 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         _onChanged();
     }
 
-    partial void OnScaleToFitChanged(bool value)
+    partial void OnTextLineBoundsIndexChanged(int value)
     {
-        if (_suppressUpdates) return;
-        _label.ScaleToFit = value;
+        if (_suppressUpdates || value < 0 || value > 3) return;
+        _label.TextLineBounds = (CardTextLineBounds)value;
         _onChanged();
     }
 }

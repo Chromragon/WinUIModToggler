@@ -84,24 +84,20 @@
                     MinWidth="0" />
             </Grid>
 
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <ComboBox
+                Header="Line Height Trimming"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.TextLineBoundsIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Full (Default Font Metrics)" />
+                <ComboBoxItem Content="Trim to Cap Height" />
+                <ComboBoxItem Content="Trim to Baseline" />
+                <ComboBoxItem Content="Tight (Trim Both)" />
+            </ComboBox>
 
-                <CheckBox
-                    Grid.Column="0"
-                    Content="Ellipsis"
-                    IsChecked="{x:Bind ViewModel.EnableCharacterEllipsis, Mode=TwoWay}"
-                    MinWidth="0" />
-
-                <CheckBox
-                    Grid.Column="1"
-                    Content="Scale to Fit"
-                    IsChecked="{x:Bind ViewModel.ScaleToFit, Mode=TwoWay}"
-                    MinWidth="0" />
-            </Grid>
+            <CheckBox
+                Content="Ellipsis"
+                IsChecked="{x:Bind ViewModel.EnableCharacterEllipsis, Mode=TwoWay}"
+                MinWidth="0" />
         </StackPanel>
     </StackPanel>
 </UserControl>

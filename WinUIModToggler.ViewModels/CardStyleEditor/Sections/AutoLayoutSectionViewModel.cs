@@ -14,10 +14,16 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
     public bool HasStackDirectionAndSpacing { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSpacingEnabled))]
     public partial int OrientationIndex { get; set; }
+
+    public bool IsSpacingEnabled => OrientationIndex != (int)CardStackOrientation.Frame;
 
     [ObservableProperty]
     public partial double Spacing { get; set; }
+
+    [ObservableProperty]
+    public partial bool ScaleToFit { get; set; }
 
     [ObservableProperty]
     public partial double PaddingLeft { get; set; }
@@ -45,6 +51,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
         _suppressUpdates = true;
         OrientationIndex = (int)stackModel.Orientation;
         Spacing = stackModel.Spacing;
+        ScaleToFit = stackModel.ScaleToFit;
         PaddingLeft = _padding.Left;
         PaddingTop = _padding.Top;
         PaddingRight = _padding.Right;
@@ -72,7 +79,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
 
     partial void OnOrientationIndexChanged(int value)
     {
-        if (_suppressUpdates || _stackModel is null || value < 0 || value > 1)
+        if (_suppressUpdates || _stackModel is null || value < 0 || value > 2)
             return;
 
         _stackModel.Orientation = (CardStackOrientation)value;
@@ -85,6 +92,15 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
             return;
 
         _stackModel.Spacing = value;
+        _onChanged();
+    }
+
+    partial void OnScaleToFitChanged(bool value)
+    {
+        if (_suppressUpdates || _stackModel is null)
+            return;
+
+        _stackModel.ScaleToFit = value;
         _onChanged();
     }
 

@@ -20,23 +20,25 @@ public sealed class CardStyle2
 
 public enum CardElementType
 {
-    Root,
-    FlipView,
-    PrevButton,
-    NextButton,
-    ActiveBorder,
-    HStack,
-    VStack,
-    Label,
-    Image,
-    Icon,
-    Placeholder
+    Root = 0,
+    FlipView = 1,
+    PrevButton = 2,
+    NextButton = 3,
+    ActiveBorder = 4,
+    HStack = 5,
+    VStack = 6,
+    Label = 7,
+    Image = 8,
+    Icon = 9,
+    Placeholder = 10,
+    Frame = 11
 }
 
 public enum CardStackOrientation
 {
-    Vertical,
-    Horizontal
+    Vertical = 0,
+    Horizontal = 1,
+    Frame = 2
 }
 
 public enum CardHorizontalAlignment
@@ -94,6 +96,15 @@ public enum CardLabelBindingSource
     Author,
     Namespace,
     Version
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CardTextLineBounds
+{
+    Full = 0,
+    TrimToCapHeight = 1,
+    TrimToBaseline = 2,
+    Tight = 3
 }
 
 public sealed class CardSpacingThickness
@@ -408,9 +419,12 @@ public sealed class CardStackElement : CardElementDefinition
         set
         {
             _orientation = value;
-            ElementType = value == CardStackOrientation.Horizontal
-                ? CardElementType.HStack
-                : CardElementType.VStack;
+            ElementType = value switch
+            {
+                CardStackOrientation.Horizontal => CardElementType.HStack,
+                CardStackOrientation.Frame => CardElementType.Frame,
+                _ => CardElementType.VStack
+            };
         }
     }
 
@@ -422,6 +436,7 @@ public sealed class CardStackElement : CardElementDefinition
     public CardCornerRadius CornerRadius { get; set; } = new(0);
     public double BorderThickness { get; set; } = 0.0;
     public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateNone();
+    public bool ScaleToFit { get; set; } = false;
 
     public CardStackElement()
     {
@@ -434,7 +449,12 @@ public sealed class CardStackElement : CardElementDefinition
     public CardStackElement(CardStackOrientation orientation, string? displayName = null)
     {
         Orientation = orientation;
-        DisplayName = displayName ?? (orientation == CardStackOrientation.Horizontal ? "Horizontal Stack" : "Vertical Stack");
+        DisplayName = displayName ?? (orientation switch
+        {
+            CardStackOrientation.Horizontal => "Horizontal Stack",
+            CardStackOrientation.Frame => "Frame",
+            _ => "Vertical Stack"
+        });
         CanHaveChildren = true;
         IsSystemElement = false;
     }
@@ -451,7 +471,8 @@ public sealed class CardStackElement : CardElementDefinition
             Background = Background.Clone(),
             CornerRadius = CornerRadius.Clone(),
             BorderThickness = BorderThickness,
-            BorderBrush = BorderBrush.Clone()
+            BorderBrush = BorderBrush.Clone(),
+            ScaleToFit = ScaleToFit
         };
         CopyBaseTo(copy, generateNewIds);
         return copy;
@@ -468,7 +489,7 @@ public sealed class CardLabelElement : CardElementDefinition
     public bool IsBold { get; set; }
     public bool IsItalic { get; set; }
     public bool EnableCharacterEllipsis { get; set; } = true;
-    public bool ScaleToFit { get; set; } = false;
+    public CardTextLineBounds TextLineBounds { get; set; } = CardTextLineBounds.Tight;
 
     public CardLabelElement()
     {
@@ -492,7 +513,7 @@ public sealed class CardLabelElement : CardElementDefinition
             IsBold = IsBold,
             IsItalic = IsItalic,
             EnableCharacterEllipsis = EnableCharacterEllipsis,
-            ScaleToFit = ScaleToFit
+            TextLineBounds = TextLineBounds
         };
         CopyBaseTo(copy, generateNewIds);
         return copy;

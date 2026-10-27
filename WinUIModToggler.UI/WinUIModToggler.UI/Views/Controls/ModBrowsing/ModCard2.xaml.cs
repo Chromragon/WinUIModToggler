@@ -242,26 +242,54 @@ public sealed partial class ModCard2 : UserControl
 
     private FrameworkElement BuildStackElement(CardStackElement stackDef, CardStyle2 style)
     {
-        var stackPanel = new StackPanel
+        FrameworkElement contentHost;
+        if (stackDef.Orientation == CardStackOrientation.Frame)
         {
-            Orientation = stackDef.Orientation == CardStackOrientation.Horizontal
-                ? Orientation.Horizontal
-                : Orientation.Vertical,
-            Spacing = stackDef.Spacing,
-            HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
-            VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
-        };
-
-        foreach (var child in stackDef.Children)
-        {
-            if (!ShouldRenderElement(child))
-                continue;
-
-            var childControl = BuildElement(child, style);
-            if (childControl != null)
+            var grid = new Grid
             {
-                stackPanel.Children.Add(childControl);
+                HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
+                VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
+            };
+
+            foreach (var child in stackDef.Children)
+            {
+                if (!ShouldRenderElement(child))
+                    continue;
+
+                var childControl = BuildElement(child, style);
+                if (childControl != null)
+                {
+                    grid.Children.Add(childControl);
+                }
             }
+
+            contentHost = grid;
+        }
+        else
+        {
+            var stackPanel = new StackPanel
+            {
+                Orientation = stackDef.Orientation == CardStackOrientation.Horizontal
+                    ? Orientation.Horizontal
+                    : Orientation.Vertical,
+                Spacing = stackDef.Spacing,
+                HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
+                VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
+            };
+
+            foreach (var child in stackDef.Children)
+            {
+                if (!ShouldRenderElement(child))
+                    continue;
+
+                var childControl = BuildElement(child, style);
+                if (childControl != null)
+                {
+                    stackPanel.Children.Add(childControl);
+                }
+            }
+
+            contentHost = stackPanel;
         }
 
         var containerBorder = new Border
@@ -271,15 +299,25 @@ public sealed partial class ModCard2 : UserControl
             CornerRadius = ToCornerRadius(stackDef.CornerRadius),
             BorderThickness = new Thickness(stackDef.BorderThickness),
             BorderBrush = ResolveBrush(stackDef.BorderBrush),
-            Child = stackPanel
+            Child = contentHost
         };
+
+        if (stackDef.ScaleToFit)
+        {
+            return new Viewbox
+            {
+                StretchDirection = StretchDirection.DownOnly,
+                Stretch = Stretch.Uniform,
+                Child = containerBorder
+            };
+        }
 
         return containerBorder;
     }
 
     private FrameworkElement BuildLabelElement(CardLabelElement labelDef, CardStyle2 style)
     {
-        var textBlock = new TextBlock
+        return new TextBlock
         {
             Text = ResolveLabelText(labelDef),
             FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
@@ -288,21 +326,16 @@ public sealed partial class ModCard2 : UserControl
             FontStyle = labelDef.IsItalic ? FontStyle.Italic : FontStyle.Normal,
             TextTrimming = labelDef.EnableCharacterEllipsis ? TextTrimming.CharacterEllipsis : TextTrimming.None,
             TextWrapping = TextWrapping.NoWrap,
-            TextLineBounds = TextLineBounds.Tight,
+            TextLineBounds = labelDef.TextLineBounds switch
+            {
+                CardTextLineBounds.Full => TextLineBounds.Full,
+                CardTextLineBounds.TrimToCapHeight => TextLineBounds.TrimToCapHeight,
+                CardTextLineBounds.TrimToBaseline => TextLineBounds.TrimToBaseline,
+                CardTextLineBounds.Tight => TextLineBounds.Tight,
+                _ => TextLineBounds.Tight
+            },
             FontFamily = ResolveFontFamily(labelDef.FontFamily, style)
         };
-
-        if (labelDef.ScaleToFit)
-        {
-            return new Viewbox
-            {
-                StretchDirection = StretchDirection.DownOnly,
-                Stretch = Stretch.Uniform,
-                Child = textBlock
-            };
-        }
-
-        return textBlock;
     }
 
     private FrameworkElement BuildImageElement(CardImageElement imageDef, CardStyle2 style)

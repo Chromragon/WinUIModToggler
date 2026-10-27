@@ -78,6 +78,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         {
             CardElementType.HStack => new CardStackElement(CardStackOrientation.Horizontal),
             CardElementType.VStack => new CardStackElement(CardStackOrientation.Vertical),
+            CardElementType.Frame => new CardStackElement(CardStackOrientation.Frame),
             CardElementType.Label => new CardLabelElement
             {
                 DisplayName = "Text Label",
@@ -123,6 +124,60 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
         NotifyElementModified();
         return clonedTreeVm;
+    }
+
+    public CardLayerTreeItemViewModel? WrapElementInStack(CardLayerTreeItemViewModel node, CardStackOrientation orientation)
+    {
+        if (node.IsRoot || node.Model.IsSystemElement)
+            return null;
+
+        var parentNode = node.Parent ?? RootNodes[0];
+        int existingIndexInVm = parentNode.Children.IndexOf(node);
+        int existingIndexInModel = parentNode.Model.Children.IndexOf(node.Model);
+
+        if (existingIndexInModel < 0)
+            return null;
+
+        string stackName = orientation switch
+        {
+            CardStackOrientation.Horizontal => "Horizontal Stack",
+            CardStackOrientation.Frame => "Frame",
+            _ => "Vertical Stack"
+        };
+        var newStack = new CardStackElement(orientation, stackName)
+        {
+            Spacing = 4.0,
+            HorizontalAlignment = orientation == CardStackOrientation.Horizontal
+                ? CardHorizontalAlignment.Left
+                : CardHorizontalAlignment.Stretch
+        };
+
+        // 1. Remove from parent model, place inside newStack, and insert newStack at same position
+        parentNode.Model.Children.RemoveAt(existingIndexInModel);
+        newStack.Children.Add(node.Model);
+        parentNode.Model.Children.Insert(existingIndexInModel, newStack);
+
+        // 2. Remove from parent VM children, and wrap in new VM
+        var newStackVm = new CardLayerTreeItemViewModel(newStack, NotifyElementModified, parentNode);
+        newStackVm.Children.Clear(); // Discard the auto-generated child VM so we can reuse the existing node instance
+        if (existingIndexInVm >= 0)
+        {
+            parentNode.Children.RemoveAt(existingIndexInVm);
+            parentNode.Children.Insert(existingIndexInVm, newStackVm);
+        }
+        else
+        {
+            parentNode.Children.Add(newStackVm);
+        }
+
+        // 3. Re-parent node to the new stack VM
+        node.Parent = newStackVm;
+        newStackVm.Children.Add(node);
+        newStackVm.IsExpanded = true;
+        parentNode.IsExpanded = true;
+
+        NotifyElementModified();
+        return newStackVm;
     }
 
     public void DeleteElement(CardLayerTreeItemViewModel node)
