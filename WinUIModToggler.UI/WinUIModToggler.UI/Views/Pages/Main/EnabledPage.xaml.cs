@@ -217,7 +217,7 @@ public sealed partial class EnabledPage : Page
             var addHStack = new MenuFlyoutItem
             {
                 Text = "Horizontal Stack (HStack)",
-                Icon = new FontIcon { Glyph = "\uE8B7" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.HStack)
             };
             addHStack.Click += (_, _) =>
             {
@@ -229,7 +229,7 @@ public sealed partial class EnabledPage : Page
             var addVStack = new MenuFlyoutItem
             {
                 Text = "Vertical Stack (VStack)",
-                Icon = new FontIcon { Glyph = "\uE8FD" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.VStack)
             };
             addVStack.Click += (_, _) =>
             {
@@ -241,7 +241,7 @@ public sealed partial class EnabledPage : Page
             var addLabel = new MenuFlyoutItem
             {
                 Text = "Text Label",
-                Icon = new FontIcon { Glyph = "\uE8C9" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Label)
             };
             addLabel.Click += (_, _) =>
             {
@@ -253,7 +253,7 @@ public sealed partial class EnabledPage : Page
             var addIcon = new MenuFlyoutItem
             {
                 Text = "Icon",
-                Icon = new FontIcon { Glyph = "\uE734" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Icon)
             };
             addIcon.Click += (_, _) =>
             {
@@ -265,7 +265,7 @@ public sealed partial class EnabledPage : Page
             var addFrame = new MenuFlyoutItem
             {
                 Text = "Frame",
-                Icon = new FontIcon { Glyph = "\uE74C" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Frame)
             };
             addFrame.Click += (_, _) =>
             {
@@ -299,7 +299,7 @@ public sealed partial class EnabledPage : Page
             var wrapHStack = new MenuFlyoutItem
             {
                 Text = "Horizontal Stack (HStack)",
-                Icon = new FontIcon { Glyph = "\uE8B7" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.HStack)
             };
             wrapHStack.Click += (_, _) =>
             {
@@ -314,7 +314,7 @@ public sealed partial class EnabledPage : Page
             var wrapVStack = new MenuFlyoutItem
             {
                 Text = "Vertical Stack (VStack)",
-                Icon = new FontIcon { Glyph = "\uE8FD" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.VStack)
             };
             wrapVStack.Click += (_, _) =>
             {
@@ -329,7 +329,7 @@ public sealed partial class EnabledPage : Page
             var wrapFrame = new MenuFlyoutItem
             {
                 Text = "Frame",
-                Icon = new FontIcon { Glyph = "\uE74C" }
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Frame)
             };
             wrapFrame.Click += (_, _) =>
             {

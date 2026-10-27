@@ -67,11 +67,13 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <FontIcon
+                                    <PathIcon
                                         Grid.Column="0"
-                                        FontSize="14"
+                                        Width="16"
+                                        Height="16"
+                                        VerticalAlignment="Center"
                                         Opacity="{x:Bind RowOpacity, Mode=OneWay}"
-                                        Glyph="{x:Bind IconGlyph, Mode=OneWay}" />
+                                        Data="{x:Bind IconGeometry, Mode=OneWay}" />
 
                                     <TextBlock
                                         Grid.Column="1"
