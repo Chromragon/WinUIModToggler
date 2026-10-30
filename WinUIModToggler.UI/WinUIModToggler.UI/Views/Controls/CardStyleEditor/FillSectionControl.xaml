@@ -61,7 +61,7 @@
                     <TextBox
                         Header="Color (Hex)"
                         Text="{x:Bind ViewModel.SolidColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        PlaceholderText="#FFFFFFFF" />
+                        PlaceholderText="#FFFFFF" />
                 </toolkitControls:Case>
 
                 <toolkitControls:Case Value="LinearGradient">
@@ -75,13 +75,13 @@
                             Grid.Column="0"
                             Header="Start Color"
                             Text="{x:Bind ViewModel.GradientStartColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="#FF525C75" />
+                            PlaceholderText="#525C75" />
 
                         <TextBox
                             Grid.Column="1"
                             Header="End Color"
                             Text="{x:Bind ViewModel.GradientEndColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="#FF182337" />
+                            PlaceholderText="#182337" />
                     </Grid>
                 </toolkitControls:Case>
 
@@ -116,13 +116,13 @@
                                 Grid.Column="0"
                                 Header="Base Color"
                                 Text="{x:Bind ViewModel.PatternBackgroundColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                PlaceholderText="#FF1B1B1B" />
+                                PlaceholderText="#1B1B1B" />
 
                             <TextBox
                                 Grid.Column="1"
                                 Header="Stripe Color"
                                 Text="{x:Bind ViewModel.PatternStripeColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                PlaceholderText="#FF222222" />
+                                PlaceholderText="#222222" />
                         </Grid>
 
                         <NumberBox

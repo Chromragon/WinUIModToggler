@@ -26,22 +26,19 @@ public sealed partial class ModCard2 : UserControl
     private CompositionLinearGradientBrush? _compGradientBrush;
     private ExpressionAnimation? _opacityAnimation;
     private ShapeVisual? _borderVisual;
-
+    private Border? _activeBorderElement;
+    private bool _isVisualTreeBuilt;
     public ModCard2()
     {
         this.InitializeComponent();
         Loaded += ModCard2_Loaded;
         Unloaded += ModCard2_Unloaded;
+        DataContextChanged += ModCard2_DataContextChanged;
     }
 
     private void ModCard2_Loaded(object sender, RoutedEventArgs e)
     {
-        if (CardThemeShadow != null && ShadowCastGrid != null && !CardThemeShadow.Receivers.Contains(ShadowCastGrid))
-        {
-            CardThemeShadow.Receivers.Add(ShadowCastGrid);
-        }
-
-        if (_currentStyle != null)
+        if (!_isVisualTreeBuilt && _currentStyle != null)
         {
             RebuildVisualTree(_currentStyle);
         }
@@ -50,10 +47,36 @@ public sealed partial class ModCard2 : UserControl
     private void ModCard2_Unloaded(object sender, RoutedEventArgs e)
     {
         DisposeCompositionResources();
+        _isVisualTreeBuilt = false;
+    }
+
+    private void ModCard2_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (_currentStyle != null)
+        {
+            RebuildVisualTree(_currentStyle);
+        }
     }
 
     private void DisposeCompositionResources()
     {
+        if (_activeBorderElement != null)
+        {
+            try
+            {
+                ElementCompositionPreview.SetElementChildVisual(_activeBorderElement, null);
+            }
+            catch
+            {
+                // Ignore detachment errors when element is already unloaded
+            }
+            _activeBorderElement = null;
+        }
+
+        CardThemeShadow?.Receivers.Clear();
+        ShadowCastGrid.Visibility = Visibility.Collapsed;
+        ShadowRect.Visibility = Visibility.Collapsed;
+
         _compGradientBrush?.Dispose();
         _borderVisual?.Dispose();
         _opacityAnimation?.Dispose();
@@ -72,27 +95,12 @@ public sealed partial class ModCard2 : UserControl
     {
         _currentStyle = style;
         DisposeCompositionResources();
-
         ContentRootGrid.Children.Clear();
         OverlayRootGrid.Children.Clear();
 
         var root = style.Root;
         double cardWidth = root.Width ?? 250;
         double cardHeight = root.Height ?? 400;
-
-        CardRoot.Width = cardWidth;
-        CardRoot.Height = cardHeight;
-
-        ShadowRect.Width = cardWidth;
-        ShadowRect.Height = cardHeight;
-        ShadowRect.Visibility = root.ShadowEnabled ? Visibility.Visible : Visibility.Collapsed;
-
-        CardContainer.Width = cardWidth;
-        CardContainer.Height = cardHeight;
-        CardContainer.Padding = ToThickness(root.Padding);
-        CardContainer.Background = ResolveBrush(root.Background);
-        CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
-        CardContainer.BorderThickness = new Thickness(root.BorderThickness);
 
         CornerRadius outerRadius = ToCornerRadius(root.CornerRadius);
         CornerRadius innerRadius = new(
@@ -101,37 +109,73 @@ public sealed partial class ModCard2 : UserControl
             Math.Max(0, root.CornerRadius.BottomRight - root.BorderThickness),
             Math.Max(0, root.CornerRadius.BottomLeft - root.BorderThickness));
 
-        CardContainer.CornerRadius = outerRadius;
-        InnerClippingBorder.CornerRadius = innerRadius;
-        ShadowRect.CornerRadius = outerRadius;
+        CardRoot.Width = cardWidth;
+        CardRoot.Height = cardHeight;
+        CardRoot.CornerRadius = outerRadius;
 
-        if (root.ShadowEnabled && !string.IsNullOrWhiteSpace(root.ShadowTranslation))
+        if (root.ShadowEnabled)
         {
-            var parts = root.ShadowTranslation.Split(',');
-            if (parts.Length == 3 &&
-                float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
-                float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
-                float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
+            ShadowCastGrid.Visibility = Visibility.Visible;
+            ShadowCastGrid.Width = cardWidth;
+            ShadowCastGrid.Height = cardHeight;
+            ShadowCastGrid.CornerRadius = outerRadius;
+            ShadowRect.Visibility = Visibility.Visible;
+
+            ShadowRect.Width = cardWidth;
+            ShadowRect.Height = cardHeight;
+            ShadowRect.CornerRadius = outerRadius;
+            ShadowRect.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
+            if (CardThemeShadow != null && !CardThemeShadow.Receivers.Contains(ShadowCastGrid))
             {
-                ShadowRect.Translation = new Vector3(tx, ty, tz);
+                CardThemeShadow.Receivers.Add(ShadowCastGrid);
+            }
+            if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
+            {
+                var parts = root.ShadowTranslation.Split(',');
+                if (parts.Length == 3 &&
+                    float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
+                    float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
+                    float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
+                {
+                    ShadowRect.Translation = new Vector3(tx, ty, tz);
+                }
             }
         }
+        else
+        {
+            ShadowCastGrid.Visibility = Visibility.Collapsed;
+            ShadowRect.Visibility = Visibility.Collapsed;
+            ShadowRect.Translation = Vector3.Zero;
+
+            CardThemeShadow?.Receivers.Clear();
+        }
+
+        CardContainer.Width = cardWidth;
+        CardContainer.Height = cardHeight;
+        CardContainer.Padding = ToThickness(root.Padding);
+        CardContainer.Background = ResolveBrush(root.Background);
+        CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
+        CardContainer.BorderThickness = new Thickness(root.BorderThickness);
+        CardContainer.Opacity = Math.Clamp(root.Opacity, 0.0, 1.0);
+        CardContainer.CornerRadius = outerRadius;
+        InnerClippingBorder.CornerRadius = innerRadius;
+        ApplyRoundedClip(CardContainer, (float)outerRadius.TopLeft, cardWidth, cardHeight);
+        ApplyRoundedClip(InnerClippingBorder, (float)innerRadius.TopLeft, cardWidth - (root.BorderThickness * 2), cardHeight - (root.BorderThickness * 2));
 
         ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
         ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
 
         OverlayRootGrid.Width = cardWidth;
         OverlayRootGrid.Height = cardHeight;
+        OverlayRootGrid.CornerRadius = outerRadius;
 
         foreach (var child in root.Children)
         {
             if (!ShouldRenderElement(child))
                 continue;
-
             var builtElement = BuildElement(child, style);
             if (builtElement is null)
                 continue;
-
             if (child.ElementType == CardElementType.ActiveBorder)
             {
                 OverlayRootGrid.Children.Add(builtElement);
@@ -141,15 +185,14 @@ public sealed partial class ModCard2 : UserControl
                 ContentRootGrid.Children.Add(builtElement);
             }
         }
+        _isVisualTreeBuilt = true;
     }
 
     private bool ShouldRenderElement(CardElementDefinition elementDef)
     {
         if (!elementDef.IsVisible)
             return false;
-
         bool hasPreviewImages = DataContext is ModCardViewModel vm && vm.PreviewImagePaths.Count > 0;
-
         return elementDef.VisibilityCondition switch
         {
             CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
@@ -161,7 +204,6 @@ public sealed partial class ModCard2 : UserControl
     {
         if (!ShouldRenderElement(elementDef))
             return null;
-
         FrameworkElement? control = elementDef switch
         {
             CardSystemElement sys => BuildSystemElement(sys, style),
@@ -171,10 +213,8 @@ public sealed partial class ModCard2 : UserControl
             CardIconElement icon => BuildIconElement(icon),
             _ => null
         };
-
         if (control is null)
             return null;
-
         ApplyCommonLayoutProperties(control, elementDef);
         return control;
     }
@@ -192,10 +232,11 @@ public sealed partial class ModCard2 : UserControl
                     return flipView;
                 }
 
-                return new Grid();
+                return null;
             }
 
             case CardElementType.PrevButton:
+
             case CardElementType.NextButton:
             {
                 string defaultGlyph = sys.ElementType == CardElementType.PrevButton ? "\uEDD9" : "\uEDDA";
@@ -208,7 +249,6 @@ public sealed partial class ModCard2 : UserControl
                         FontSize = sys.FontSize > 0 ? sys.FontSize : 8
                     }
                 };
-
                 if (Application.Current.Resources.TryGetValue("FlipViewNavButtonStyle", out object? styleObj) &&
                     styleObj is Style btnStyle)
                 {
@@ -224,17 +264,15 @@ public sealed partial class ModCard2 : UserControl
                 {
                     Width = style.Root.Width ?? 250,
                     Height = style.Root.Height ?? 400,
+                    CornerRadius = ToCornerRadius(style.Root.CornerRadius),
                     IsHitTestVisible = false
                 };
-
                 SetupActiveBorderComposition(
                     activeBorder,
                     (float)sys.StrokeThickness,
                     (float)style.Root.CornerRadius.TopLeft);
-
                 return activeBorder;
             }
-
             default:
                 return null;
         }
@@ -243,6 +281,7 @@ public sealed partial class ModCard2 : UserControl
     private FrameworkElement BuildStackElement(CardStackElement stackDef, CardStyle2 style)
     {
         FrameworkElement contentHost;
+
         if (stackDef.Orientation == CardStackOrientation.Frame)
         {
             var grid = new Grid
@@ -255,14 +294,12 @@ public sealed partial class ModCard2 : UserControl
             {
                 if (!ShouldRenderElement(child))
                     continue;
-
                 var childControl = BuildElement(child, style);
                 if (childControl != null)
                 {
                     grid.Children.Add(childControl);
                 }
             }
-
             contentHost = grid;
         }
         else
@@ -281,14 +318,12 @@ public sealed partial class ModCard2 : UserControl
             {
                 if (!ShouldRenderElement(child))
                     continue;
-
                 var childControl = BuildElement(child, style);
                 if (childControl != null)
                 {
                     stackPanel.Children.Add(childControl);
                 }
             }
-
             contentHost = stackPanel;
         }
 
@@ -321,7 +356,7 @@ public sealed partial class ModCard2 : UserControl
         {
             Text = ResolveLabelText(labelDef),
             FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
-            Foreground = ResolveBrush(labelDef.Foreground),
+            Foreground = ResolveLabelForegroundBrush(labelDef.Foreground),
             FontWeight = labelDef.IsBold ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = labelDef.IsItalic ? FontStyle.Italic : FontStyle.Normal,
             TextTrimming = labelDef.EnableCharacterEllipsis ? TextTrimming.CharacterEllipsis : TextTrimming.None,
@@ -338,6 +373,25 @@ public sealed partial class ModCard2 : UserControl
         };
     }
 
+    private static Brush ResolveLabelForegroundBrush(CardBrushDefinition brushDef)
+    {
+        var brush = ResolveBrush(brushDef);
+        if (brush is SolidColorBrush scb)
+        {
+            var grad = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(0, 1),
+                Opacity = scb.Opacity
+            };
+            grad.GradientStops.Add(new GradientStop { Color = scb.Color, Offset = 0.0 });
+            grad.GradientStops.Add(new GradientStop { Color = scb.Color, Offset = 1.0 });
+            return grad;
+        }
+
+        return brush;
+    }
+
     private FrameworkElement BuildImageElement(CardImageElement imageDef, CardStyle2 style)
     {
         var img = new Image
@@ -352,7 +406,14 @@ public sealed partial class ModCard2 : UserControl
             string fullPath = Path.Combine(style.FolderPath, "Assets", imageDef.AssetFileName);
             if (File.Exists(fullPath))
             {
-                img.Source = new BitmapImage(new Uri(fullPath));
+                if (fullPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                {
+                    img.Source = new SvgImageSource(new Uri(fullPath));
+                }
+                else
+                {
+                    img.Source = new BitmapImage(new Uri(fullPath));
+                }
             }
         }
 
@@ -361,11 +422,13 @@ public sealed partial class ModCard2 : UserControl
             imageDef.CornerRadius.BottomRight > 0 ||
             imageDef.CornerRadius.BottomLeft > 0)
         {
-            return new Border
+            var imgBorder = new Border
             {
                 CornerRadius = ToCornerRadius(imageDef.CornerRadius),
                 Child = img
             };
+            ApplyRoundedClip(imgBorder, (float)imageDef.CornerRadius.TopLeft, imageDef.Width, imageDef.Height);
+            return imgBorder;
         }
 
         return img;
@@ -402,7 +465,6 @@ public sealed partial class ModCard2 : UserControl
     private string ResolveLabelText(CardLabelElement labelDef)
     {
         var vm = DataContext as ModCardViewModel;
-
         return labelDef.BindingSource switch
         {
             CardLabelBindingSource.LiteralText => labelDef.LiteralText,
@@ -420,7 +482,6 @@ public sealed partial class ModCard2 : UserControl
     {
         if (string.IsNullOrWhiteSpace(fontFamilyName))
             return new FontFamily("Segoe UI");
-
         if (style.Fonts.TryGetValue(fontFamilyName, out string? fontPath) &&
             !string.IsNullOrWhiteSpace(fontPath) &&
             File.Exists(fontPath))
@@ -461,10 +522,9 @@ public sealed partial class ModCard2 : UserControl
                     EndPoint = new Point(brushDef.EndX, brushDef.EndY),
                     Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
                 };
-
                 foreach (var stop in brushDef.GradientStops)
                 {
-                    var solid = stop.ColorHex.ToSolidColorBrush("#FFFFFFFF");
+                    var solid = stop.ColorHex.ToSolidColorBrush("#FFFFFF");
                     grad.GradientStops.Add(new GradientStop
                     {
                         Color = solid.Color,
@@ -491,7 +551,6 @@ public sealed partial class ModCard2 : UserControl
                     CardThemeBrushKey.SolidBackgroundBase => "SolidBackgroundFillColorBaseBrush",
                     _ => null
                 };
-
                 if (resourceKey != null &&
                     Application.Current.Resources.TryGetValue(resourceKey, out object? res) &&
                     res is Brush themeBrush)
@@ -505,9 +564,8 @@ public sealed partial class ModCard2 : UserControl
             case CardBrushType.DiagonalStripes:
             {
                 double spacing = Math.Clamp(brushDef.PatternStripeSpacing, 2.0, 100.0);
-                Color bgColor = brushDef.PatternBackgroundColorHex.ToSolidColorBrush("#FF1B1B1B").Color;
-                Color stripeColor = brushDef.PatternStripeColorHex.ToSolidColorBrush("#FF222222").Color;
-
+                Color bgColor = brushDef.PatternBackgroundColorHex.ToSolidColorBrush("#1B1B1B").Color;
+                Color stripeColor = brushDef.PatternStripeColorHex.ToSolidColorBrush("#222222").Color;
                 var stripeBrush = new LinearGradientBrush
                 {
                     MappingMode = BrushMappingMode.Absolute,
@@ -516,16 +574,13 @@ public sealed partial class ModCard2 : UserControl
                     EndPoint = new Point(spacing, spacing),
                     Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
                 };
-
                 stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 0.0 });
                 stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 0.45 });
                 stripeBrush.GradientStops.Add(new GradientStop { Color = stripeColor, Offset = 0.50 });
                 stripeBrush.GradientStops.Add(new GradientStop { Color = stripeColor, Offset = 0.95 });
                 stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 1.0 });
-
                 return stripeBrush;
             }
-
             default:
                 return new SolidColorBrush(Colors.Transparent);
         }
@@ -535,28 +590,25 @@ public sealed partial class ModCard2 : UserControl
     {
         if (strokeThickness <= 0)
             return;
-
         try
         {
             var syncService = App.Services.GetRequiredService<ModCardAnimationSyncService>();
             var compositor = syncService.Compositor;
+
             var borderElementVisual = ElementCompositionPreview.GetElementVisual(targetBorder);
 
             var gradient = compositor.CreateLinearGradientBrush();
             gradient.StartPoint = new Vector2(0, 0);
             gradient.EndPoint = new Vector2(1, 1);
-
             gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.0f, Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
             gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.3f, Color.FromArgb(255, 0xFF, 0xFF, 0x7A)));
             gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.6f, Color.FromArgb(255, 0x68, 0x73, 0x00)));
             gradient.ColorStops.Add(compositor.CreateColorGradientStop(1.0f, Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
-
             _compGradientBrush = gradient;
 
             var geometry = compositor.CreateRoundedRectangleGeometry();
             geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
             geometry.Offset = new Vector2(strokeThickness / 2f, strokeThickness / 2f);
-
             var geometrySizeAnimation = compositor.CreateExpressionAnimation(
                 "Vector2(Max(0, visual.Size.X - stroke), Max(0, visual.Size.Y - stroke))");
             geometrySizeAnimation.SetReferenceParameter("visual", borderElementVisual);
@@ -569,17 +621,60 @@ public sealed partial class ModCard2 : UserControl
 
             var shapeVisual = compositor.CreateShapeVisual();
             shapeVisual.Shapes.Add(shape);
-
             var visualSizeAnimation = compositor.CreateExpressionAnimation("visual.Size");
             visualSizeAnimation.SetReferenceParameter("visual", borderElementVisual);
             shapeVisual.StartAnimation("Size", visualSizeAnimation);
-
             _opacityAnimation = compositor.CreateExpressionAnimation("0.6 + (shared.Progress * 0.4)");
             _opacityAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
             shapeVisual.StartAnimation("Opacity", _opacityAnimation);
-
             _borderVisual = shapeVisual;
+            _activeBorderElement = targetBorder;
+
             ElementCompositionPreview.SetElementChildVisual(targetBorder, shapeVisual);
+        }
+        catch
+        {
+            // Ignore composition initialization issues when detached
+        }
+    }
+
+    private static void ApplyRoundedClip(UIElement element, float cornerRadius, double? width = null, double? height = null)
+    {
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+            if (cornerRadius <= 0)
+            {
+                visual.Clip = null;
+                return;
+            }
+
+            var compositor = visual.Compositor;
+
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
+
+            if (width.HasValue && height.HasValue && width.Value > 0 && height.Value > 0)
+            {
+                geometry.Size = new Vector2((float)width.Value, (float)height.Value);
+                visual.Clip = compositor.CreateGeometricClip(geometry);
+            }
+            else if (element is FrameworkElement fe)
+            {
+                fe.SizeChanged += (s, e) =>
+                {
+                    if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+                    {
+                        geometry.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+                        visual.Clip = compositor.CreateGeometricClip(geometry);
+                    }
+                };
+                if (fe.ActualWidth > 0 && fe.ActualHeight > 0)
+                {
+                    geometry.Size = new Vector2((float)fe.ActualWidth, (float)fe.ActualHeight);
+                    visual.Clip = compositor.CreateGeometricClip(geometry);
+                }
+            }
         }
         catch
         {

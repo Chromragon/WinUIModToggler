@@ -557,7 +557,7 @@ public sealed partial class ModCard : UserControl
 
 public static class ColorExtensions
 {
-    public static SolidColorBrush ToSolidColorBrush(this string? hex, string fallbackHex = "FF1E1E1E")
+    public static SolidColorBrush ToSolidColorBrush(this string? hex, string fallbackHex = "#1E1E1E")
     {
         return new SolidColorBrush(ParseHexColor(hex) ?? ParseHexColor(fallbackHex) ?? Colors.Transparent);
     }
@@ -593,6 +593,15 @@ public static class ColorExtensions
                 (byte)((rgb >> 8) & 0xFF),
                 (byte)(rgb & 0xFF)
             );
+        }
+
+        // RGB (3 characters: e.g., "FFF" -> "FFFFFF")
+        if (hex.Length == 3 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb3))
+        {
+            byte r = (byte)(((rgb3 >> 8) & 0xF) * 0x11);
+            byte g = (byte)(((rgb3 >> 4) & 0xF) * 0x11);
+            byte b = (byte)((rgb3 & 0xF) * 0x11);
+            return Color.FromArgb(255, r, g, b);
         }
 
         return null;

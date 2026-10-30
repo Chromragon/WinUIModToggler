@@ -24,19 +24,9 @@
         <StackPanel Padding="14,12,14,16" Spacing="10">
             <NumberBox
                 Header="Breathing Border Thickness"
-                Visibility="{x:Bind ViewModel.IsActiveBorder, Mode=OneWay}"
                 Value="{x:Bind ViewModel.StrokeThickness, Mode=TwoWay}"
                 Minimum="0"
                 Maximum="20"
-                SmallChange="1"
-                SpinButtonPlacementMode="Compact" />
-
-            <NumberBox
-                Header="Icon Font Size"
-                Visibility="{x:Bind ViewModel.IsNavButton, Mode=OneWay}"
-                Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}"
-                Minimum="4"
-                Maximum="36"
                 SmallChange="1"
                 SpinButtonPlacementMode="Compact" />
         </StackPanel>

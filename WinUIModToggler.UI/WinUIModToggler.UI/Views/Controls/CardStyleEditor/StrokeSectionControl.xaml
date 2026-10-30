@@ -75,8 +75,8 @@
 
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="108" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
 
                 <NumberBox
@@ -88,12 +88,20 @@
                     SmallChange="1"
                     SpinButtonPlacementMode="Compact" />
 
-                <TextBox
+                <NumberBox
                     Grid.Column="1"
-                    Header="Stroke Color (Hex)"
-                    Text="{x:Bind ViewModel.BorderColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="#FF525C75" />
+                    Header="Opacity %"
+                    Value="{x:Bind ViewModel.BorderOpacityPercent, Mode=TwoWay}"
+                    Minimum="0"
+                    Maximum="100"
+                    SmallChange="5"
+                    SpinButtonPlacementMode="Compact" />
             </Grid>
+
+            <TextBox
+                Header="Stroke Color (Hex)"
+                Text="{x:Bind ViewModel.BorderColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                PlaceholderText="#525C75" />
         </StackPanel>
     </StackPanel>
 </UserControl>

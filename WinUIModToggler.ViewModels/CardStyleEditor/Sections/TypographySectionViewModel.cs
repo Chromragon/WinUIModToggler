@@ -74,7 +74,11 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         _suppressUpdates = true;
         BindingSourceIndex = (int)label.BindingSource;
         LiteralText = label.LiteralText;
-        FontFamily = label.FontFamily;
+
+        string initialFont = string.IsNullOrWhiteSpace(label.FontFamily) ? "Segoe UI" : label.FontFamily;
+        string? matchedFont = AvailableFonts.FirstOrDefault(f => string.Equals(f, initialFont, StringComparison.OrdinalIgnoreCase));
+        FontFamily = matchedFont ?? initialFont;
+
         FontSize = label.FontSize;
         IsBold = label.IsBold;
         IsItalic = label.IsItalic;

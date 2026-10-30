@@ -51,9 +51,9 @@
                     Grid.Column="0"
                     Header="Font Family"
                     HorizontalAlignment="Stretch"
-                    IsEditable="True"
                     ItemsSource="{x:Bind ViewModel.AvailableFonts, Mode=OneWay}"
-                    Text="{x:Bind ViewModel.FontFamily, Mode=TwoWay}" />
+                    SelectedItem="{x:Bind ViewModel.FontFamily, Mode=TwoWay}"
+                    PlaceholderText="Select font..." />
 
                 <NumberBox
                     Grid.Column="1"

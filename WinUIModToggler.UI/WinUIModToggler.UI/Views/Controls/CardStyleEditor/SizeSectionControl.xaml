@@ -22,34 +22,34 @@
         </Border>
 
         <StackPanel Padding="14,12,14,16" Spacing="10">
-            <Grid ColumnSpacing="8" RowSpacing="8">
+            <Grid
+                ColumnSpacing="8"
+                Visibility="{x:Bind ViewModel.IsAutoAllowed, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
 
                 <CheckBox
-                    Grid.Row="0"
                     Grid.Column="0"
                     Content="Fixed Width"
-                    Visibility="{x:Bind ViewModel.IsAutoAllowed, Mode=OneWay}"
                     IsChecked="{x:Bind ViewModel.IsFixedWidth, Mode=TwoWay}"
                     MinWidth="0" />
 
                 <CheckBox
-                    Grid.Row="0"
                     Grid.Column="1"
                     Content="Fixed Height"
-                    Visibility="{x:Bind ViewModel.IsAutoAllowed, Mode=OneWay}"
                     IsChecked="{x:Bind ViewModel.IsFixedHeight, Mode=TwoWay}"
                     MinWidth="0" />
+            </Grid>
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
                 <NumberBox
-                    Grid.Row="1"
                     Grid.Column="0"
                     Header="W"
                     IsEnabled="{x:Bind ViewModel.IsFixedWidth, Mode=OneWay}"
@@ -60,7 +60,6 @@
                     SpinButtonPlacementMode="Compact" />
 
                 <NumberBox
-                    Grid.Row="1"
                     Grid.Column="1"
                     Header="H"
                     IsEnabled="{x:Bind ViewModel.IsFixedHeight, Mode=OneWay}"

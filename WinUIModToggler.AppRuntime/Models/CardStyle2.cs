@@ -168,9 +168,37 @@ public sealed class CardCornerRadius
     public CardCornerRadius Clone() => new(TopLeft, TopRight, BottomRight, BottomLeft);
 }
 
+public static class CardColorHelper
+{
+    public static string NormalizeHex(string? hex, string defaultHex = "#FFFFFF")
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+            return defaultHex;
+
+        string s = hex.Trim().ToUpperInvariant();
+        if (!s.StartsWith('#'))
+            s = "#" + s;
+
+        // Convert legacy 8-digit ARGB "#FFAABBCC" to standard 6-digit RGB "#AABBCC"
+        if (s.Length == 9 && s.StartsWith("#FF", StringComparison.Ordinal))
+        {
+            s = "#" + s[3..];
+        }
+
+        return s;
+    }
+}
+
 public sealed class CardGradientStop
 {
-    public string ColorHex { get; set; } = "#FFFFFFFF";
+    private string _colorHex = "#FFFFFF";
+
+    public string ColorHex
+    {
+        get => _colorHex;
+        set => _colorHex = CardColorHelper.NormalizeHex(value, "#FFFFFF");
+    }
+
     public double Offset { get; set; } = 0.0;
 
     public CardGradientStop()
@@ -189,7 +217,14 @@ public sealed class CardGradientStop
 public sealed class CardBrushDefinition
 {
     public CardBrushType Type { get; set; } = CardBrushType.None;
-    public string SolidColorHex { get; set; } = "#FFFFFFFF";
+
+    private string _solidColorHex = "#FFFFFF";
+    public string SolidColorHex
+    {
+        get => _solidColorHex;
+        set => _solidColorHex = CardColorHelper.NormalizeHex(value, "#FFFFFF");
+    }
+
     public CardThemeBrushKey ThemeKey { get; set; } = CardThemeBrushKey.CardBackgroundDefault;
     public double StartX { get; set; } = 0.0;
     public double StartY { get; set; } = 0.5;
@@ -197,8 +232,21 @@ public sealed class CardBrushDefinition
     public double EndY { get; set; } = 0.5;
     public double Opacity { get; set; } = 1.0;
     public List<CardGradientStop> GradientStops { get; set; } = [];
-    public string PatternBackgroundColorHex { get; set; } = "#FF1B1B1B";
-    public string PatternStripeColorHex { get; set; } = "#FF222222";
+
+    private string _patternBgHex = "#1B1B1B";
+    public string PatternBackgroundColorHex
+    {
+        get => _patternBgHex;
+        set => _patternBgHex = CardColorHelper.NormalizeHex(value, "#1B1B1B");
+    }
+
+    private string _patternStripeHex = "#222222";
+    public string PatternStripeColorHex
+    {
+        get => _patternStripeHex;
+        set => _patternStripeHex = CardColorHelper.NormalizeHex(value, "#222222");
+    }
+
     public double PatternStripeSpacing { get; set; } = 7.0;
 
     public static CardBrushDefinition CreateNone() => new() { Type = CardBrushType.None };
@@ -218,8 +266,8 @@ public sealed class CardBrushDefinition
     };
 
     public static CardBrushDefinition CreateDiagonalStripes(
-        string backgroundHex = "#FF1B1B1B",
-        string stripeHex = "#FF222222",
+        string backgroundHex = "#1B1B1B",
+        string stripeHex = "#222222",
         double spacing = 7.0,
         double opacity = 1.0) => new()
     {
@@ -322,7 +370,7 @@ public sealed class CardRootElement : CardElementDefinition
     public CardBrushDefinition Background { get; set; } = CardBrushDefinition.CreateTheme(CardThemeBrushKey.CardBackgroundDefault);
     public CardCornerRadius CornerRadius { get; set; } = new(10);
     public double BorderThickness { get; set; } = 2.0;
-    public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateSolid("#FF525C75");
+    public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateSolid("#525C75");
     public bool ShadowEnabled { get; set; } = false;
     public string ShadowTranslation { get; set; } = "0, 0, 16";
 
@@ -485,7 +533,7 @@ public sealed class CardLabelElement : CardElementDefinition
     public string LiteralText { get; set; } = "Sample Text";
     public string FontFamily { get; set; } = "Segoe UI";
     public double FontSize { get; set; } = 14.0;
-    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFFFF");
+    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFF");
     public bool IsBold { get; set; }
     public bool IsItalic { get; set; }
     public bool EnableCharacterEllipsis { get; set; } = true;
@@ -551,7 +599,7 @@ public sealed class CardIconElement : CardElementDefinition
 {
     public string Glyph { get; set; } = "\uE713";
     public double FontSize { get; set; } = 16.0;
-    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFFFF");
+    public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFF");
 
     public CardIconElement()
     {

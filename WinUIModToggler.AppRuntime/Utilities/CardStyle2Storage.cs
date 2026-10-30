@@ -111,6 +111,12 @@ internal static class CardStyle2Storage
         Directory.CreateDirectory(defaultFolder);
         Directory.CreateDirectory(defaultAssetsFolder);
 
+        string crossSvgPath = Path.Combine(defaultAssetsFolder, "cross.svg");
+        if (!File.Exists(crossSvgPath))
+        {
+            File.WriteAllText(crossSvgPath, CrossSvgContent);
+        }
+
         if (!File.Exists(defaultJsonPath))
         {
             var defaultStyle = CreateDefaultStyle(defaultFolder);
@@ -128,8 +134,8 @@ internal static class CardStyle2Storage
             Height = 400,
             CornerRadius = new CardCornerRadius(10),
             BorderThickness = 2,
-            BorderBrush = CardBrushDefinition.CreateSolid("#FF525C75"),
-            Background = CardBrushDefinition.CreateSolid("#FF0B0B0B"),
+            BorderBrush = CardBrushDefinition.CreateSolid("#525C75"),
+            Background = CardBrushDefinition.CreateSolid("#0B0B0B"),
             ShadowEnabled = false,
             ShadowTranslation = "0, 0, 16"
         };
@@ -151,18 +157,19 @@ internal static class CardStyle2Storage
             Margin = new CardSpacingThickness(6),
             CornerRadius = new CardCornerRadius(8),
             BorderThickness = 2,
-            BorderBrush = CardBrushDefinition.CreateSolid("#FF141414"),
-            Background = CardBrushDefinition.CreateDiagonalStripes("#FF1B1B1B", "#FF222222", spacing: 7.0, opacity: 1.0),
+            BorderBrush = CardBrushDefinition.CreateSolid("#141414"),
+            Background = CardBrushDefinition.CreateDiagonalStripes("#1B1B1B", "#222222", spacing: 7.0, opacity: 1.0),
             Spacing = 10
         };
 
-        var placeholderCross = new CardIconElement
+        var placeholderCross = new CardImageElement
         {
-            Id = "icon-placeholder-cross",
+            Id = "img-placeholder-cross",
             DisplayName = "Placeholder Cross",
-            Glyph = "\uE711",
-            FontSize = 68,
-            Foreground = CardBrushDefinition.CreateSolid("#FF121212"),
+            AssetFileName = "cross.svg",
+            Width = 72,
+            Height = 72,
+            Stretch = "Uniform",
             Opacity = 0.85,
             HorizontalAlignment = CardHorizontalAlignment.Center,
             VerticalAlignment = CardVerticalAlignment.Center
@@ -177,14 +184,70 @@ internal static class CardStyle2Storage
             FontFamily = "InpinHongmengti",
             FontSize = 24,
             IsBold = true,
-            Foreground = CardBrushDefinition.CreateSolid("#FF383838"),
-            Opacity = 0.85,
+            Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
+            Opacity = 1.0,
             HorizontalAlignment = CardHorizontalAlignment.Center,
             VerticalAlignment = CardVerticalAlignment.Center
         };
 
         placeholder.Children.Add(placeholderCross);
         placeholder.Children.Add(placeholderLabel);
+
+        // Frame-based Placeholder (Sibling isolation)
+        var framePlaceholder = new CardStackElement(CardStackOrientation.Frame, "Placeholder (Frame)")
+        {
+            Id = "frame-placeholder",
+            VisibilityCondition = CardVisibilityCondition.NoCardPreview,
+            HorizontalAlignment = CardHorizontalAlignment.Stretch,
+            VerticalAlignment = CardVerticalAlignment.Stretch,
+            Margin = new CardSpacingThickness(6),
+            IsVisible = false
+        };
+
+        var framePlaceholderBg = new CardStackElement(CardStackOrientation.Vertical, "Placeholder Background")
+        {
+            Id = "stack-frame-placeholder-bg",
+            HorizontalAlignment = CardHorizontalAlignment.Stretch,
+            VerticalAlignment = CardVerticalAlignment.Stretch,
+            CornerRadius = new CardCornerRadius(8),
+            BorderThickness = 2,
+            BorderBrush = CardBrushDefinition.CreateSolid("#141414"),
+            Background = CardBrushDefinition.CreateDiagonalStripes("#1B1B1B", "#222222", spacing: 7.0, opacity: 1.0)
+        };
+
+        var framePlaceholderCross = new CardImageElement
+        {
+            Id = "img-frame-placeholder-cross",
+            DisplayName = "Placeholder Cross",
+            AssetFileName = "cross.svg",
+            Width = 72,
+            Height = 72,
+            Stretch = "Uniform",
+            Opacity = 0.85,
+            HorizontalAlignment = CardHorizontalAlignment.Center,
+            VerticalAlignment = CardVerticalAlignment.Center,
+            Margin = new CardSpacingThickness(0, 0, 0, 42)
+        };
+
+        var framePlaceholderLabel = new CardLabelElement
+        {
+            Id = "lbl-frame-placeholder-empty",
+            DisplayName = "Empty Label",
+            BindingSource = CardLabelBindingSource.LiteralText,
+            LiteralText = "EMPTY",
+            FontFamily = "InpinHongmengti",
+            FontSize = 24,
+            IsBold = true,
+            Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
+            Opacity = 1.0,
+            HorizontalAlignment = CardHorizontalAlignment.Center,
+            VerticalAlignment = CardVerticalAlignment.Center,
+            Margin = new CardSpacingThickness(0, 82, 0, 0)
+        };
+
+        framePlaceholder.Children.Add(framePlaceholderBg);
+        framePlaceholder.Children.Add(framePlaceholderCross);
+        framePlaceholder.Children.Add(framePlaceholderLabel);
 
         // Top Namespace Badge
         var topBadge = new CardStackElement(CardStackOrientation.Horizontal, "Top Badge")
@@ -194,7 +257,7 @@ internal static class CardStyle2Storage
             VerticalAlignment = CardVerticalAlignment.Top,
             Padding = new CardSpacingThickness(14, 6, 14, 8),
             CornerRadius = new CardCornerRadius(0, 0, 8, 8),
-            Background = CardBrushDefinition.CreateLinearGradient("#FF525C75", "#FF182337", opacity: 1.0)
+            Background = CardBrushDefinition.CreateLinearGradient("#525C75", "#182337", opacity: 1.0)
         };
 
         var namespaceLabel = new CardLabelElement
@@ -204,7 +267,7 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.Namespace,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFFFFFFF"),
+            Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
             HorizontalAlignment = CardHorizontalAlignment.Center,
             VerticalAlignment = CardVerticalAlignment.Center
         };
@@ -218,7 +281,7 @@ internal static class CardStyle2Storage
             VerticalAlignment = CardVerticalAlignment.Bottom,
             Height = 58,
             Padding = new CardSpacingThickness(11, 12, 11, 11),
-            Background = CardBrushDefinition.CreateLinearGradient("#FF525C75", "#FF182337", opacity: 0.65)
+            Background = CardBrushDefinition.CreateLinearGradient("#525C75", "#182337", opacity: 0.65)
         };
 
         var modNameRow = new CardStackElement(CardStackOrientation.Horizontal, "Mod Name Row")
@@ -237,7 +300,7 @@ internal static class CardStyle2Storage
             FontFamily = "InpinHongmengti",
             FontSize = 14,
             IsBold = true,
-            Foreground = CardBrushDefinition.CreateSolid("#FFFFFFFF"),
+            Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
             HorizontalAlignment = CardHorizontalAlignment.Left,
             VerticalAlignment = CardVerticalAlignment.Center,
             TextLineBounds = CardTextLineBounds.Tight
@@ -260,7 +323,7 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.TargetDisplayName,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
         });
 
@@ -272,7 +335,7 @@ internal static class CardStyle2Storage
             LiteralText = "|",
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
         });
 
@@ -283,7 +346,7 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.Author,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
-            Foreground = CardBrushDefinition.CreateSolid("#FFCDCDCD"),
+            Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
         });
 
@@ -306,6 +369,7 @@ internal static class CardStyle2Storage
 
         root.Children.Add(flipView);
         root.Children.Add(placeholder);
+        root.Children.Add(framePlaceholder);
         root.Children.Add(topBadge);
         root.Children.Add(bottomBar);
         root.Children.Add(prevBtn);
@@ -323,4 +387,11 @@ internal static class CardStyle2Storage
         RefreshAssetsMetadata(style);
         return style;
     }
+
+    private const string CrossSvgContent = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" fill="none">
+  <line x1="15" y1="15" x2="85" y2="85" stroke="#121212" stroke-width="12" stroke-linecap="butt" />
+  <line x1="85" y1="15" x2="15" y2="85" stroke="#121212" stroke-width="12" stroke-linecap="butt" />
+</svg>
+""";
 }

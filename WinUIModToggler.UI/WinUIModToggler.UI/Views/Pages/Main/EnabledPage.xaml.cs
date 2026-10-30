@@ -135,6 +135,7 @@ public sealed partial class EnabledPage : Page
             CardElementType.Root => typeof(RootPropertiesPage),
             CardElementType.HStack or CardElementType.VStack or CardElementType.Frame => typeof(StackPropertiesPage),
             CardElementType.Label => typeof(LabelPropertiesPage),
+            CardElementType.Image => typeof(ImagePropertiesPage),
             CardElementType.Icon => typeof(IconPropertiesPage),
             CardElementType.FlipView or CardElementType.PrevButton or CardElementType.NextButton or CardElementType.ActiveBorder => typeof(SystemPropertiesPage),
             _ => typeof(DefaultPropertiesPage)
@@ -250,14 +251,14 @@ public sealed partial class EnabledPage : Page
                 NavigateToPropertiesPage(added.Model);
             };
 
-            var addIcon = new MenuFlyoutItem
+            var addImage = new MenuFlyoutItem
             {
-                Text = "Icon",
-                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Icon)
+                Text = "Image",
+                Icon = CardLayerTreeItemViewModel.CreateIconElement(CardElementType.Image)
             };
-            addIcon.Click += (_, _) =>
+            addImage.Click += (_, _) =>
             {
-                var added = ViewModel.AddChildElement(targetItem, CardElementType.Icon);
+                var added = ViewModel.AddChildElement(targetItem, CardElementType.Image);
                 ElementTreeView.SelectedItem = added;
                 NavigateToPropertiesPage(added.Model);
             };
@@ -278,7 +279,7 @@ public sealed partial class EnabledPage : Page
             addSubMenu.Items.Add(addVStack);
             addSubMenu.Items.Add(addFrame);
             addSubMenu.Items.Add(addLabel);
-            addSubMenu.Items.Add(addIcon);
+            addSubMenu.Items.Add(addImage);
 
             menu.Items.Add(addSubMenu);
         }
@@ -407,6 +408,7 @@ public sealed partial class EnabledPage : Page
         picker.FileTypeFilter.Add(".jpg");
         picker.FileTypeFilter.Add(".jpeg");
         picker.FileTypeFilter.Add(".webp");
+        picker.FileTypeFilter.Add(".svg");
 
         var hwnd = WindowNative.GetWindowHandle(App.MainWindow);
         InitializeWithWindow.Initialize(picker, hwnd);

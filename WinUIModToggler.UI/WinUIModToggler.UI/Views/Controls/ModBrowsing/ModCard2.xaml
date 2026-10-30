@@ -7,7 +7,7 @@
     mc:Ignorable="d">
 
     <Grid x:Name="CardRoot">
-        <Grid x:Name="ShadowCastGrid" />
+        <Grid x:Name="ShadowCastGrid" Visibility="Collapsed" />
 
         <Border x:Name="ShadowRect" Visibility="Collapsed">
             <Border.Shadow>

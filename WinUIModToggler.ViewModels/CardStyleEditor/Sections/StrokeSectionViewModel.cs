@@ -29,7 +29,10 @@ public sealed partial class StrokeSectionViewModel : ObservableObject
     public partial double BorderThickness { get; set; }
 
     [ObservableProperty]
-    public partial string BorderColorHex { get; set; } = "#FF525C75";
+    public partial double BorderOpacityPercent { get; set; } = 100.0;
+
+    [ObservableProperty]
+    public partial string BorderColorHex { get; set; } = "#525C75";
 
     public StrokeSectionViewModel(
         CardCornerRadius cornerRadius,
@@ -51,7 +54,8 @@ public sealed partial class StrokeSectionViewModel : ObservableObject
         CornerBottomRight = cornerRadius.BottomRight;
         CornerBottomLeft = cornerRadius.BottomLeft;
         BorderThickness = initialBorderThickness;
-        BorderColorHex = borderBrush.SolidColorHex;
+        BorderColorHex = string.IsNullOrWhiteSpace(borderBrush.SolidColorHex) ? "#525C75" : borderBrush.SolidColorHex;
+        BorderOpacityPercent = Math.Round(borderBrush.Opacity * 100.0, 0);
         _suppressUpdates = false;
     }
 
@@ -90,7 +94,19 @@ public sealed partial class StrokeSectionViewModel : ObservableObject
         if (value > 0 && _borderBrush.Type == CardBrushType.None)
         {
             _borderBrush.Type = CardBrushType.SolidColor;
+            if (_borderBrush.Opacity <= 0 || BorderOpacityPercent <= 0)
+            {
+                BorderOpacityPercent = 100.0;
+                _borderBrush.Opacity = 1.0;
+            }
         }
+        _onChanged();
+    }
+
+    partial void OnBorderOpacityPercentChanged(double value)
+    {
+        if (_suppressUpdates || double.IsNaN(value)) return;
+        _borderBrush.Opacity = Math.Clamp(value, 0.0, 100.0) / 100.0;
         _onChanged();
     }
 
@@ -99,6 +115,11 @@ public sealed partial class StrokeSectionViewModel : ObservableObject
         if (_suppressUpdates || string.IsNullOrWhiteSpace(value)) return;
         _borderBrush.Type = CardBrushType.SolidColor;
         _borderBrush.SolidColorHex = value.Trim();
+        if (_borderBrush.Opacity <= 0 || BorderOpacityPercent <= 0)
+        {
+            BorderOpacityPercent = 100.0;
+            _borderBrush.Opacity = 1.0;
+        }
         _onChanged();
     }
 }

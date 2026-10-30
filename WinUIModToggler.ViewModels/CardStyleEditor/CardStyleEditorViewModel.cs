@@ -85,7 +85,12 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
                 BindingSource = CardLabelBindingSource.LiteralText,
                 LiteralText = "New Label"
             },
-            CardElementType.Image => new CardImageElement(),
+            CardElementType.Image => new CardImageElement
+            {
+                DisplayName = "Image",
+                Width = 48,
+                Height = 48
+            },
             CardElementType.Icon => new CardIconElement(),
             _ => new CardLabelElement()
         };

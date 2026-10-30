@@ -29,22 +29,22 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public bool IsDiagonalStripes => BrushTypeIndex == (int)CardBrushType.DiagonalStripes;
 
     [ObservableProperty]
-    public partial string SolidColorHex { get; set; } = "#FFFFFFFF";
+    public partial string SolidColorHex { get; set; } = "#FFFFFF";
 
     [ObservableProperty]
-    public partial string GradientStartColorHex { get; set; } = "#FF525C75";
+    public partial string GradientStartColorHex { get; set; } = "#525C75";
 
     [ObservableProperty]
-    public partial string GradientEndColorHex { get; set; } = "#FF182337";
+    public partial string GradientEndColorHex { get; set; } = "#182337";
 
     [ObservableProperty]
     public partial int ThemeKeyIndex { get; set; }
 
     [ObservableProperty]
-    public partial string PatternBackgroundColorHex { get; set; } = "#FF1B1B1B";
+    public partial string PatternBackgroundColorHex { get; set; } = "#1B1B1B";
 
     [ObservableProperty]
-    public partial string PatternStripeColorHex { get; set; } = "#FF222222";
+    public partial string PatternStripeColorHex { get; set; } = "#222222";
 
     [ObservableProperty]
     public partial double PatternStripeSpacing { get; set; } = 7.0;
@@ -63,10 +63,10 @@ public sealed partial class FillSectionViewModel : ObservableObject
 
         _suppressUpdates = true;
         BrushTypeIndex = (int)brush.Type;
-        SolidColorHex = string.IsNullOrWhiteSpace(brush.SolidColorHex) ? "#FFFFFFFF" : brush.SolidColorHex;
+        SolidColorHex = string.IsNullOrWhiteSpace(brush.SolidColorHex) ? "#FFFFFF" : brush.SolidColorHex;
         ThemeKeyIndex = (int)brush.ThemeKey;
-        PatternBackgroundColorHex = string.IsNullOrWhiteSpace(brush.PatternBackgroundColorHex) ? "#FF1B1B1B" : brush.PatternBackgroundColorHex;
-        PatternStripeColorHex = string.IsNullOrWhiteSpace(brush.PatternStripeColorHex) ? "#FF222222" : brush.PatternStripeColorHex;
+        PatternBackgroundColorHex = string.IsNullOrWhiteSpace(brush.PatternBackgroundColorHex) ? "#1B1B1B" : brush.PatternBackgroundColorHex;
+        PatternStripeColorHex = string.IsNullOrWhiteSpace(brush.PatternStripeColorHex) ? "#222222" : brush.PatternStripeColorHex;
         PatternStripeSpacing = brush.PatternStripeSpacing > 0 ? brush.PatternStripeSpacing : 7.0;
         OpacityPercent = Math.Round(brush.Opacity * 100.0, 0);
 
@@ -98,7 +98,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
             case CardBrushType.SolidColor:
                 if (string.IsNullOrWhiteSpace(SolidColorHex))
                 {
-                    SolidColorHex = "#FFFFFFFF";
+                    SolidColorHex = "#FFFFFF";
                 }
                 _brush.SolidColorHex = SolidColorHex;
                 break;
@@ -106,11 +106,11 @@ public sealed partial class FillSectionViewModel : ObservableObject
             case CardBrushType.LinearGradient:
                 if (string.IsNullOrWhiteSpace(GradientStartColorHex))
                 {
-                    GradientStartColorHex = "#FF525C75";
+                    GradientStartColorHex = "#525C75";
                 }
                 if (string.IsNullOrWhiteSpace(GradientEndColorHex))
                 {
-                    GradientEndColorHex = "#FF182337";
+                    GradientEndColorHex = "#182337";
                 }
                 EnsureTwoGradientStops();
                 _brush.GradientStops[0].ColorHex = GradientStartColorHex;
@@ -128,11 +128,11 @@ public sealed partial class FillSectionViewModel : ObservableObject
             case CardBrushType.DiagonalStripes:
                 if (string.IsNullOrWhiteSpace(PatternBackgroundColorHex))
                 {
-                    PatternBackgroundColorHex = "#FF1B1B1B";
+                    PatternBackgroundColorHex = "#1B1B1B";
                 }
                 if (string.IsNullOrWhiteSpace(PatternStripeColorHex))
                 {
-                    PatternStripeColorHex = "#FF222222";
+                    PatternStripeColorHex = "#222222";
                 }
                 if (PatternStripeSpacing <= 0 || double.IsNaN(PatternStripeSpacing))
                 {

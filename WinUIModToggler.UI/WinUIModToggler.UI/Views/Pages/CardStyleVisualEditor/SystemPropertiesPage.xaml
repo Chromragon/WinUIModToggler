@@ -10,13 +10,15 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,16">
         <StackPanel Spacing="0">
             <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
-            <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
             <editorControls:SystemElementSectionControl
-                Visibility="{x:Bind ViewModel.ShowSystemSection, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.ShowActiveBorderSection, Mode=OneWay}"
                 ViewModel="{x:Bind ViewModel.SystemSection, Mode=OneWay}" />
-            <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
-            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
-            <editorControls:MarginSectionControl ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl
+                Visibility="{x:Bind ViewModel.ShowAlignmentSection, Mode=OneWay}"
+                ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
+            <editorControls:MarginSectionControl
+                Visibility="{x:Bind ViewModel.ShowMarginSection, Mode=OneWay}"
+                ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
         </StackPanel>
     </ScrollViewer>
 </Page>
