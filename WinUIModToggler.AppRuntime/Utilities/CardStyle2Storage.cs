@@ -193,62 +193,6 @@ internal static class CardStyle2Storage
         placeholder.Children.Add(placeholderCross);
         placeholder.Children.Add(placeholderLabel);
 
-        // Frame-based Placeholder (Sibling isolation)
-        var framePlaceholder = new CardStackElement(CardStackOrientation.Frame, "Placeholder (Frame)")
-        {
-            Id = "frame-placeholder",
-            VisibilityCondition = CardVisibilityCondition.NoCardPreview,
-            HorizontalAlignment = CardHorizontalAlignment.Stretch,
-            VerticalAlignment = CardVerticalAlignment.Stretch,
-            Margin = new CardSpacingThickness(6),
-            IsVisible = false
-        };
-
-        var framePlaceholderBg = new CardStackElement(CardStackOrientation.Vertical, "Placeholder Background")
-        {
-            Id = "stack-frame-placeholder-bg",
-            HorizontalAlignment = CardHorizontalAlignment.Stretch,
-            VerticalAlignment = CardVerticalAlignment.Stretch,
-            CornerRadius = new CardCornerRadius(8),
-            BorderThickness = 2,
-            BorderBrush = CardBrushDefinition.CreateSolid("#141414"),
-            Background = CardBrushDefinition.CreateDiagonalStripes("#1B1B1B", "#222222", spacing: 7.0, opacity: 1.0)
-        };
-
-        var framePlaceholderCross = new CardImageElement
-        {
-            Id = "img-frame-placeholder-cross",
-            DisplayName = "Placeholder Cross",
-            AssetFileName = "cross.svg",
-            Width = 72,
-            Height = 72,
-            Stretch = "Uniform",
-            Opacity = 0.85,
-            HorizontalAlignment = CardHorizontalAlignment.Center,
-            VerticalAlignment = CardVerticalAlignment.Center,
-            Margin = new CardSpacingThickness(0, 0, 0, 42)
-        };
-
-        var framePlaceholderLabel = new CardLabelElement
-        {
-            Id = "lbl-frame-placeholder-empty",
-            DisplayName = "Empty Label",
-            BindingSource = CardLabelBindingSource.LiteralText,
-            LiteralText = "EMPTY",
-            FontFamily = "InpinHongmengti",
-            FontSize = 24,
-            IsBold = true,
-            Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
-            Opacity = 1.0,
-            HorizontalAlignment = CardHorizontalAlignment.Center,
-            VerticalAlignment = CardVerticalAlignment.Center,
-            Margin = new CardSpacingThickness(0, 82, 0, 0)
-        };
-
-        framePlaceholder.Children.Add(framePlaceholderBg);
-        framePlaceholder.Children.Add(framePlaceholderCross);
-        framePlaceholder.Children.Add(framePlaceholderLabel);
-
         // Top Namespace Badge
         var topBadge = new CardStackElement(CardStackOrientation.Horizontal, "Top Badge")
         {
@@ -369,7 +313,6 @@ internal static class CardStyle2Storage
 
         root.Children.Add(flipView);
         root.Children.Add(placeholder);
-        root.Children.Add(framePlaceholder);
         root.Children.Add(topBadge);
         root.Children.Add(bottomBar);
         root.Children.Add(prevBtn);

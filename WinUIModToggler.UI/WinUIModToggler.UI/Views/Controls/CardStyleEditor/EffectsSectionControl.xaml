@@ -28,11 +28,14 @@
                 OnContent="Enabled"
                 OffContent="Disabled" />
 
-            <TextBox
-                Header="Shadow Translation (X, Y, Z)"
+            <Slider
+                Header="Z-translation"
                 Visibility="{x:Bind ViewModel.ShadowEnabled, Mode=OneWay}"
-                Text="{x:Bind ViewModel.ShadowTranslation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                PlaceholderText="0, 0, 16" />
+                Value="{x:Bind ViewModel.ShadowZTranslation, Mode=TwoWay}"
+                Minimum="0"
+                Maximum="96"
+                StepFrequency="1"
+                SnapsTo="StepValues" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinUIModToggler.AppRuntime.Models;
 
@@ -15,7 +17,7 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
     public partial bool ShadowEnabled { get; set; }
 
     [ObservableProperty]
-    public partial string ShadowTranslation { get; set; } = "0, 0, 16";
+    public partial double ShadowZTranslation { get; set; } = 16;
 
     public EffectsSectionViewModel(
         CardRootElement root,
@@ -28,7 +30,7 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
 
         _suppressUpdates = true;
         ShadowEnabled = root.ShadowEnabled;
-        ShadowTranslation = root.ShadowTranslation;
+        ShadowZTranslation = ParseZTranslation(root.ShadowTranslation, 16);
         _suppressUpdates = false;
     }
 
@@ -39,10 +41,31 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
         _onChanged();
     }
 
-    partial void OnShadowTranslationChanged(string value)
+    partial void OnShadowZTranslationChanged(double value)
     {
-        if (_suppressUpdates || string.IsNullOrWhiteSpace(value)) return;
-        _root.ShadowTranslation = value.Trim();
+        if (_suppressUpdates) return;
+        int intZ = (int)Math.Round(value);
+        _root.ShadowTranslation = $"0, 0, {intZ}";
         _onChanged();
+    }
+
+    private static double ParseZTranslation(string? translationStr, double fallback = 16)
+    {
+        if (string.IsNullOrWhiteSpace(translationStr))
+            return fallback;
+
+        var parts = translationStr.Split(',');
+        if (parts.Length == 3 &&
+            double.TryParse(parts[2].Trim(), CultureInfo.InvariantCulture, out double z))
+        {
+            return z;
+        }
+
+        if (double.TryParse(translationStr.Trim(), CultureInfo.InvariantCulture, out double singleVal))
+        {
+            return singleVal;
+        }
+
+        return fallback;
     }
 }

@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
@@ -22,6 +25,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 public sealed partial class ModCard2 : UserControl
 {
+    private static readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
     private CardStyle2? _currentStyle;
     private CompositionLinearGradientBrush? _compGradientBrush;
     private ExpressionAnimation? _opacityAnimation;
@@ -73,9 +77,7 @@ public sealed partial class ModCard2 : UserControl
             _activeBorderElement = null;
         }
 
-        CardThemeShadow?.Receivers.Clear();
-        ShadowCastGrid.Visibility = Visibility.Collapsed;
-        ShadowRect.Visibility = Visibility.Collapsed;
+        shadow?.Receivers.Clear();
 
         _compGradientBrush?.Dispose();
         _borderVisual?.Dispose();
@@ -111,44 +113,6 @@ public sealed partial class ModCard2 : UserControl
 
         CardRoot.Width = cardWidth;
         CardRoot.Height = cardHeight;
-        CardRoot.CornerRadius = outerRadius;
-
-        if (root.ShadowEnabled)
-        {
-            ShadowCastGrid.Visibility = Visibility.Visible;
-            ShadowCastGrid.Width = cardWidth;
-            ShadowCastGrid.Height = cardHeight;
-            ShadowCastGrid.CornerRadius = outerRadius;
-            ShadowRect.Visibility = Visibility.Visible;
-
-            ShadowRect.Width = cardWidth;
-            ShadowRect.Height = cardHeight;
-            ShadowRect.CornerRadius = outerRadius;
-            ShadowRect.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
-            if (CardThemeShadow != null && !CardThemeShadow.Receivers.Contains(ShadowCastGrid))
-            {
-                CardThemeShadow.Receivers.Add(ShadowCastGrid);
-            }
-            if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
-            {
-                var parts = root.ShadowTranslation.Split(',');
-                if (parts.Length == 3 &&
-                    float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
-                    float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
-                    float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
-                {
-                    ShadowRect.Translation = new Vector3(tx, ty, tz);
-                }
-            }
-        }
-        else
-        {
-            ShadowCastGrid.Visibility = Visibility.Collapsed;
-            ShadowRect.Visibility = Visibility.Collapsed;
-            ShadowRect.Translation = Vector3.Zero;
-
-            CardThemeShadow?.Receivers.Clear();
-        }
 
         CardContainer.Width = cardWidth;
         CardContainer.Height = cardHeight;
@@ -186,6 +150,44 @@ public sealed partial class ModCard2 : UserControl
             }
         }
         _isVisualTreeBuilt = true;
+
+        CardContainer.Visibility = Visibility.Visible;
+
+        // Shadow configuration
+        if (root.ShadowEnabled)
+        {
+            ShadowRect.Visibility = Visibility.Visible;
+            ShadowCastGrid.Visibility = Visibility.Visible;
+
+            ShadowRect.Width = cardWidth;
+            ShadowRect.Height = cardHeight;
+            ShadowRect.CornerRadius = outerRadius;
+
+            Vector3 translation = new(0, 0, 32);
+            if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
+            {
+                var parts = root.ShadowTranslation.Split(',');
+                if (parts.Length == 3 &&
+                    float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
+                    float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
+                    float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
+                {
+                    translation = new Vector3(tx, ty, tz);
+                }
+            }
+            ShadowRect.Translation = translation;
+
+            if (shadow != null && ShadowCastGrid != null && !shadow.Receivers.Contains(ShadowCastGrid))
+            {
+                shadow.Receivers.Add(ShadowCastGrid);
+            }
+        }
+        else
+        {
+            ShadowRect.Visibility = Visibility.Collapsed;
+            ShadowCastGrid.Visibility = Visibility.Collapsed;
+            shadow?.Receivers.Clear();
+        }
     }
 
     private bool ShouldRenderElement(CardElementDefinition elementDef)
@@ -566,24 +568,100 @@ public sealed partial class ModCard2 : UserControl
                 double spacing = Math.Clamp(brushDef.PatternStripeSpacing, 2.0, 100.0);
                 Color bgColor = brushDef.PatternBackgroundColorHex.ToSolidColorBrush("#1B1B1B").Color;
                 Color stripeColor = brushDef.PatternStripeColorHex.ToSolidColorBrush("#222222").Color;
-                var stripeBrush = new LinearGradientBrush
+                var stripeBitmap = GetOrCreateStripeBitmap(spacing, bgColor, stripeColor);
+                return new ImageBrush
                 {
-                    MappingMode = BrushMappingMode.Absolute,
-                    SpreadMethod = GradientSpreadMethod.Repeat,
-                    StartPoint = new Point(0, 0),
-                    EndPoint = new Point(spacing, spacing),
+                    ImageSource = stripeBitmap,
+                    Stretch = Stretch.None,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Top,
                     Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
                 };
-                stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 0.0 });
-                stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 0.45 });
-                stripeBrush.GradientStops.Add(new GradientStop { Color = stripeColor, Offset = 0.50 });
-                stripeBrush.GradientStops.Add(new GradientStop { Color = stripeColor, Offset = 0.95 });
-                stripeBrush.GradientStops.Add(new GradientStop { Color = bgColor, Offset = 1.0 });
-                return stripeBrush;
             }
             default:
                 return new SolidColorBrush(Colors.Transparent);
         }
+    }
+
+    private static WriteableBitmap GetOrCreateStripeBitmap(
+        double spacing,
+        Color bgColor,
+        Color stripeColor,
+        int width = 1024,
+        int height = 1024)
+    {
+        int period = (int)Math.Round(spacing * 2.0);
+        if (period < 4) period = 4;
+
+        string cacheKey = $"{period}_{bgColor.A:X2}{bgColor.R:X2}{bgColor.G:X2}{bgColor.B:X2}_{stripeColor.A:X2}{stripeColor.R:X2}{stripeColor.G:X2}{stripeColor.B:X2}_{width}_{height}";
+
+        if (_patternBitmapCache.TryGetValue(cacheKey, out var existing))
+        {
+            return existing;
+        }
+
+        uint[] lut = new uint[period];
+        double periodD = period;
+        for (int i = 0; i < period; i++)
+        {
+            double u = i / periodD;
+            byte r, g, b, a;
+            if (u <= 0.45)
+            {
+                r = bgColor.R;
+                g = bgColor.G;
+                b = bgColor.B;
+                a = bgColor.A;
+            }
+            else if (u < 0.50)
+            {
+                double t = (u - 0.45) / 0.05;
+                r = (byte)Math.Clamp(Math.Round(bgColor.R + (stripeColor.R - bgColor.R) * t), 0, 255);
+                g = (byte)Math.Clamp(Math.Round(bgColor.G + (stripeColor.G - bgColor.G) * t), 0, 255);
+                b = (byte)Math.Clamp(Math.Round(bgColor.B + (stripeColor.B - bgColor.B) * t), 0, 255);
+                a = (byte)Math.Clamp(Math.Round(bgColor.A + (stripeColor.A - bgColor.A) * t), 0, 255);
+            }
+            else if (u <= 0.95)
+            {
+                r = stripeColor.R;
+                g = stripeColor.G;
+                b = stripeColor.B;
+                a = stripeColor.A;
+            }
+            else
+            {
+                double t = (u - 0.95) / 0.05;
+                r = (byte)Math.Clamp(Math.Round(stripeColor.R + (bgColor.R - stripeColor.R) * t), 0, 255);
+                g = (byte)Math.Clamp(Math.Round(stripeColor.G + (bgColor.G - stripeColor.G) * t), 0, 255);
+                b = (byte)Math.Clamp(Math.Round(stripeColor.B + (bgColor.B - stripeColor.B) * t), 0, 255);
+                a = (byte)Math.Clamp(Math.Round(stripeColor.A + (bgColor.A - stripeColor.A) * t), 0, 255);
+            }
+
+            lut[i] = (uint)((a << 24) | (r << 16) | (g << 8) | b);
+        }
+
+        byte[] pixelBytes = new byte[width * height * 4];
+        Span<uint> pixelSpan = MemoryMarshal.Cast<byte, uint>(pixelBytes.AsSpan());
+        int dstIdx = 0;
+        for (int y = 0; y < height; y++)
+        {
+            int idx = y % period;
+            for (int x = 0; x < width; x++)
+            {
+                pixelSpan[dstIdx++] = lut[idx];
+                if (++idx == period) idx = 0;
+            }
+        }
+
+        var wb = new WriteableBitmap(width, height);
+        using (var stream = wb.PixelBuffer.AsStream())
+        {
+            stream.Write(pixelBytes, 0, pixelBytes.Length);
+        }
+        wb.Invalidate();
+
+        _patternBitmapCache[cacheKey] = wb;
+        return wb;
     }
 
     private void SetupActiveBorderComposition(Border targetBorder, float strokeThickness, float cornerRadius)

@@ -201,11 +201,14 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Padding="40">
-                    <modBrowsing:ModCard2 x:Name="PreviewModCard2" />
-                </Grid>
-            </ScrollViewer>
+
+            <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="40">
+                    
+                  
+                        <modBrowsing:ModCard2 x:Name="PreviewModCard2" />
+                   
+            </Grid>
+
         </Grid>
 
         <!-- Vertical GridSplitter -->
