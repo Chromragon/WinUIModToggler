@@ -26,6 +26,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 public sealed partial class ModCard2 : UserControl
 {
     private static readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
+    private static readonly ConcurrentDictionary<string, ImageSource> _imageSourceCache = new(StringComparer.OrdinalIgnoreCase);
     private CardStyle2? _currentStyle;
     private CompositionLinearGradientBrush? _compGradientBrush;
     private ExpressionAnimation? _opacityAnimation;
@@ -408,14 +409,7 @@ public sealed partial class ModCard2 : UserControl
             string fullPath = Path.Combine(style.FolderPath, "Assets", imageDef.AssetFileName);
             if (File.Exists(fullPath))
             {
-                if (fullPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-                {
-                    img.Source = new SvgImageSource(new Uri(fullPath));
-                }
-                else
-                {
-                    img.Source = new BitmapImage(new Uri(fullPath));
-                }
+                img.Source = GetOrCreateImageSource(fullPath);
             }
         }
 
@@ -580,6 +574,31 @@ public sealed partial class ModCard2 : UserControl
             }
             default:
                 return new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private static ImageSource GetOrCreateImageSource(string fullPath)
+    {
+        return _imageSourceCache.GetOrAdd(fullPath, path =>
+        {
+            var uri = new Uri(path);
+            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                return new SvgImageSource(uri);
+            }
+            return new BitmapImage(uri);
+        });
+    }
+
+    public static void InvalidateImageCache(string? fullPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+        {
+            _imageSourceCache.Clear();
+        }
+        else
+        {
+            _imageSourceCache.TryRemove(fullPath, out _);
         }
     }
 
