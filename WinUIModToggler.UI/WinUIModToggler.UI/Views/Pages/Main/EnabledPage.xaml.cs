@@ -8,6 +8,7 @@ using Windows.Storage.Pickers;
 using WinRT.Interop;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Behaviors;
+using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UI.Views.Pages.Main.CardStyleVisualEditor;
 using WinUIModToggler.ViewModels.CardStyleEditor;
 using WinUIModToggler.ViewModels.CardStyleEditor.Pages;
@@ -32,7 +33,7 @@ public sealed partial class EnabledPage : Page
 
     private void EnabledPage_Loaded(object sender, RoutedEventArgs e)
     {
-        PreviewModCard2.ApplyStyle(ViewModel.CurrentStyle);
+        RecreatePreviewCard();
 
         if (ViewModel.RootNodes.Count > 0)
         {
@@ -61,7 +62,14 @@ public sealed partial class EnabledPage : Page
 
     private void OnStyleChanged()
     {
-        PreviewModCard2.RebuildVisualTree(ViewModel.CurrentStyle);
+        RecreatePreviewCard();
+    }
+
+    private void RecreatePreviewCard()
+    {
+        var card = new ModCard2();
+        card.ApplyStyle(ViewModel.CurrentStyle);
+        PreviewCardHost.Content = card;
     }
 
     // ==========================================

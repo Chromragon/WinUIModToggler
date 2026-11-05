@@ -68,8 +68,17 @@ public enum CardBrushType
 
 public enum CardVisibilityCondition
 {
-    AlwaysShow,
-    NoCardPreview
+    AlwaysShow = 0,
+    NoCardPreview = 1,
+    HasCardPreview = 2,
+    HasTarget = 3,
+    NoTarget = 4,
+    HasAuthor = 5,
+    NoAuthor = 6,
+    HasVersion = 7,
+    NoVersion = 8,
+    IsEnabled = 9,
+    IsDisabled = 10
 }
 
 public enum CardThemeBrushKey

@@ -28,6 +28,15 @@
                 SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
                 <ComboBoxItem Content="Always Show" />
                 <ComboBoxItem Content="No Card Preview" />
+                <ComboBoxItem Content="Has Card Preview" />
+                <ComboBoxItem Content="Has Target" />
+                <ComboBoxItem Content="No Target" />
+                <ComboBoxItem Content="Has Author" />
+                <ComboBoxItem Content="No Author" />
+                <ComboBoxItem Content="Has Version" />
+                <ComboBoxItem Content="No Version" />
+                <ComboBoxItem Content="Is Enabled" />
+                <ComboBoxItem Content="Is Disabled" />
             </ComboBox>
         </StackPanel>
     </StackPanel>

@@ -30,7 +30,7 @@ public sealed partial class VisibilitySectionViewModel : ObservableObject
 
     partial void OnConditionIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > 1)
+        if (_suppressUpdates || value < 0 || value > (int)CardVisibilityCondition.IsDisabled)
             return;
 
         _model.VisibilityCondition = (CardVisibilityCondition)value;

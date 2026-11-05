@@ -205,7 +205,7 @@
             <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="40">
                     
                   
-                        <modBrowsing:ModCard2 x:Name="PreviewModCard2" />
+                        <ContentPresenter x:Name="PreviewCardHost" />
                    
             </Grid>
 

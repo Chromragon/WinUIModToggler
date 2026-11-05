@@ -308,7 +308,8 @@ internal static class CardStyle2Storage
         var activeBorder = new CardSystemElement(CardElementType.ActiveBorder, "Active Border")
         {
             Id = "sys-activeborder",
-            StrokeThickness = 3.0
+            StrokeThickness = 3.0,
+            VisibilityCondition = CardVisibilityCondition.IsEnabled
         };
 
         root.Children.Add(flipView);

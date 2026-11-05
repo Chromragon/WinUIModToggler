@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -31,7 +32,13 @@ public sealed partial class ModCard2 : UserControl
     private CompositionLinearGradientBrush? _compGradientBrush;
     private ExpressionAnimation? _opacityAnimation;
     private ShapeVisual? _borderVisual;
+    private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
+    private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
+    private CustomFlipView? _flipView;
+    private Button? _prevButton;
+    private Button? _nextButton;
     private Border? _activeBorderElement;
+    private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
     public ModCard2()
     {
@@ -43,23 +50,74 @@ public sealed partial class ModCard2 : UserControl
 
     private void ModCard2_Loaded(object sender, RoutedEventArgs e)
     {
+        if (_subscribedVm == null && DataContext is ModCardViewModel vm)
+        {
+            _subscribedVm = vm;
+            _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
         if (!_isVisualTreeBuilt && _currentStyle != null)
         {
             RebuildVisualTree(_currentStyle);
+        }
+        else if (_isVisualTreeBuilt)
+        {
+            UpdateBindingValues(_subscribedVm);
         }
     }
 
     private void ModCard2_Unloaded(object sender, RoutedEventArgs e)
     {
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedVm = null;
+        }
+
         DisposeCompositionResources();
         _isVisualTreeBuilt = false;
+        _conditionalElements.Clear();
+        _boundLabels.Clear();
+        _flipView = null;
+        _prevButton = null;
+        _nextButton = null;
     }
 
     private void ModCard2_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
-        if (_currentStyle != null)
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedVm = null;
+        }
+
+        var vm = DataContext as ModCardViewModel;
+        if (vm != null)
+        {
+            _subscribedVm = vm;
+            _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        if (!_isVisualTreeBuilt && _currentStyle != null)
         {
             RebuildVisualTree(_currentStyle);
+        }
+        else if (_isVisualTreeBuilt)
+        {
+            UpdateBindingValues(vm);
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_currentStyle == null || !_isVisualTreeBuilt)
+            return;
+
+        if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
+            e.PropertyName == nameof(ModCardViewModel.IsDisabled) ||
+            e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths))
+        {
+            UpdateBindingValues(_subscribedVm);
         }
     }
 
@@ -98,6 +156,11 @@ public sealed partial class ModCard2 : UserControl
     {
         _currentStyle = style;
         DisposeCompositionResources();
+        _conditionalElements.Clear();
+        _boundLabels.Clear();
+        _flipView = null;
+        _prevButton = null;
+        _nextButton = null;
         ContentRootGrid.Children.Clear();
         OverlayRootGrid.Children.Clear();
 
@@ -136,8 +199,6 @@ public sealed partial class ModCard2 : UserControl
 
         foreach (var child in root.Children)
         {
-            if (!ShouldRenderElement(child))
-                continue;
             var builtElement = BuildElement(child, style);
             if (builtElement is null)
                 continue;
@@ -189,24 +250,46 @@ public sealed partial class ModCard2 : UserControl
             ShadowCastGrid.Visibility = Visibility.Collapsed;
             shadow?.Receivers.Clear();
         }
+
+        UpdateBindingValues(DataContext as ModCardViewModel);
     }
 
-    private bool ShouldRenderElement(CardElementDefinition elementDef)
+    private static bool ShouldRenderElement(CardElementDefinition elementDef, ModCardViewModel? vm)
     {
         if (!elementDef.IsVisible)
             return false;
-        bool hasPreviewImages = DataContext is ModCardViewModel vm && vm.PreviewImagePaths.Count > 0;
+
+        bool hasPreviewImages = vm != null && vm.PreviewImagePaths.Count > 0;
+        bool hasTarget = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.TargetDisplayName)
+            : true;
+        bool hasAuthor = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.Model.Mod.Author) &&
+              !string.Equals(vm.Model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase)
+            : true;
+        bool hasVersion = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.Version)
+            : true;
+        bool isEnabled = vm?.IsEnabled ?? true;
+
         return elementDef.VisibilityCondition switch
         {
             CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
+            CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+            CardVisibilityCondition.HasTarget => hasTarget,
+            CardVisibilityCondition.NoTarget => !hasTarget,
+            CardVisibilityCondition.HasAuthor => hasAuthor,
+            CardVisibilityCondition.NoAuthor => !hasAuthor,
+            CardVisibilityCondition.HasVersion => hasVersion,
+            CardVisibilityCondition.NoVersion => !hasVersion,
+            CardVisibilityCondition.IsEnabled => isEnabled,
+            CardVisibilityCondition.IsDisabled => !isEnabled,
             _ => true
         };
     }
 
     private FrameworkElement? BuildElement(CardElementDefinition elementDef, CardStyle2 style)
     {
-        if (!ShouldRenderElement(elementDef))
-            return null;
         FrameworkElement? control = elementDef switch
         {
             CardSystemElement sys => BuildSystemElement(sys, style),
@@ -218,7 +301,14 @@ public sealed partial class ModCard2 : UserControl
         };
         if (control is null)
             return null;
+
         ApplyCommonLayoutProperties(control, elementDef);
+
+        if (elementDef.VisibilityCondition != CardVisibilityCondition.AlwaysShow || !elementDef.IsVisible)
+        {
+            _conditionalElements.Add((control, elementDef));
+        }
+
         return control;
     }
 
@@ -228,21 +318,15 @@ public sealed partial class ModCard2 : UserControl
         {
             case CardElementType.FlipView:
             {
-                if (DataContext is ModCardViewModel vm && vm.PreviewImagePaths.Count > 0)
-                {
-                    var flipView = new CustomFlipView();
-                    flipView.SetImages(vm.PreviewImagePaths);
-                    return flipView;
-                }
-
-                return null;
+                var flipView = new CustomFlipView();
+                flipView.SelectedIndexChanged += (s, e) => UpdatePreviewNavigationButtons();
+                _flipView = flipView;
+                return flipView;
             }
 
             case CardElementType.PrevButton:
-
-            case CardElementType.NextButton:
             {
-                string defaultGlyph = sys.ElementType == CardElementType.PrevButton ? "\uEDD9" : "\uEDDA";
+                string defaultGlyph = "\uEDD9";
                 var btn = new Button
                 {
                     IsTabStop = false,
@@ -257,7 +341,30 @@ public sealed partial class ModCard2 : UserControl
                 {
                     btn.Style = btnStyle;
                 }
+                btn.Click += (s, e) => _flipView?.Previous();
+                _prevButton = btn;
+                return btn;
+            }
 
+            case CardElementType.NextButton:
+            {
+                string defaultGlyph = "\uEDDA";
+                var btn = new Button
+                {
+                    IsTabStop = false,
+                    Content = new FontIcon
+                    {
+                        Glyph = string.IsNullOrWhiteSpace(sys.Glyph) ? defaultGlyph : sys.Glyph,
+                        FontSize = sys.FontSize > 0 ? sys.FontSize : 8
+                    }
+                };
+                if (Application.Current.Resources.TryGetValue("FlipViewNavButtonStyle", out object? styleObj) &&
+                    styleObj is Style btnStyle)
+                {
+                    btn.Style = btnStyle;
+                }
+                btn.Click += (s, e) => _flipView?.Next();
+                _nextButton = btn;
                 return btn;
             }
 
@@ -274,6 +381,7 @@ public sealed partial class ModCard2 : UserControl
                     activeBorder,
                     (float)sys.StrokeThickness,
                     (float)style.Root.CornerRadius.TopLeft);
+                _activeBorderElement = activeBorder;
                 return activeBorder;
             }
             default:
@@ -295,8 +403,6 @@ public sealed partial class ModCard2 : UserControl
 
             foreach (var child in stackDef.Children)
             {
-                if (!ShouldRenderElement(child))
-                    continue;
                 var childControl = BuildElement(child, style);
                 if (childControl != null)
                 {
@@ -319,8 +425,6 @@ public sealed partial class ModCard2 : UserControl
 
             foreach (var child in stackDef.Children)
             {
-                if (!ShouldRenderElement(child))
-                    continue;
                 var childControl = BuildElement(child, style);
                 if (childControl != null)
                 {
@@ -355,9 +459,9 @@ public sealed partial class ModCard2 : UserControl
 
     private FrameworkElement BuildLabelElement(CardLabelElement labelDef, CardStyle2 style)
     {
-        return new TextBlock
+        var tb = new TextBlock
         {
-            Text = ResolveLabelText(labelDef),
+            Text = ResolveLabelText(labelDef, DataContext as ModCardViewModel),
             FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
             Foreground = ResolveLabelForegroundBrush(labelDef.Foreground),
             FontWeight = labelDef.IsBold ? FontWeights.Bold : FontWeights.Normal,
@@ -374,6 +478,13 @@ public sealed partial class ModCard2 : UserControl
             },
             FontFamily = ResolveFontFamily(labelDef.FontFamily, style)
         };
+
+        if (labelDef.BindingSource != CardLabelBindingSource.LiteralText)
+        {
+            _boundLabels.Add((tb, labelDef));
+        }
+
+        return tb;
     }
 
     private static Brush ResolveLabelForegroundBrush(CardBrushDefinition brushDef)
@@ -458,9 +569,8 @@ public sealed partial class ModCard2 : UserControl
         element.Opacity = Math.Clamp(def.Opacity, 0.0, 1.0);
     }
 
-    private string ResolveLabelText(CardLabelElement labelDef)
+    private static string ResolveLabelText(CardLabelElement labelDef, ModCardViewModel? vm = null)
     {
-        var vm = DataContext as ModCardViewModel;
         return labelDef.BindingSource switch
         {
             CardLabelBindingSource.LiteralText => labelDef.LiteralText,
@@ -472,6 +582,113 @@ public sealed partial class ModCard2 : UserControl
             CardLabelBindingSource.Version => vm?.Version ?? "v1.0",
             _ => labelDef.LiteralText
         };
+    }
+
+    private void UpdateBindingValues(ModCardViewModel? vm)
+    {
+        bool hasPreviewImages = vm != null && vm.PreviewImagePaths.Count > 0;
+        bool hasMultipleImages = vm != null && vm.PreviewImagePaths.Count > 1;
+        bool hasTarget = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.TargetDisplayName)
+            : true;
+        bool hasAuthor = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.Model.Mod.Author) &&
+              !string.Equals(vm.Model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase)
+            : true;
+        bool hasVersion = vm != null
+            ? !string.IsNullOrWhiteSpace(vm.Version)
+            : true;
+        bool isEnabled = vm?.IsEnabled ?? true;
+
+        for (int i = 0; i < _conditionalElements.Count; i++)
+        {
+            var (element, def) = _conditionalElements[i];
+            if (!def.IsVisible)
+            {
+                if (element.Visibility != Visibility.Collapsed)
+                    element.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            bool shouldShow = def.VisibilityCondition switch
+            {
+                CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
+                CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+                CardVisibilityCondition.HasTarget => hasTarget,
+                CardVisibilityCondition.NoTarget => !hasTarget,
+                CardVisibilityCondition.HasAuthor => hasAuthor,
+                CardVisibilityCondition.NoAuthor => !hasAuthor,
+                CardVisibilityCondition.HasVersion => hasVersion,
+                CardVisibilityCondition.NoVersion => !hasVersion,
+                CardVisibilityCondition.IsEnabled => isEnabled,
+                CardVisibilityCondition.IsDisabled => !isEnabled,
+                _ => true
+            };
+
+            var targetVisibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
+            if (element.Visibility != targetVisibility)
+            {
+                element.Visibility = targetVisibility;
+            }
+        }
+
+        for (int i = 0; i < _boundLabels.Count; i++)
+        {
+            var (tb, def) = _boundLabels[i];
+            string text = ResolveLabelText(def, vm);
+            if (tb.Text != text)
+            {
+                tb.Text = text;
+            }
+        }
+
+        if (_flipView != null)
+        {
+            if (vm != null)
+            {
+                _flipView.SetImages(vm.PreviewImagePaths);
+            }
+            var targetFlipVisibility = hasPreviewImages ? Visibility.Visible : Visibility.Collapsed;
+            if (_flipView.Visibility != targetFlipVisibility)
+            {
+                _flipView.Visibility = targetFlipVisibility;
+            }
+        }
+
+        UpdatePreviewNavigationButtons();
+
+        if (_activeBorderElement != null)
+        {
+            var targetActiveBorderVisibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
+            {
+                _activeBorderElement.Visibility = targetActiveBorderVisibility;
+            }
+        }
+    }
+
+    private void UpdatePreviewNavigationButtons()
+    {
+        if (_flipView == null)
+            return;
+
+        bool hasPrevious = _flipView.SelectedIndex > 0;
+        bool hasNext = _flipView.SelectedIndex >= 0 &&
+                       _flipView.SelectedIndex < _flipView.Count - 1;
+
+        if (_prevButton != null)
+        {
+            var targetPrev = hasPrevious ? Visibility.Visible : Visibility.Collapsed;
+            if (_prevButton.Visibility != targetPrev)
+                _prevButton.Visibility = targetPrev;
+        }
+
+        if (_nextButton != null)
+        {
+            var targetNext = hasNext ? Visibility.Visible : Visibility.Collapsed;
+            if (_nextButton.Visibility != targetNext)
+                _nextButton.Visibility = targetNext;
+        }
     }
 
     private static FontFamily ResolveFontFamily(string fontFamilyName, CardStyle2 style)
