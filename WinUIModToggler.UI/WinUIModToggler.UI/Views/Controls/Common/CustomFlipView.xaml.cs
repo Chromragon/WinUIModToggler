@@ -41,6 +41,11 @@ public sealed partial class CustomFlipView : UserControl
 
     public void SetImages(IReadOnlyList<string> imagePaths)
     {
+        if (_imagePaths.SequenceEqual(imagePaths) && ItemsHost.Children.Count == imagePaths.Count)
+        {
+            return;
+        }
+
         _imagePaths = imagePaths.ToList();
 
         ItemsHost.Children.Clear();
@@ -57,8 +62,9 @@ public sealed partial class CustomFlipView : UserControl
             return;
         }
 
-        SetCurrentIndex(Math.Clamp(_selectedIndex, 0, Count - 1));
-        ItemsTransform.X = -(_selectedIndex * ItemWidth);
+        int targetIndex = _selectedIndex >= 0 ? Math.Clamp(_selectedIndex, 0, Count - 1) : 0;
+        SetCurrentIndex(targetIndex);
+        ItemsTransform.X = -(targetIndex * ItemWidth);
     }
 
     public void SetSelectedIndex(int index)

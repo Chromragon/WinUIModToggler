@@ -81,11 +81,17 @@ public sealed partial class BrowsePage : Page
             new KeyEventHandler(SectionSearchBox_KeyDown),
             true);
 
-        // Observe CurrentCardStyle on the ViewModel
+        // Observe CurrentCardStyle and CurrentCardStyle2 on the ViewModel
         ViewModel
             .ObserveProperty(x => x.CurrentCardStyle)
             .Where(style => style is not null)
             .Subscribe(ApplyCardStyleToLayout)
+            .DisposeWith(_disposables);
+
+        ViewModel
+            .ObserveProperty(x => x.CurrentCardStyle2)
+            .Where(style => style is not null)
+            .Subscribe(ApplyCardStyle2ToLayout)
             .DisposeWith(_disposables);
 
         ViewModel.BrowseContentRefreshed
@@ -195,6 +201,35 @@ public sealed partial class BrowsePage : Page
             {
                 gridLayout.ItemsJustification = UniformGridLayoutItemsJustification.Center;
             }
+        }
+
+        UpdateSectionTracking();
+    }
+
+    private void ApplyCardStyle2ToLayout(CardStyle2 style)
+    {
+        double width = style.Root.Width ?? 250;
+        double height = style.Root.Height ?? 400;
+        double colSpacing = 16;
+        double rowSpacing = 16;
+
+        // 1. Update internal Grid Layout specs used for scroll & index math
+        _gridLayout = new BrowseGridLayout(
+            ItemWidth: width,
+            ItemHeight: height,
+            HorizontalSpacing: colSpacing,
+            VerticalSpacing: rowSpacing,
+            TopMargin: rowSpacing);
+
+        ModsRepeater.Margin = new Thickness(rowSpacing);
+
+        // 2. Update ItemsRepeater's UniformGridLayout
+        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
+        {
+            gridLayout.MinItemWidth = width;
+            gridLayout.MinItemHeight = height;
+            gridLayout.MinColumnSpacing = colSpacing;
+            gridLayout.MinRowSpacing = rowSpacing;
         }
 
         UpdateSectionTracking();
@@ -393,10 +428,23 @@ public sealed partial class BrowsePage : Page
             return;
 
         _keyboardScrollDirection = null;
-        _isSectionNavigating = true;
-
         ModsScrollView.Focus(FocusState.Pointer);
-        ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
+
+        double distance = Math.Abs(targetOffset.Value - ModsScrollView.VerticalOffset);
+        double viewportHeight = ModsScrollView.ActualHeight > 0 ? ModsScrollView.ActualHeight : 800;
+        bool isDistantJump = distance >= (viewportHeight * 15.0);
+
+        if (isDistantJump)
+        {
+            _isSectionNavigating = false;
+            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Disabled);
+            UpdateSectionTracking(forceSidebarScroll: true);
+        }
+        else
+        {
+            _isSectionNavigating = true;
+            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
+        }
     }
 
     private void UpdateSectionTracking(

@@ -54,11 +54,42 @@ public sealed class AppRuntimeContext
 
     public IReadOnlyDictionary<string, CardStyle> GetCardStyles() => CardStylesLoader.Load();
 
-    public IReadOnlyDictionary<string, CardStyle2> GetCardStyles2() => CardStyle2Storage.LoadAll();
+    private IReadOnlyDictionary<string, CardStyle2>? _cardStyles2Cache;
 
-    public CardStyle2 LoadDefaultCardStyle2() => CardStyle2Storage.LoadDefaultOrFirst();
+    public IReadOnlyDictionary<string, CardStyle2> GetCardStyles2() => _cardStyles2Cache ??= CardStyle2Storage.LoadAll();
 
-    public void SaveCardStyle2(CardStyle2 style) => CardStyle2Storage.Save(style);
+    public void InvalidateCardStyles2Cache() => _cardStyles2Cache = null;
+
+    public CardStyle2 LoadDefaultCardStyle2()
+    {
+        var styles = GetCardStyles2();
+        if (styles.TryGetValue("default", out var defaultStyle))
+            return defaultStyle;
+
+        if (styles.Values.FirstOrDefault() is { } first)
+            return first;
+
+        return CardStyle2Storage.LoadDefaultOrFirst();
+    }
+
+    public CardStyle2 GetCurrentCardStyle2()
+    {
+        var profile = CurrentGameProfile;
+        var styleId = profile?.Settings.SelectedCardStyle2Id;
+        var styles = GetCardStyles2();
+        if (!string.IsNullOrWhiteSpace(styleId) && styles.TryGetValue(styleId, out var style))
+        {
+            return style;
+        }
+
+        return LoadDefaultCardStyle2();
+    }
+
+    public void SaveCardStyle2(CardStyle2 style)
+    {
+        CardStyle2Storage.Save(style);
+        InvalidateCardStyles2Cache();
+    }
 
     public void ImportCardStyle2Asset(CardStyle2 style, string sourceFilePath)
     {
@@ -71,6 +102,7 @@ public sealed class AppRuntimeContext
         string destPath = Path.Combine(assetsDir, Path.GetFileName(sourceFilePath));
         File.Copy(sourceFilePath, destPath, overwrite: true);
         CardStyle2Storage.RefreshAssetsMetadata(style);
+        InvalidateCardStyles2Cache();
     }
 
     public void DeleteCardStyle2Asset(CardStyle2 style, string fileName)
@@ -84,6 +116,7 @@ public sealed class AppRuntimeContext
             File.Delete(filePath);
         }
         CardStyle2Storage.RefreshAssetsMetadata(style);
+        InvalidateCardStyles2Cache();
     }
 
     public GameProfile CreateGameProfile(string displayName)

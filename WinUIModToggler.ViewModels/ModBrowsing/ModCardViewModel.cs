@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
@@ -16,15 +16,20 @@ public sealed partial class ModCardViewModel : ObservableObject
     [ObservableProperty]
     public partial CardStyle CardStyle { get; set; }
 
+    [ObservableProperty]
+    public partial CardStyle2? CardStyle2 { get; set; }
+
     public ModCardViewModel(
         ResolvedMod model,
         AppRuntimeContext runtime,
         CardStyle cardStyle,
-        Func<ModCardViewModel, Task>? onToggleRequested = null)
+        Func<ModCardViewModel, Task>? onToggleRequested = null,
+        CardStyle2? cardStyle2 = null)
     {
         Model = model;
         _runtime = runtime;
         CardStyle = cardStyle;
+        CardStyle2 = cardStyle2;
         _onToggleRequested = onToggleRequested;
 
         IsDisabled = model.Mod.IsDisabled;
@@ -32,6 +37,11 @@ public sealed partial class ModCardViewModel : ObservableObject
 
         PreviewImagePaths = _runtime.FindPreviewImages(model.Mod);
         ModNameTruncated = Truncate(model.Mod.ModName, 36);
+
+        HasTarget = !string.IsNullOrWhiteSpace(model.TargetDisplayName);
+        HasAuthor = !string.IsNullOrWhiteSpace(model.Mod.Author) &&
+                    !string.Equals(model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
+        HasVersion = !string.IsNullOrWhiteSpace(model.Mod.Version);
     }
 
     public string ModNameTruncated { get; }
@@ -46,6 +56,10 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string Namespace => Model.NamespaceRoutingKeyword;
     public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
     public List<string> PreviewImagePaths { get; set; } = [];
+    public bool HasPreviews => PreviewImagePaths.Count > 0;
+    public bool HasTarget { get; }
+    public bool HasAuthor { get; }
+    public bool HasVersion { get; }
 
     [ObservableProperty]
     public partial bool IsDisabled { get; private set; }

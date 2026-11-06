@@ -225,7 +225,7 @@ internal static class CardStyle2Storage
             VerticalAlignment = CardVerticalAlignment.Bottom,
             Height = 58,
             Padding = new CardSpacingThickness(11, 12, 11, 11),
-            Background = CardBrushDefinition.CreateLinearGradient("#525C75", "#182337", opacity: 0.65)
+            Background = CardBrushDefinition.CreateLinearGradient("#525C75", "#182337", opacity: 0.4)
         };
 
         var modNameRow = new CardStackElement(CardStackOrientation.Horizontal, "Mod Name Row")
@@ -243,7 +243,7 @@ internal static class CardStyle2Storage
             BindingSource = CardLabelBindingSource.ModNameTruncated,
             FontFamily = "InpinHongmengti",
             FontSize = 14,
-            IsBold = true,
+            IsBold = false,
             Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
             HorizontalAlignment = CardHorizontalAlignment.Left,
             VerticalAlignment = CardVerticalAlignment.Center,

@@ -5,6 +5,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
@@ -12,14 +13,18 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
 using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Views.Controls.Common;
+using WinUIModToggler.Utilities;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
@@ -38,14 +43,40 @@ public sealed partial class ModCard2 : UserControl
     private Button? _prevButton;
     private Button? _nextButton;
     private Border? _activeBorderElement;
+    private float _activeBorderStrokeThickness = 2.0f;
     private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
+    private bool _isPerformingPreviewOperation;
+    private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
+
     public ModCard2()
     {
         this.InitializeComponent();
         Loaded += ModCard2_Loaded;
         Unloaded += ModCard2_Unloaded;
         DataContextChanged += ModCard2_DataContextChanged;
+    }
+
+    private void EnsureStyleLoaded(ModCardViewModel? vm)
+    {
+        if (vm?.CardStyle2 != null)
+        {
+            _currentStyle = vm.CardStyle2;
+            return;
+        }
+
+        if (_currentStyle != null)
+            return;
+
+        try
+        {
+            var runtime = App.Services.GetService<AppRuntimeContext>();
+            _currentStyle = runtime?.GetCurrentCardStyle2() ?? runtime?.LoadDefaultCardStyle2();
+        }
+        catch
+        {
+            // ignored
+        }
     }
 
     private void ModCard2_Loaded(object sender, RoutedEventArgs e)
@@ -56,13 +87,32 @@ public sealed partial class ModCard2 : UserControl
             _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
         }
 
-        if (!_isVisualTreeBuilt && _currentStyle != null)
+        EnsureStyleLoaded(_subscribedVm);
+
+        var targetStyle = _subscribedVm?.CardStyle2 ?? _currentStyle;
+        if (targetStyle != null)
         {
-            RebuildVisualTree(_currentStyle);
-        }
-        else if (_isVisualTreeBuilt)
-        {
-            UpdateBindingValues(_subscribedVm);
+            bool styleChanged = _currentStyle != null &&
+                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+
+            if (!_isVisualTreeBuilt)
+            {
+                ApplyStyle(targetStyle);
+            }
+            else
+            {
+                _currentStyle = targetStyle;
+
+                if (_borderVisual == null && _activeBorderElement != null)
+                {
+                    SetupActiveBorderComposition(
+                        _activeBorderElement,
+                        _activeBorderStrokeThickness,
+                        (float)_currentStyle.Root.CornerRadius.TopLeft);
+                }
+
+                UpdateBindingValues(_subscribedVm);
+            }
         }
     }
 
@@ -75,12 +125,6 @@ public sealed partial class ModCard2 : UserControl
         }
 
         DisposeCompositionResources();
-        _isVisualTreeBuilt = false;
-        _conditionalElements.Clear();
-        _boundLabels.Clear();
-        _flipView = null;
-        _prevButton = null;
-        _nextButton = null;
     }
 
     private void ModCard2_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
@@ -92,25 +136,38 @@ public sealed partial class ModCard2 : UserControl
         }
 
         var vm = DataContext as ModCardViewModel;
-        if (vm != null)
-        {
-            _subscribedVm = vm;
-            _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
-        }
+        if (vm == null)
+            return;
 
-        if (!_isVisualTreeBuilt && _currentStyle != null)
+        _subscribedVm = vm;
+        _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
+
+        EnsureStyleLoaded(vm);
+
+        var targetStyle = vm.CardStyle2 ?? _currentStyle;
+        if (targetStyle != null)
         {
-            RebuildVisualTree(_currentStyle);
-        }
-        else if (_isVisualTreeBuilt)
-        {
-            UpdateBindingValues(vm);
+            bool styleChanged = _currentStyle != null &&
+                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+
+            if (!_isVisualTreeBuilt || styleChanged)
+            {
+                ApplyStyle(targetStyle);
+            }
+            else
+            {
+                _currentStyle = targetStyle;
+                UpdateBindingValues(vm);
+            }
         }
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (_currentStyle == null || !_isVisualTreeBuilt)
+            return;
+
+        if (e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) && _isPerformingPreviewOperation)
             return;
 
         if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
@@ -133,7 +190,6 @@ public sealed partial class ModCard2 : UserControl
             {
                 // Ignore detachment errors when element is already unloaded
             }
-            _activeBorderElement = null;
         }
 
         shadow?.Receivers.Clear();
@@ -259,17 +315,10 @@ public sealed partial class ModCard2 : UserControl
         if (!elementDef.IsVisible)
             return false;
 
-        bool hasPreviewImages = vm != null && vm.PreviewImagePaths.Count > 0;
-        bool hasTarget = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.TargetDisplayName)
-            : true;
-        bool hasAuthor = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.Model.Mod.Author) &&
-              !string.Equals(vm.Model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase)
-            : true;
-        bool hasVersion = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.Version)
-            : true;
+        bool hasPreviewImages = vm != null && vm.HasPreviews;
+        bool hasTarget = vm != null ? vm.HasTarget : true;
+        bool hasAuthor = vm != null ? vm.HasAuthor : true;
+        bool hasVersion = vm != null ? vm.HasVersion : true;
         bool isEnabled = vm?.IsEnabled ?? true;
 
         return elementDef.VisibilityCondition switch
@@ -377,9 +426,10 @@ public sealed partial class ModCard2 : UserControl
                     CornerRadius = ToCornerRadius(style.Root.CornerRadius),
                     IsHitTestVisible = false
                 };
+                _activeBorderStrokeThickness = (float)sys.StrokeThickness;
                 SetupActiveBorderComposition(
                     activeBorder,
-                    (float)sys.StrokeThickness,
+                    _activeBorderStrokeThickness,
                     (float)style.Root.CornerRadius.TopLeft);
                 _activeBorderElement = activeBorder;
                 return activeBorder;
@@ -574,31 +624,58 @@ public sealed partial class ModCard2 : UserControl
         return labelDef.BindingSource switch
         {
             CardLabelBindingSource.LiteralText => labelDef.LiteralText,
-            CardLabelBindingSource.ModName => vm?.ModName ?? "Cyberpunk Neon Outfit",
-            CardLabelBindingSource.ModNameTruncated => vm?.ModNameTruncated ?? "Cyberpunk Neon Outfit",
-            CardLabelBindingSource.TargetDisplayName => vm?.TargetDisplayName ?? "Aether",
-            CardLabelBindingSource.Author => vm?.Author ?? "Toria",
-            CardLabelBindingSource.Namespace => vm?.Namespace ?? "Character",
-            CardLabelBindingSource.Version => vm?.Version ?? "v1.0",
+            CardLabelBindingSource.ModName => vm?.ModName ?? string.Empty,
+            CardLabelBindingSource.ModNameTruncated => vm?.ModNameTruncated ?? string.Empty,
+            CardLabelBindingSource.TargetDisplayName => vm?.TargetDisplayName ?? string.Empty,
+            CardLabelBindingSource.Author => vm?.Author ?? string.Empty,
+            CardLabelBindingSource.Namespace => vm?.Namespace ?? string.Empty,
+            CardLabelBindingSource.Version => vm?.Version ?? string.Empty,
             _ => labelDef.LiteralText
         };
     }
 
     private void UpdateBindingValues(ModCardViewModel? vm)
     {
-        bool hasPreviewImages = vm != null && vm.PreviewImagePaths.Count > 0;
-        bool hasMultipleImages = vm != null && vm.PreviewImagePaths.Count > 1;
-        bool hasTarget = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.TargetDisplayName)
-            : true;
-        bool hasAuthor = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.Model.Mod.Author) &&
-              !string.Equals(vm.Model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase)
-            : true;
-        bool hasVersion = vm != null
-            ? !string.IsNullOrWhiteSpace(vm.Version)
-            : true;
-        bool isEnabled = vm?.IsEnabled ?? true;
+        if (vm is null)
+            return;
+
+        UpdateConditionalElementsAndLabels(vm);
+
+        bool hasPreviewImages = vm.HasPreviews;
+
+        if (_flipView != null)
+        {
+            _flipView.SetImages(vm.PreviewImagePaths);
+            var targetFlipVisibility = hasPreviewImages ? Visibility.Visible : Visibility.Collapsed;
+            if (_flipView.Visibility != targetFlipVisibility)
+            {
+                _flipView.Visibility = targetFlipVisibility;
+            }
+        }
+
+        UpdatePreviewNavigationButtons();
+
+        bool isEnabled = vm.IsEnabled;
+        if (_activeBorderElement != null)
+        {
+            var targetActiveBorderVisibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
+            {
+                _activeBorderElement.Visibility = targetActiveBorderVisibility;
+            }
+        }
+    }
+
+    private void UpdateConditionalElementsAndLabels(ModCardViewModel? vm)
+    {
+        if (vm is null)
+            return;
+
+        bool hasPreviewImages = vm.HasPreviews;
+        bool hasTarget = vm.HasTarget;
+        bool hasAuthor = vm.HasAuthor;
+        bool hasVersion = vm.HasVersion;
+        bool isEnabled = vm.IsEnabled;
 
         for (int i = 0; i < _conditionalElements.Count; i++)
         {
@@ -639,30 +716,6 @@ public sealed partial class ModCard2 : UserControl
             if (tb.Text != text)
             {
                 tb.Text = text;
-            }
-        }
-
-        if (_flipView != null)
-        {
-            if (vm != null)
-            {
-                _flipView.SetImages(vm.PreviewImagePaths);
-            }
-            var targetFlipVisibility = hasPreviewImages ? Visibility.Visible : Visibility.Collapsed;
-            if (_flipView.Visibility != targetFlipVisibility)
-            {
-                _flipView.Visibility = targetFlipVisibility;
-            }
-        }
-
-        UpdatePreviewNavigationButtons();
-
-        if (_activeBorderElement != null)
-        {
-            var targetActiveBorderVisibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
-            if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
-            {
-                _activeBorderElement.Visibility = targetActiveBorderVisibility;
             }
         }
     }
@@ -1014,4 +1067,246 @@ public sealed partial class ModCard2 : UserControl
         CardVerticalAlignment.Bottom => VerticalAlignment.Bottom,
         _ => VerticalAlignment.Stretch
     };
+
+    // ==========================================
+    // USER INPUT / INTERACTION
+    // ==========================================
+    private async void CardRoot_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var vm = ViewModel;
+        if (vm is null) return;
+
+        // If pointer press originated from an interactive button (e.g. Prev/Next button), don't toggle mod
+        if (e.OriginalSource is DependencyObject dep)
+        {
+            var current = dep;
+            while (current != null && current != CardRoot)
+            {
+                if (current is Button)
+                    return;
+                current = VisualTreeHelper.GetParent(current);
+            }
+        }
+
+        // Check for left click to toggle the mod
+        if (e.GetCurrentPoint(CardRoot).Properties.IsLeftButtonPressed)
+        {
+            // Temporarily disable this control to prevent double-click race conditions
+            IsHitTestVisible = false;
+            try
+            {
+                // Route the command cleanly straight down into the ViewModel gateway
+                await vm.ToggleModStateAsync();
+            }
+            finally
+            {
+                IsHitTestVisible = true;
+            }
+        }
+    }
+
+    private void Card_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        MenuFlyout menu = BuildContextMenu();
+        CursorFix.SetEnabled(menu, true);
+        menu.ShowAt(CardRoot, e.GetPosition(CardRoot));
+        e.Handled = true;
+    }
+
+    private MenuFlyout BuildContextMenu()
+    {
+        MenuFlyout menu = new();
+        menu.Items.Add(BuildPreviewMenu());
+        return menu;
+    }
+
+    private MenuFlyoutSubItem BuildPreviewMenu()
+    {
+        MenuFlyoutSubItem previewMenu = new()
+        {
+            Text = "Preview Image",
+            Icon = new FontIcon
+            {
+                Glyph = "\uE91B" // image icon
+            }
+        };
+
+        bool hasPreviews = ViewModel != null && ViewModel.PreviewImagePaths.Count > 0;
+
+        if (!hasPreviews)
+        {
+            previewMenu.Items.Add(CreateMenuItem(
+                "Paste",
+                PastePreview_Click));
+
+            return previewMenu;
+        }
+
+        previewMenu.Items.Add(CreateMenuItem(
+            "Paste and Replace",
+            PasteAndReplacePreview_Click));
+
+        previewMenu.Items.Add(CreateMenuItem(
+            "Paste Before",
+            PasteBeforePreview_Click));
+
+        previewMenu.Items.Add(CreateMenuItem(
+            "Paste After",
+            PasteAfterPreview_Click));
+
+        previewMenu.Items.Add(new MenuFlyoutSeparator());
+
+        previewMenu.Items.Add(CreateMenuItem(
+            "Delete Current",
+            DeleteCurrentPreview_Click));
+
+        return previewMenu;
+    }
+
+    private static MenuFlyoutItem CreateMenuItem(
+        string text,
+        RoutedEventHandler click)
+    {
+        MenuFlyoutItem item = new()
+        {
+            Text = text
+        };
+
+        item.Click += click;
+
+        return item;
+    }
+
+    private async void PastePreview_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = ViewModel;
+        if (vm is null)
+            return;
+
+        string? imagePath = await GetClipboardImagePathAsync();
+        if (imagePath is null)
+            return;
+
+        Result result = await vm.InsertPreviewImageAsync(
+            vm.PreviewImagePaths.Count,
+            imagePath);
+
+        if (!result.IsSuccess)
+        {
+            await ShowPreviewImageErrorDialog(result.ErrorMessage!);
+            return;
+        }
+
+        UpdateBindingValues(vm);
+    }
+
+    private async void DeleteCurrentPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || _flipView is null) return;
+
+        await ExecuteCurrentPreviewOperation(
+            ViewModel.DeletePreviewImageAsync,
+            _flipView.RemoveCurrent);
+    }
+
+    private async void PasteAndReplacePreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || _flipView is null) return;
+
+        string? imagePath = await GetClipboardImagePathAsync();
+        if (imagePath is null)
+            return;
+
+        await ExecuteCurrentPreviewOperation(
+            index => ViewModel.ReplacePreviewImageAsync(index, imagePath),
+            () => _flipView.ReplaceCurrent(imagePath));
+    }
+
+    private async void PasteBeforePreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || _flipView is null) return;
+
+        string? imagePath = await GetClipboardImagePathAsync();
+        if (imagePath is null)
+            return;
+
+        await ExecuteCurrentPreviewOperation(
+            index => ViewModel.InsertPreviewImageAsync(index, imagePath),
+            () => _flipView.InsertBeforeCurrent(imagePath));
+    }
+
+    private async void PasteAfterPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || _flipView is null) return;
+
+        string? imagePath = await GetClipboardImagePathAsync();
+        if (imagePath is null)
+            return;
+
+        await ExecuteCurrentPreviewOperation(
+            index => ViewModel.InsertPreviewImageAsync(index + 1, imagePath),
+            () => _flipView.InsertAfterCurrent(imagePath));
+    }
+
+    private async Task<string?> GetClipboardImagePathAsync()
+    {
+        var clipboardResult = await ClipboardImageResolver.GetImagePathAsync();
+        if (!clipboardResult.IsSuccess)
+        {
+            await ShowPreviewImageErrorDialog(clipboardResult.ErrorMessage!);
+            return null;
+        }
+
+        return clipboardResult.Value;
+    }
+
+    private async Task ExecuteCurrentPreviewOperation(
+        Func<int, Task<Result>> operation,
+        Action onSuccess)
+    {
+        var vm = ViewModel;
+        if (vm is null || _flipView is null)
+            return;
+
+        int index = _flipView.SelectedIndex;
+        if (index < 0)
+            return;
+
+        try
+        {
+            _isPerformingPreviewOperation = true;
+            Result result = await operation(index);
+            if (!result.IsSuccess)
+            {
+                await ShowPreviewImageErrorDialog(result.ErrorMessage!);
+                return;
+            }
+
+            onSuccess();
+            UpdateConditionalElementsAndLabels(vm);
+            UpdatePreviewNavigationButtons();
+
+            if (vm.PreviewImagePaths.Count == 0)
+            {
+                _flipView.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally
+        {
+            _isPerformingPreviewOperation = false;
+        }
+    }
+
+    private async Task ShowPreviewImageErrorDialog(string message)
+    {
+        ContentDialog dialog = new()
+        {
+            Title = "Couldn't update preview images",
+            Content = message,
+            CloseButtonText = "OK",
+            XamlRoot = XamlRoot
+        };
+
+        await dialog.ShowAsync();
+    }
 }

@@ -6,7 +6,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid x:Name="CardRoot">
+    <Grid
+        x:Name="CardRoot"
+        PointerPressed="CardRoot_PointerPressed"
+        RightTapped="Card_RightTapped">
         <Grid x:Name="ShadowCastGrid" />
 
         <!-- 1. SHADOW ELEMENT -->
