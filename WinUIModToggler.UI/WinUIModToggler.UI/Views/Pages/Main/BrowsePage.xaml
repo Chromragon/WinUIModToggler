@@ -27,17 +27,6 @@
                     Margin="16"
                     VerticalCacheLength="3.0"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
-                    <ItemsRepeater.Layout>
-                        <scrolling:BufferedGridLayout
-                            x:Name="ModGridLayout"
-                            ItemWidth="250"
-                            ItemHeight="400"
-                            ColumnSpacing="16"
-                            RowSpacing="16"
-                            ForwardBufferRows="3"
-                            BackwardBufferRows="2"/>
-                    </ItemsRepeater.Layout>
-
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate>
                             <modBrowsingControls:ModCard2/>

@@ -66,6 +66,16 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
+        ModsRepeater.Layout = new BufferedGridLayout
+        {
+            ItemWidth = 250,
+            ItemHeight = 400,
+            ColumnSpacing = 16,
+            RowSpacing = 16,
+            ForwardBufferRows = 3,
+            BackwardBufferRows = 2
+        };
+
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }

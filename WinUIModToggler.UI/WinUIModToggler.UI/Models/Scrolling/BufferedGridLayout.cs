@@ -65,7 +65,14 @@ public sealed class BufferedGridLayout : VirtualizingLayout
     {
         if (d is BufferedGridLayout layout)
         {
-            layout.InvalidateMeasure();
+            try
+            {
+                layout.InvalidateMeasure();
+            }
+            catch
+            {
+                // Can throw if the layout has not yet been attached to an ItemsRepeater
+            }
         }
     }
 
