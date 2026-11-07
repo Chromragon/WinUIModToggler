@@ -1,6 +1,7 @@
 namespace WinUIModToggler.UI.Models.Scrolling;
 
 using System;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -119,6 +120,44 @@ public sealed class BufferedGridLayout : VirtualizingLayout
     #endregion
 
     #region Layout Overrides
+
+    protected override void InitializeForContextCore(VirtualizingLayoutContext context)
+    {
+        try
+        {
+            base.InitializeForContextCore(context);
+        }
+        catch
+        {
+        }
+    }
+
+    protected override void UninitializeForContextCore(VirtualizingLayoutContext context)
+    {
+        try
+        {
+            base.UninitializeForContextCore(context);
+        }
+        catch
+        {
+        }
+    }
+
+    protected override void OnItemsChangedCore(
+        VirtualizingLayoutContext context,
+        object source,
+        NotifyCollectionChangedEventArgs args)
+    {
+        try
+        {
+            base.OnItemsChangedCore(context, source, args);
+        }
+        catch
+        {
+        }
+
+        InvalidateMeasure();
+    }
 
     protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
     {
