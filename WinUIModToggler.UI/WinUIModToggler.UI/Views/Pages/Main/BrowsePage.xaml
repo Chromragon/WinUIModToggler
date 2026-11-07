@@ -7,6 +7,7 @@
     xmlns:modBrowsingControls="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods"
+    xmlns:scrolling="using:WinUIModToggler.UI.Models.Scrolling"
     >
 
     <Grid Background="Transparent">
@@ -27,13 +28,14 @@
                     VerticalCacheLength="3.0"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
                     <ItemsRepeater.Layout>
-                        <UniformGridLayout
-                            MinItemWidth="250"
-                            MinItemHeight="400"
-                            MinColumnSpacing="16"
-                            MinRowSpacing="16"
-                            Orientation="Horizontal"
-                            ItemsJustification="Center"/>
+                        <scrolling:BufferedGridLayout
+                            x:Name="ModGridLayout"
+                            ItemWidth="250"
+                            ItemHeight="400"
+                            ColumnSpacing="16"
+                            RowSpacing="16"
+                            ForwardBufferRows="3"
+                            BackwardBufferRows="2"/>
                     </ItemsRepeater.Layout>
 
                     <ItemsRepeater.ItemTemplate>

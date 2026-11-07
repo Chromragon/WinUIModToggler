@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -182,8 +183,15 @@ public sealed partial class BrowsePage : Page
 
         ModsRepeater.Margin = new Thickness(manifest.CardGridRowSpacing);
 
-        // 2. Update ItemsRepeater's UniformGridLayout
-        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
+        // 2. Update ItemsRepeater's Layout
+        if (ModsRepeater.Layout is BufferedGridLayout customLayout)
+        {
+            customLayout.ItemWidth = manifest.CardWidth;
+            customLayout.ItemHeight = manifest.CardHeight;
+            customLayout.ColumnSpacing = manifest.CardGridColumnSpacing;
+            customLayout.RowSpacing = manifest.CardGridRowSpacing;
+        }
+        else if (ModsRepeater.Layout is UniformGridLayout gridLayout)
         {
             gridLayout.MinItemWidth = manifest.CardWidth;
             gridLayout.MinItemHeight = manifest.CardHeight;
@@ -223,8 +231,15 @@ public sealed partial class BrowsePage : Page
 
         ModsRepeater.Margin = new Thickness(rowSpacing);
 
-        // 2. Update ItemsRepeater's UniformGridLayout
-        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
+        // 2. Update ItemsRepeater's Layout
+        if (ModsRepeater.Layout is BufferedGridLayout customLayout)
+        {
+            customLayout.ItemWidth = width;
+            customLayout.ItemHeight = height;
+            customLayout.ColumnSpacing = colSpacing;
+            customLayout.RowSpacing = rowSpacing;
+        }
+        else if (ModsRepeater.Layout is UniformGridLayout gridLayout)
         {
             gridLayout.MinItemWidth = width;
             gridLayout.MinItemHeight = height;
@@ -316,6 +331,7 @@ public sealed partial class BrowsePage : Page
             .ObserveOnWinUI()
             .Subscribe(_ =>
             {
+                Debug.WriteLine($"[BrowsePage] ScrollState changed: {ModsScrollView.State} (Offset={ModsScrollView.VerticalOffset:F1})");
                 if (ModsScrollView.State == ScrollingInteractionState.Idle)
                 {
                     if (_isSectionNavigating)
@@ -431,20 +447,10 @@ public sealed partial class BrowsePage : Page
         ModsScrollView.Focus(FocusState.Pointer);
 
         double distance = Math.Abs(targetOffset.Value - ModsScrollView.VerticalOffset);
-        double viewportHeight = ModsScrollView.ActualHeight > 0 ? ModsScrollView.ActualHeight : 800;
-        bool isDistantJump = distance >= (viewportHeight * 15.0);
+        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | TargetOffset={targetOffset.Value:F1} | CurrentOffset={ModsScrollView.VerticalOffset:F1} | Distance={distance:F1}px");
 
-        if (isDistantJump)
-        {
-            _isSectionNavigating = false;
-            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Disabled);
-            UpdateSectionTracking(forceSidebarScroll: true);
-        }
-        else
-        {
-            _isSectionNavigating = true;
-            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
-        }
+        _isSectionNavigating = true;
+        ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
     }
 
     private void UpdateSectionTracking(
@@ -585,6 +591,7 @@ public sealed partial class BrowsePage : Page
     private void ApplyScrollOffset(double offset, ScrollingAnimationMode animationMode = ScrollingAnimationMode.Enabled)
     {
         _targetScrollOffset = offset;
+        Debug.WriteLine($"[BrowsePage] ApplyScrollOffset -> Target={offset:F1}, Mode={animationMode}");
 
         ModsScrollView.ScrollTo(
             0,
