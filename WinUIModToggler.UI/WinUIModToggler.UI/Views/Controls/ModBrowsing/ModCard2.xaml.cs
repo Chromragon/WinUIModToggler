@@ -274,7 +274,6 @@ public sealed partial class ModCard2 : UserControl
 
         OverlayRootGrid.Width = cardWidth;
         OverlayRootGrid.Height = cardHeight;
-        OverlayRootGrid.CornerRadius = outerRadius;
 
         foreach (var child in root.Children)
         {
@@ -469,7 +468,6 @@ public sealed partial class ModCard2 : UserControl
                     Height = cardH,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch,
-                    CornerRadius = new CornerRadius(borderRadius),
                     IsHitTestVisible = false
                 };
                 _activeBorderStrokeThickness = borderStroke;
@@ -1054,15 +1052,17 @@ public sealed partial class ModCard2 : UserControl
             colorBrush.StartAnimation("Color", colorAnimation);
             _colorAnimation = colorAnimation;
 
+            borderElementVisual.Clip = null;
+
+            float baseW = !double.IsNaN(targetBorder.Width) && targetBorder.Width > 0 ? (float)targetBorder.Width : 250f;
+            float baseH = !double.IsNaN(targetBorder.Height) && targetBorder.Height > 0 ? (float)targetBorder.Height : 400f;
+            float totalW = baseW + (outerOffset * 2f);
+            float totalH = baseH + (outerOffset * 2f);
+
             var geometry = compositor.CreateRoundedRectangleGeometry();
             geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
             geometry.Offset = new Vector2(strokeThickness / 2f, strokeThickness / 2f);
-            var geometrySizeAnimation = compositor.CreateExpressionAnimation(
-                "Vector2(Max(0, visual.Size.X + offset * 2 - stroke), Max(0, visual.Size.Y + offset * 2 - stroke))");
-            geometrySizeAnimation.SetReferenceParameter("visual", borderElementVisual);
-            geometrySizeAnimation.SetScalarParameter("offset", outerOffset);
-            geometrySizeAnimation.SetScalarParameter("stroke", strokeThickness);
-            geometry.StartAnimation("Size", geometrySizeAnimation);
+            geometry.Size = new Vector2(Math.Max(0f, totalW - strokeThickness), Math.Max(0f, totalH - strokeThickness));
 
             var shape = compositor.CreateSpriteShape(geometry);
             shape.StrokeBrush = colorBrush;
@@ -1070,14 +1070,9 @@ public sealed partial class ModCard2 : UserControl
 
             var shapeVisual = compositor.CreateShapeVisual();
             shapeVisual.Opacity = 1.0f;
-            shapeVisual.Shapes.Add(shape);
             shapeVisual.Offset = new Vector3(-outerOffset, -outerOffset, 0f);
-
-            var visualSizeAnimation = compositor.CreateExpressionAnimation(
-                "Vector2(visual.Size.X + offset * 2, visual.Size.Y + offset * 2)");
-            visualSizeAnimation.SetReferenceParameter("visual", borderElementVisual);
-            visualSizeAnimation.SetScalarParameter("offset", outerOffset);
-            shapeVisual.StartAnimation("Size", visualSizeAnimation);
+            shapeVisual.Size = new Vector2(totalW, totalH);
+            shapeVisual.Shapes.Add(shape);
             _borderVisual = shapeVisual;
             _activeBorderElement = targetBorder;
 
