@@ -14,6 +14,12 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
     [ObservableProperty]
     public partial double StrokeThickness { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsEnveloping { get; set; }
+
+    [ObservableProperty]
+    public partial double OuterOffset { get; set; } = 4.0;
+
     public SystemElementSectionViewModel(
         CardSystemElement systemElement,
         Action onChanged,
@@ -25,6 +31,8 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
 
         _suppressUpdates = true;
         StrokeThickness = systemElement.StrokeThickness;
+        IsEnveloping = systemElement.IsEnveloping;
+        OuterOffset = systemElement.OuterOffset > 0 ? systemElement.OuterOffset : 4.0;
         _suppressUpdates = false;
     }
 
@@ -32,6 +40,20 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
     {
         if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
         _systemElement.StrokeThickness = value;
+        _onChanged();
+    }
+
+    partial void OnIsEnvelopingChanged(bool value)
+    {
+        if (_suppressUpdates) return;
+        _systemElement.IsEnveloping = value;
+        _onChanged();
+    }
+
+    partial void OnOuterOffsetChanged(double value)
+    {
+        if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
+        _systemElement.OuterOffset = value;
         _onChanged();
     }
 }

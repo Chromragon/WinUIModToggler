@@ -29,6 +29,20 @@
                 Maximum="20"
                 SmallChange="1"
                 SpinButtonPlacementMode="Compact" />
+
+            <CheckBox
+                Content="Envelop Card (Outside)"
+                IsChecked="{x:Bind ViewModel.IsEnveloping, Mode=TwoWay}" />
+
+            <NumberBox
+                Header="Envelope Gap / Offset"
+                Value="{x:Bind ViewModel.OuterOffset, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.IsEnveloping, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsEnveloping, Mode=OneWay}"
+                Minimum="0"
+                Maximum="40"
+                SmallChange="1"
+                SpinButtonPlacementMode="Compact" />
         </StackPanel>
     </StackPanel>
 </UserControl>
