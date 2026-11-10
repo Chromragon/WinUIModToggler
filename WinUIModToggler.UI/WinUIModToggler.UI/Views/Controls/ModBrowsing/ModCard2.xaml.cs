@@ -115,6 +115,7 @@ public sealed partial class ModCard2 : UserControl
                     bool isEnveloping = _activeBorderDef?.IsEnveloping == true;
                     float gap = isEnveloping ? Math.Max(0f, (float)(_activeBorderDef?.OuterOffset ?? 0.0)) : 0f;
                     float stroke = Math.Max(1f, (float)(_activeBorderDef?.StrokeThickness ?? 3.0));
+                    float totalOuterOffset = isEnveloping ? (gap + stroke) : 0f;
                     float rootRadius = (float)_currentStyle.Root.CornerRadius.TopLeft;
                     float borderRadius = isEnveloping
                         ? (rootRadius > 0f ? Math.Max(0f, rootRadius + gap + (stroke / 2f)) : 0f)
@@ -123,7 +124,8 @@ public sealed partial class ModCard2 : UserControl
                     SetupActiveBorderComposition(
                         _activeBorderElement,
                         _activeBorderStrokeThickness,
-                        borderRadius);
+                        borderRadius,
+                        totalOuterOffset);
                 }
 
                 UpdateBindingValues(_subscribedVm);
@@ -252,27 +254,11 @@ public sealed partial class ModCard2 : UserControl
             Math.Max(0, root.CornerRadius.BottomRight - root.BorderThickness),
             Math.Max(0, root.CornerRadius.BottomLeft - root.BorderThickness));
 
-        CardSystemElement? activeBorderDef = null;
-        for (int i = 0; i < root.Children.Count; i++)
-        {
-            if (root.Children[i] is CardSystemElement sys && sys.ElementType == CardElementType.ActiveBorder)
-            {
-                activeBorderDef = sys;
-                break;
-            }
-        }
-        bool isEnveloping = activeBorderDef?.IsEnveloping == true;
-        float gap = isEnveloping ? Math.Max(0f, (float)(activeBorderDef?.OuterOffset ?? 0.0)) : 0f;
-        float stroke = Math.Max(1f, (float)(activeBorderDef?.StrokeThickness ?? 3.0));
-        float totalOuterOffset = isEnveloping ? (gap + stroke) : 0f;
-
-        CardRoot.Width = cardWidth + (totalOuterOffset * 2);
-        CardRoot.Height = cardHeight + (totalOuterOffset * 2);
+        CardRoot.Width = cardWidth;
+        CardRoot.Height = cardHeight;
 
         CardContainer.Width = cardWidth;
         CardContainer.Height = cardHeight;
-        CardContainer.HorizontalAlignment = HorizontalAlignment.Center;
-        CardContainer.VerticalAlignment = VerticalAlignment.Center;
         CardContainer.Padding = ToThickness(root.Padding);
         CardContainer.Background = ResolveBrush(root.Background);
         CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
@@ -286,11 +272,9 @@ public sealed partial class ModCard2 : UserControl
         ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
         ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
 
-        OverlayRootGrid.Width = cardWidth + (totalOuterOffset * 2);
-        OverlayRootGrid.Height = cardHeight + (totalOuterOffset * 2);
-        OverlayRootGrid.HorizontalAlignment = HorizontalAlignment.Center;
-        OverlayRootGrid.VerticalAlignment = VerticalAlignment.Center;
-        OverlayRootGrid.CornerRadius = new CornerRadius(Math.Max(0, outerRadius.TopLeft + totalOuterOffset));
+        OverlayRootGrid.Width = cardWidth;
+        OverlayRootGrid.Height = cardHeight;
+        OverlayRootGrid.CornerRadius = outerRadius;
 
         foreach (var child in root.Children)
         {
@@ -318,14 +302,7 @@ public sealed partial class ModCard2 : UserControl
 
             ShadowRect.Width = cardWidth;
             ShadowRect.Height = cardHeight;
-            ShadowRect.HorizontalAlignment = HorizontalAlignment.Center;
-            ShadowRect.VerticalAlignment = VerticalAlignment.Center;
             ShadowRect.CornerRadius = outerRadius;
-
-            ShadowCastGrid.Width = cardWidth;
-            ShadowCastGrid.Height = cardHeight;
-            ShadowCastGrid.HorizontalAlignment = HorizontalAlignment.Center;
-            ShadowCastGrid.VerticalAlignment = VerticalAlignment.Center;
 
             Vector3 translation = new(0, 0, 32);
             if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
@@ -488,10 +465,10 @@ public sealed partial class ModCard2 : UserControl
 
                 var activeBorder = new Border
                 {
-                    Width = cardW + (borderOuterOffset * 2),
-                    Height = cardH + (borderOuterOffset * 2),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
+                    Width = cardW,
+                    Height = cardH,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
                     CornerRadius = new CornerRadius(borderRadius),
                     IsHitTestVisible = false
                 };
@@ -500,7 +477,8 @@ public sealed partial class ModCard2 : UserControl
                 SetupActiveBorderComposition(
                     activeBorder,
                     _activeBorderStrokeThickness,
-                    borderRadius);
+                    borderRadius,
+                    borderOuterOffset);
                 _activeBorderElement = activeBorder;
                 return activeBorder;
             }
@@ -1047,7 +1025,11 @@ public sealed partial class ModCard2 : UserControl
         return wb;
     }
 
-    private void SetupActiveBorderComposition(Border targetBorder, float strokeThickness, float cornerRadius)
+    private void SetupActiveBorderComposition(
+        Border targetBorder,
+        float strokeThickness,
+        float cornerRadius,
+        float outerOffset = 0f)
     {
         if (strokeThickness <= 0)
             return;
@@ -1076,8 +1058,9 @@ public sealed partial class ModCard2 : UserControl
             geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
             geometry.Offset = new Vector2(strokeThickness / 2f, strokeThickness / 2f);
             var geometrySizeAnimation = compositor.CreateExpressionAnimation(
-                "Vector2(Max(0, visual.Size.X - stroke), Max(0, visual.Size.Y - stroke))");
+                "Vector2(Max(0, visual.Size.X + offset * 2 - stroke), Max(0, visual.Size.Y + offset * 2 - stroke))");
             geometrySizeAnimation.SetReferenceParameter("visual", borderElementVisual);
+            geometrySizeAnimation.SetScalarParameter("offset", outerOffset);
             geometrySizeAnimation.SetScalarParameter("stroke", strokeThickness);
             geometry.StartAnimation("Size", geometrySizeAnimation);
 
@@ -1088,8 +1071,12 @@ public sealed partial class ModCard2 : UserControl
             var shapeVisual = compositor.CreateShapeVisual();
             shapeVisual.Opacity = 1.0f;
             shapeVisual.Shapes.Add(shape);
-            var visualSizeAnimation = compositor.CreateExpressionAnimation("visual.Size");
+            shapeVisual.Offset = new Vector3(-outerOffset, -outerOffset, 0f);
+
+            var visualSizeAnimation = compositor.CreateExpressionAnimation(
+                "Vector2(visual.Size.X + offset * 2, visual.Size.Y + offset * 2)");
             visualSizeAnimation.SetReferenceParameter("visual", borderElementVisual);
+            visualSizeAnimation.SetScalarParameter("offset", outerOffset);
             shapeVisual.StartAnimation("Size", visualSizeAnimation);
             _borderVisual = shapeVisual;
             _activeBorderElement = targetBorder;
