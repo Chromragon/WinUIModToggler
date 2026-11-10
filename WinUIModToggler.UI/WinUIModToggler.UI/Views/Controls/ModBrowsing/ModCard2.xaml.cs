@@ -112,11 +112,13 @@ public sealed partial class ModCard2 : UserControl
 
                 if (_borderVisual == null && _activeBorderElement != null)
                 {
-                    float effectiveOffset = (_activeBorderDef?.IsEnveloping == true && _activeBorderDef.OuterOffset > 0)
-                        ? (float)_activeBorderDef.OuterOffset
-                        : 0f;
+                    bool isEnveloping = _activeBorderDef?.IsEnveloping == true;
+                    float gap = isEnveloping ? Math.Max(0f, (float)(_activeBorderDef?.OuterOffset ?? 0.0)) : 0f;
+                    float stroke = Math.Max(1f, (float)(_activeBorderDef?.StrokeThickness ?? 3.0));
                     float rootRadius = (float)_currentStyle.Root.CornerRadius.TopLeft;
-                    float borderRadius = Math.Max(0f, rootRadius + effectiveOffset);
+                    float borderRadius = isEnveloping
+                        ? (rootRadius > 0f ? Math.Max(0f, rootRadius + gap + (stroke / 2f)) : 0f)
+                        : Math.Max(0f, rootRadius);
 
                     SetupActiveBorderComposition(
                         _activeBorderElement,
@@ -250,11 +252,27 @@ public sealed partial class ModCard2 : UserControl
             Math.Max(0, root.CornerRadius.BottomRight - root.BorderThickness),
             Math.Max(0, root.CornerRadius.BottomLeft - root.BorderThickness));
 
-        CardRoot.Width = cardWidth;
-        CardRoot.Height = cardHeight;
+        CardSystemElement? activeBorderDef = null;
+        for (int i = 0; i < root.Children.Count; i++)
+        {
+            if (root.Children[i] is CardSystemElement sys && sys.ElementType == CardElementType.ActiveBorder)
+            {
+                activeBorderDef = sys;
+                break;
+            }
+        }
+        bool isEnveloping = activeBorderDef?.IsEnveloping == true;
+        float gap = isEnveloping ? Math.Max(0f, (float)(activeBorderDef?.OuterOffset ?? 0.0)) : 0f;
+        float stroke = Math.Max(1f, (float)(activeBorderDef?.StrokeThickness ?? 3.0));
+        float totalOuterOffset = isEnveloping ? (gap + stroke) : 0f;
+
+        CardRoot.Width = cardWidth + (totalOuterOffset * 2);
+        CardRoot.Height = cardHeight + (totalOuterOffset * 2);
 
         CardContainer.Width = cardWidth;
         CardContainer.Height = cardHeight;
+        CardContainer.HorizontalAlignment = HorizontalAlignment.Center;
+        CardContainer.VerticalAlignment = VerticalAlignment.Center;
         CardContainer.Padding = ToThickness(root.Padding);
         CardContainer.Background = ResolveBrush(root.Background);
         CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
@@ -268,24 +286,11 @@ public sealed partial class ModCard2 : UserControl
         ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
         ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
 
-        CardSystemElement? activeBorderDef = null;
-        for (int i = 0; i < root.Children.Count; i++)
-        {
-            if (root.Children[i] is CardSystemElement sys && sys.ElementType == CardElementType.ActiveBorder)
-            {
-                activeBorderDef = sys;
-                break;
-            }
-        }
-        float borderOffset = (activeBorderDef?.IsEnveloping == true && activeBorderDef.OuterOffset > 0)
-            ? (float)activeBorderDef.OuterOffset
-            : 0f;
-
-        OverlayRootGrid.Width = cardWidth + (borderOffset * 2);
-        OverlayRootGrid.Height = cardHeight + (borderOffset * 2);
+        OverlayRootGrid.Width = cardWidth + (totalOuterOffset * 2);
+        OverlayRootGrid.Height = cardHeight + (totalOuterOffset * 2);
         OverlayRootGrid.HorizontalAlignment = HorizontalAlignment.Center;
         OverlayRootGrid.VerticalAlignment = VerticalAlignment.Center;
-        OverlayRootGrid.CornerRadius = new CornerRadius(Math.Max(0, outerRadius.TopLeft + borderOffset));
+        OverlayRootGrid.CornerRadius = new CornerRadius(Math.Max(0, outerRadius.TopLeft + totalOuterOffset));
 
         foreach (var child in root.Children)
         {
@@ -313,7 +318,14 @@ public sealed partial class ModCard2 : UserControl
 
             ShadowRect.Width = cardWidth;
             ShadowRect.Height = cardHeight;
+            ShadowRect.HorizontalAlignment = HorizontalAlignment.Center;
+            ShadowRect.VerticalAlignment = VerticalAlignment.Center;
             ShadowRect.CornerRadius = outerRadius;
+
+            ShadowCastGrid.Width = cardWidth;
+            ShadowCastGrid.Height = cardHeight;
+            ShadowCastGrid.HorizontalAlignment = HorizontalAlignment.Center;
+            ShadowCastGrid.VerticalAlignment = VerticalAlignment.Center;
 
             Vector3 translation = new(0, 0, 32);
             if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
@@ -388,7 +400,10 @@ public sealed partial class ModCard2 : UserControl
         if (control is null)
             return null;
 
-        ApplyCommonLayoutProperties(control, elementDef);
+        if (elementDef.ElementType != CardElementType.ActiveBorder)
+        {
+            ApplyCommonLayoutProperties(control, elementDef);
+        }
 
         if (elementDef.VisibilityCondition != CardVisibilityCondition.AlwaysShow || !elementDef.IsVisible)
         {
@@ -459,22 +474,28 @@ public sealed partial class ModCard2 : UserControl
 
             case CardElementType.ActiveBorder:
             {
-                float effectiveOffset = (sys.IsEnveloping && sys.OuterOffset > 0) ? (float)sys.OuterOffset : 0f;
+                bool isBorderEnveloping = sys.IsEnveloping;
+                float borderGap = isBorderEnveloping ? Math.Max(0f, (float)sys.OuterOffset) : 0f;
+                float borderStroke = Math.Max(1f, (float)sys.StrokeThickness);
+                float borderOuterOffset = isBorderEnveloping ? (borderGap + borderStroke) : 0f;
+
                 double cardW = style.Root.Width ?? 250;
                 double cardH = style.Root.Height ?? 400;
                 float rootRadius = (float)style.Root.CornerRadius.TopLeft;
-                float borderRadius = Math.Max(0f, rootRadius + effectiveOffset);
+                float borderRadius = isBorderEnveloping
+                    ? (rootRadius > 0f ? Math.Max(0f, rootRadius + borderGap + (borderStroke / 2f)) : 0f)
+                    : Math.Max(0f, rootRadius);
 
                 var activeBorder = new Border
                 {
-                    Width = cardW + (effectiveOffset * 2),
-                    Height = cardH + (effectiveOffset * 2),
+                    Width = cardW + (borderOuterOffset * 2),
+                    Height = cardH + (borderOuterOffset * 2),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     CornerRadius = new CornerRadius(borderRadius),
                     IsHitTestVisible = false
                 };
-                _activeBorderStrokeThickness = (float)sys.StrokeThickness;
+                _activeBorderStrokeThickness = borderStroke;
                 _activeBorderDef = sys;
                 SetupActiveBorderComposition(
                     activeBorder,
