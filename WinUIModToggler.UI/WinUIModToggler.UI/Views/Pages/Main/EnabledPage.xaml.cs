@@ -71,7 +71,10 @@ public sealed partial class EnabledPage : Page
 
     private void RecreatePreviewCard()
     {
-        var card = new ModCard2();
+        var card = new ModCard2
+        {
+            IsPreviewMode = true
+        };
         var runtime = App.Services.GetService<AppRuntimeContext>();
         _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, runtime);
         _previewViewModel.CardStyle2 = ViewModel.CurrentStyle;

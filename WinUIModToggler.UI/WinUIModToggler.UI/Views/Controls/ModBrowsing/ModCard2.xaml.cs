@@ -39,10 +39,17 @@ public sealed partial class ModCard2 : UserControl
     private ShapeVisual? _borderVisual;
     private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
     private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
+    public bool IsPreviewMode { get; set; }
+    private bool IsPreview => IsPreviewMode || (ViewModel?.IsPreviewSample ?? false);
+
     private CustomFlipView? _flipView;
+    private CardSystemElement? _flipViewDef;
     private Button? _prevButton;
+    private CardSystemElement? _prevButtonDef;
     private Button? _nextButton;
+    private CardSystemElement? _nextButtonDef;
     private Border? _activeBorderElement;
+    private CardSystemElement? _activeBorderDef;
     private float _activeBorderStrokeThickness = 2.0f;
     private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
@@ -216,8 +223,13 @@ public sealed partial class ModCard2 : UserControl
         _conditionalElements.Clear();
         _boundLabels.Clear();
         _flipView = null;
+        _flipViewDef = null;
         _prevButton = null;
+        _prevButtonDef = null;
         _nextButton = null;
+        _nextButtonDef = null;
+        _activeBorderElement = null;
+        _activeBorderDef = null;
         ContentRootGrid.Children.Clear();
         OverlayRootGrid.Children.Clear();
 
@@ -374,6 +386,7 @@ public sealed partial class ModCard2 : UserControl
                 var flipView = new CustomFlipView();
                 flipView.SelectedIndexChanged += (s, e) => UpdatePreviewNavigationButtons();
                 _flipView = flipView;
+                _flipViewDef = sys;
                 return flipView;
             }
 
@@ -396,6 +409,7 @@ public sealed partial class ModCard2 : UserControl
                 }
                 btn.Click += (s, e) => _flipView?.Previous();
                 _prevButton = btn;
+                _prevButtonDef = sys;
                 return btn;
             }
 
@@ -418,6 +432,7 @@ public sealed partial class ModCard2 : UserControl
                 }
                 btn.Click += (s, e) => _flipView?.Next();
                 _nextButton = btn;
+                _nextButtonDef = sys;
                 return btn;
             }
 
@@ -436,6 +451,7 @@ public sealed partial class ModCard2 : UserControl
                     _activeBorderStrokeThickness,
                     (float)style.Root.CornerRadius.TopLeft);
                 _activeBorderElement = activeBorder;
+                _activeBorderDef = sys;
                 return activeBorder;
             }
             default:
@@ -650,7 +666,8 @@ public sealed partial class ModCard2 : UserControl
         if (_flipView != null)
         {
             _flipView.SetImages(vm?.PreviewImagePaths ?? []);
-            var targetFlipVisibility = hasPreviewImages ? Visibility.Visible : Visibility.Collapsed;
+            bool isFlipViewVisible = (_flipViewDef?.IsVisible ?? true) && hasPreviewImages;
+            var targetFlipVisibility = isFlipViewVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_flipView.Visibility != targetFlipVisibility)
             {
                 _flipView.Visibility = targetFlipVisibility;
@@ -659,10 +676,11 @@ public sealed partial class ModCard2 : UserControl
 
         UpdatePreviewNavigationButtons();
 
-        bool isEnabled = vm?.IsEnabled ?? true;
         if (_activeBorderElement != null)
         {
-            var targetActiveBorderVisibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
+            bool isBorderVisible = _activeBorderDef?.IsVisible ?? true;
+            bool isEnabled = vm?.IsEnabled ?? true;
+            var targetActiveBorderVisibility = (isBorderVisible && isEnabled) ? Visibility.Visible : Visibility.Collapsed;
             if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
             {
                 _activeBorderElement.Visibility = targetActiveBorderVisibility;
@@ -726,6 +744,26 @@ public sealed partial class ModCard2 : UserControl
 
     private void UpdatePreviewNavigationButtons()
     {
+        if (IsPreview)
+        {
+            if (_prevButton != null)
+            {
+                bool isVisible = _prevButtonDef?.IsVisible ?? true;
+                var targetPrev = isVisible ? Visibility.Visible : Visibility.Collapsed;
+                if (_prevButton.Visibility != targetPrev)
+                    _prevButton.Visibility = targetPrev;
+            }
+
+            if (_nextButton != null)
+            {
+                bool isVisible = _nextButtonDef?.IsVisible ?? true;
+                var targetNext = isVisible ? Visibility.Visible : Visibility.Collapsed;
+                if (_nextButton.Visibility != targetNext)
+                    _nextButton.Visibility = targetNext;
+            }
+            return;
+        }
+
         if (_flipView == null)
             return;
 
@@ -735,14 +773,16 @@ public sealed partial class ModCard2 : UserControl
 
         if (_prevButton != null)
         {
-            var targetPrev = hasPrevious ? Visibility.Visible : Visibility.Collapsed;
+            bool isVisible = (_prevButtonDef?.IsVisible ?? true) && hasPrevious;
+            var targetPrev = isVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_prevButton.Visibility != targetPrev)
                 _prevButton.Visibility = targetPrev;
         }
 
         if (_nextButton != null)
         {
-            var targetNext = hasNext ? Visibility.Visible : Visibility.Collapsed;
+            bool isVisible = (_nextButtonDef?.IsVisible ?? true) && hasNext;
+            var targetNext = isVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_nextButton.Visibility != targetNext)
                 _nextButton.Visibility = targetNext;
         }

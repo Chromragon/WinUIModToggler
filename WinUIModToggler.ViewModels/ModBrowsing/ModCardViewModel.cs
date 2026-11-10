@@ -50,8 +50,8 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string Author => Model.Mod.Author ?? "Unknown";
     public string? Version => Model.Mod.Version;
     public string FolderPath => Model.Mod.FolderPath;
-    public string CharacterDisplayName => Model.TargetDisplayName;
-    public string TargetDisplayName => Model.TargetDisplayName;
+    public string TargetDisplayName => !string.IsNullOrWhiteSpace(Model.TargetDisplayName) ? Model.TargetDisplayName : "No Target";
+    public string CharacterDisplayName => TargetDisplayName;
 
     public string Namespace => Model.NamespaceRoutingKeyword;
     public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
@@ -69,6 +69,9 @@ public sealed partial class ModCardViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsInBrowsePage { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPreviewSample { get; set; }
 
     public async Task ToggleModStateAsync()
     {
@@ -161,6 +164,9 @@ public sealed partial class ModCardViewModel : ObservableObject
             cardStyle: CardStyle.CreateEmpty(),
             onToggleRequested: null,
             cardStyle2: cardStyle2
-        );
+        )
+        {
+            IsPreviewSample = true
+        };
     }
 }
