@@ -12,6 +12,7 @@
             <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
             <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
             <editorControls:AutoLayoutSectionControl ViewModel="{x:Bind ViewModel.AutoLayoutSection, Mode=OneWay}" />
+            <editorControls:PaddingSectionControl ViewModel="{x:Bind ViewModel.PaddingSection, Mode=OneWay}" />
             <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.ContentAlignmentSection, Mode=OneWay}" />
             <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
             <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />

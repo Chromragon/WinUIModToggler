@@ -22,92 +22,37 @@
         </Border>
 
         <StackPanel Padding="14,12,14,16" Spacing="10">
-            <StackPanel
-                Spacing="10"
-                Visibility="{x:Bind ViewModel.HasStackDirectionAndSpacing, Mode=OneWay}">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <ComboBox
-                        Grid.Column="0"
-                        Header="Direction"
-                        HorizontalAlignment="Stretch"
-                        SelectedIndex="{x:Bind ViewModel.OrientationIndex, Mode=TwoWay}">
-                        <ComboBoxItem Content="Vertical" />
-                        <ComboBoxItem Content="Horizontal" />
-                        <ComboBoxItem Content="Frame" />
-                    </ComboBox>
-
-                    <NumberBox
-                        Grid.Column="1"
-                        Header="Gap / Spacing"
-                        Value="{x:Bind ViewModel.Spacing, Mode=TwoWay}"
-                        IsEnabled="{x:Bind ViewModel.IsSpacingEnabled, Mode=OneWay}"
-                        Minimum="0"
-                        Maximum="200"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Compact" />
-                </Grid>
-
-                <CheckBox
-                    Content="Scale to Fit"
-                    IsChecked="{x:Bind ViewModel.ScaleToFit, Mode=TwoWay}"
-                    MinWidth="0" />
-            </StackPanel>
-
-            <Grid ColumnSpacing="8" RowSpacing="8">
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
 
-                <NumberBox
-                    Grid.Row="0"
+                <ComboBox
                     Grid.Column="0"
-                    Header="Pad Left"
-                    Value="{x:Bind ViewModel.PaddingLeft, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="200"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Header="Direction"
+                    HorizontalAlignment="Stretch"
+                    SelectedIndex="{x:Bind ViewModel.OrientationIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Vertical" />
+                    <ComboBoxItem Content="Horizontal" />
+                    <ComboBoxItem Content="Frame" />
+                </ComboBox>
 
                 <NumberBox
-                    Grid.Row="0"
                     Grid.Column="1"
-                    Header="Pad Top"
-                    Value="{x:Bind ViewModel.PaddingTop, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="200"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
-
-                <NumberBox
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Header="Pad Right"
-                    Value="{x:Bind ViewModel.PaddingRight, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="200"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
-
-                <NumberBox
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Header="Pad Bottom"
-                    Value="{x:Bind ViewModel.PaddingBottom, Mode=TwoWay}"
+                    Header="Gap / Spacing"
+                    Value="{x:Bind ViewModel.Spacing, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.IsSpacingEnabled, Mode=OneWay}"
                     Minimum="0"
                     Maximum="200"
                     SmallChange="1"
                     SpinButtonPlacementMode="Compact" />
             </Grid>
+
+            <CheckBox
+                Content="Scale to Fit"
+                IsChecked="{x:Bind ViewModel.ScaleToFit, Mode=TwoWay}"
+                MinWidth="0" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -9,7 +9,7 @@ public sealed partial class RootPropertiesPageViewModel : ObservableObject
     public CardRootElement Element { get; }
     public SizeSectionViewModel SizeSection { get; }
     public AlignmentSectionViewModel ContentAlignmentSection { get; }
-    public AutoLayoutSectionViewModel PaddingSection { get; }
+    public PaddingSectionViewModel PaddingSection { get; }
     public FillSectionViewModel FillSection { get; }
     public StrokeSectionViewModel StrokeSection { get; }
     public EffectsSectionViewModel EffectsSection { get; }
@@ -20,7 +20,7 @@ public sealed partial class RootPropertiesPageViewModel : ObservableObject
 
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: false, title: "Card Dimensions");
         ContentAlignmentSection = AlignmentSectionViewModel.ForRootContent(element, onChanged, title: "Content Alignment");
-        PaddingSection = new AutoLayoutSectionViewModel(element.Padding, onChanged, title: "Padding");
+        PaddingSection = new PaddingSectionViewModel(element.Padding, onChanged, title: "Padding");
         FillSection = new FillSectionViewModel(element.Background, onChanged, title: "Background Fill");
         StrokeSection = new StrokeSectionViewModel(
             element.CornerRadius,
