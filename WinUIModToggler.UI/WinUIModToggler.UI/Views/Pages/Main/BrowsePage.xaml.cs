@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
@@ -38,6 +39,9 @@ public sealed partial class BrowsePage : Page
     // ⚙️ State Tracking Fields
     // ==========================================
     private bool _isPointerOverSidebar;
+    private bool _userScrolledSidebar;
+    private bool _isProgrammaticSidebarScroll;
+    private ScrollViewer? _sectionsScrollViewer;
 
     // Tracks programmatic navigation to prevent sidebar section flicker during section jump animations
     private bool _isSectionNavigating;
@@ -258,6 +262,35 @@ public sealed partial class BrowsePage : Page
             .Subscribe(_ => _isPointerOverSidebar = false)
             .DisposeWith(_disposables!);
 
+        // Sidebar user scroll detection (mouse wheel & thumb drag)
+        Sidebar.AddHandler(
+            UIElement.PointerWheelChangedEvent,
+            new PointerEventHandler((_, _) =>
+            {
+                _userScrolledSidebar = true;
+                Debug.WriteLine("[BrowsePage] Sidebar user wheel scroll detected");
+            }),
+            handledEventsToo: true);
+
+        void AttachSidebarScrollViewer()
+        {
+            if (_sectionsScrollViewer != null) return;
+            _sectionsScrollViewer = FindDescendant<ScrollViewer>(SectionsList);
+            if (_sectionsScrollViewer != null)
+            {
+                _sectionsScrollViewer.ViewChanged += (_, _) =>
+                {
+                    if (!_isProgrammaticSidebarScroll)
+                    {
+                        _userScrolledSidebar = true;
+                        Debug.WriteLine("[BrowsePage] Sidebar user ScrollViewer scroll detected");
+                    }
+                };
+            }
+        }
+
+        AttachSidebarScrollViewer();
+        SectionsList.Loaded += (_, _) => AttachSidebarScrollViewer();
 
         // 2. Main Scroll View Pointer Focus Capture
         // Only capture focus while the window is active; otherwise, pointer-driven
@@ -301,8 +334,13 @@ public sealed partial class BrowsePage : Page
            .Subscribe(_ =>
            {
                if (ModsScrollView.State is ScrollingInteractionState.Interaction
-                                       or ScrollingInteractionState.Inertia
-                                       or ScrollingInteractionState.Idle)
+                                       or ScrollingInteractionState.Inertia)
+               {
+                   _userScrolledSidebar = false;
+                   _isSectionNavigating = false;
+                   ResetKeyboardScrollState();
+               }
+               else if (ModsScrollView.State is ScrollingInteractionState.Idle)
                {
                    _isSectionNavigating = false;
                    ResetKeyboardScrollState();
@@ -378,9 +416,12 @@ public sealed partial class BrowsePage : Page
                 .Throttle(TimeSpan.FromMilliseconds(100))
                 .ObserveOnWinUI()
                 .Subscribe(_ =>
+                {
+                    _userScrolledSidebar = false;
                     UpdateSectionTracking(
                         forceSidebarScroll: true,
-                        disableAnimation: true));
+                        disableAnimation: true);
+                });
 
         var resizeTracking =
             sizeChanged
@@ -430,6 +471,7 @@ public sealed partial class BrowsePage : Page
             return;
 
         _keyboardScrollDirection = null;
+        _userScrolledSidebar = false;
         ModsScrollView.Focus(FocusState.Pointer);
 
         Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | TargetOffset={targetOffset.Value:F1}");
@@ -467,7 +509,7 @@ public sealed partial class BrowsePage : Page
 
         bool selectionChanged = UpdateSectionSelection(result.VisibleSections);
 
-        if (disableScrolling)
+        if (disableScrolling || _userScrolledSidebar)
         {
             return;
         }
@@ -510,11 +552,27 @@ public sealed partial class BrowsePage : Page
                 ScrollBarVisibility.Hidden);
         }
 
-        SectionsList.SmoothScrollIntoViewWithItemAsync(
+        _isProgrammaticSidebarScroll = true;
+        var scrollTask = SectionsList.SmoothScrollIntoViewWithItemAsync(
             section,
             ScrollItemPlacement.Center,
             disableAnimation: disableAnimation,
             scrollIfVisible: true);
+
+        if (scrollTask != null)
+        {
+            scrollTask.ContinueWith(_ =>
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _isProgrammaticSidebarScroll = false;
+                });
+            });
+        }
+        else
+        {
+            _isProgrammaticSidebarScroll = false;
+        }
     }
 
     // ==========================================
@@ -522,6 +580,7 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     private void ExecuteScrollStep(ScrollDirection direction)
     {
+        _userScrolledSidebar = false;
         double actualOffset = ModsScrollView.VerticalOffset;
 
         if (_isSectionNavigating)
@@ -639,5 +698,18 @@ public sealed partial class BrowsePage : Page
             ModsScrollView.Focus(FocusState.Pointer);
             e.Handled = true;
         }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed) return typed;
+            var found = FindDescendant<T>(child);
+            if (found != null) return found;
+        }
+        return null;
     }
 }
