@@ -420,20 +420,6 @@ public sealed class CardSystemElement : CardElementDefinition
     public string Glyph { get; set; } = string.Empty;
     public double FontSize { get; set; } = 8.0;
 
-    private string _activeBorderBrightColorHex = "#F7D905";
-    public string ActiveBorderBrightColorHex
-    {
-        get => _activeBorderBrightColorHex;
-        set => _activeBorderBrightColorHex = CardColorHelper.NormalizeHex(value, "#F7D905");
-    }
-
-    private string _activeBorderDimColorHex = "#566112";
-    public string ActiveBorderDimColorHex
-    {
-        get => _activeBorderDimColorHex;
-        set => _activeBorderDimColorHex = CardColorHelper.NormalizeHex(value, "#566112");
-    }
-
     public CardSystemElement()
     {
         IsSystemElement = true;
@@ -466,8 +452,6 @@ public sealed class CardSystemElement : CardElementDefinition
         else if (systemType == CardElementType.ActiveBorder)
         {
             StrokeThickness = 3.0;
-            ActiveBorderBrightColorHex = "#F7D905";
-            ActiveBorderDimColorHex = "#566112";
         }
     }
 
@@ -477,9 +461,7 @@ public sealed class CardSystemElement : CardElementDefinition
         {
             StrokeThickness = StrokeThickness,
             Glyph = Glyph,
-            FontSize = FontSize,
-            ActiveBorderBrightColorHex = ActiveBorderBrightColorHex,
-            ActiveBorderDimColorHex = ActiveBorderDimColorHex
+            FontSize = FontSize
         };
         CopyBaseTo(copy, generateNewIds);
         return copy;

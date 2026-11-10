@@ -29,16 +29,6 @@
                 Maximum="20"
                 SmallChange="1"
                 SpinButtonPlacementMode="Compact" />
-
-            <TextBox
-                Header="Bright Color (Hex)"
-                Text="{x:Bind ViewModel.BrightColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                PlaceholderText="#F7D905" />
-
-            <TextBox
-                Header="Dim Color (Hex)"
-                Text="{x:Bind ViewModel.DimColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                PlaceholderText="#566112" />
         </StackPanel>
     </StackPanel>
 </UserControl>

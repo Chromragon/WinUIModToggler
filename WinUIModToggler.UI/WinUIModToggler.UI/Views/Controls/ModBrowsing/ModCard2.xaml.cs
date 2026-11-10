@@ -115,8 +115,7 @@ public sealed partial class ModCard2 : UserControl
                     SetupActiveBorderComposition(
                         _activeBorderElement,
                         _activeBorderStrokeThickness,
-                        (float)_currentStyle.Root.CornerRadius.TopLeft,
-                        _activeBorderDef);
+                        (float)_currentStyle.Root.CornerRadius.TopLeft);
                 }
 
                 UpdateBindingValues(_subscribedVm);
@@ -451,8 +450,7 @@ public sealed partial class ModCard2 : UserControl
                 SetupActiveBorderComposition(
                     activeBorder,
                     _activeBorderStrokeThickness,
-                    (float)style.Root.CornerRadius.TopLeft,
-                    sys);
+                    (float)style.Root.CornerRadius.TopLeft);
                 _activeBorderElement = activeBorder;
                 return activeBorder;
             }
@@ -999,11 +997,7 @@ public sealed partial class ModCard2 : UserControl
         return wb;
     }
 
-    private void SetupActiveBorderComposition(
-        Border targetBorder,
-        float strokeThickness,
-        float cornerRadius,
-        CardSystemElement? activeBorderDef = null)
+    private void SetupActiveBorderComposition(Border targetBorder, float strokeThickness, float cornerRadius)
     {
         if (strokeThickness <= 0)
             return;
@@ -1014,13 +1008,8 @@ public sealed partial class ModCard2 : UserControl
 
             var borderElementVisual = ElementCompositionPreview.GetElementVisual(targetBorder);
 
-            var def = activeBorderDef ?? _activeBorderDef;
-            Color brightColor = (def?.ActiveBorderBrightColorHex).ToColor(Color.FromArgb(255, 0xF7, 0xD9, 0x05));
-            Color dimColor = (def?.ActiveBorderDimColorHex).ToColor(Color.FromArgb(255, 0x56, 0x61, 0x12));
-
-            // Ensure opaque alpha so it never washes out against light/white backgrounds
-            brightColor = Color.FromArgb(255, brightColor.R, brightColor.G, brightColor.B);
-            dimColor = Color.FromArgb(255, dimColor.R, dimColor.G, dimColor.B);
+            Color dimColor = Color.FromArgb(255, 0x56, 0x61, 0x12);
+            Color brightColor = Color.FromArgb(255, 0xF7, 0xD9, 0x05);
 
             var colorBrush = compositor.CreateColorBrush();
             colorBrush.Color = dimColor;

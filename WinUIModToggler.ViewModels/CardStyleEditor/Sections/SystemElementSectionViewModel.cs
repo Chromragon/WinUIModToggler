@@ -14,12 +14,6 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
     [ObservableProperty]
     public partial double StrokeThickness { get; set; }
 
-    [ObservableProperty]
-    public partial string BrightColorHex { get; set; } = "#F7D905";
-
-    [ObservableProperty]
-    public partial string DimColorHex { get; set; } = "#566112";
-
     public SystemElementSectionViewModel(
         CardSystemElement systemElement,
         Action onChanged,
@@ -31,8 +25,6 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
 
         _suppressUpdates = true;
         StrokeThickness = systemElement.StrokeThickness;
-        BrightColorHex = systemElement.ActiveBorderBrightColorHex;
-        DimColorHex = systemElement.ActiveBorderDimColorHex;
         _suppressUpdates = false;
     }
 
@@ -40,20 +32,6 @@ public sealed partial class SystemElementSectionViewModel : ObservableObject
     {
         if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
         _systemElement.StrokeThickness = value;
-        _onChanged();
-    }
-
-    partial void OnBrightColorHexChanged(string value)
-    {
-        if (_suppressUpdates) return;
-        _systemElement.ActiveBorderBrightColorHex = value;
-        _onChanged();
-    }
-
-    partial void OnDimColorHexChanged(string value)
-    {
-        if (_suppressUpdates) return;
-        _systemElement.ActiveBorderDimColorHex = value;
         _onChanged();
     }
 }
