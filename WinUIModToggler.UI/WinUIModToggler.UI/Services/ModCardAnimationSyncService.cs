@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml.Media;
 
@@ -33,7 +33,7 @@ public sealed class ModCardAnimationSyncService
         animation.InsertKeyFrame(0.5f, 1.0f, sineEaseInOut);
         animation.InsertKeyFrame(1.0f, 0.0f, sineEaseInOut);
 
-        animation.Duration = TimeSpan.FromSeconds(3.6);
+        animation.Duration = TimeSpan.FromSeconds(1.5);
         animation.IterationBehavior = AnimationIterationBehavior.Forever;
 
         SharedPropertySet.StartAnimation("Progress", animation);

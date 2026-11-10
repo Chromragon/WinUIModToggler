@@ -88,8 +88,8 @@ public sealed partial class ModCard : UserControl
         // Color Brush & Animation
         // ─────────────────────────────────────────────
 
-        Color dimColor = Color.FromArgb(255, 0x56, 0x61, 0x12);
-        Color brightColor = Color.FromArgb(255, 0xF7, 0xD9, 0x05);
+        Color dimColor = Color.FromArgb(255, 0x8F, 0xBB, 0x00);
+        Color brightColor = Color.FromArgb(255, 0xF9, 0xDA, 0x00);
 
         var colorBrush = compositor.CreateColorBrush();
         colorBrush.Color = dimColor;
