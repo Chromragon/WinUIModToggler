@@ -188,16 +188,28 @@
                         <TextBlock Text="{x:Bind ViewModel.StyleDisplayName, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <Button
-                        x:Name="SaveStyleButton"
-                        HorizontalAlignment="Right"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Click="SaveStyleButton_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                            <TextBlock Text="Save Style" />
-                        </StackPanel>
-                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                        <ComboBox
+                            x:Name="PreviewContextComboBox"
+                            SelectedIndex="0"
+                            SelectionChanged="PreviewContextComboBox_SelectionChanged"
+                            VerticalAlignment="Center"
+                            MinWidth="170">
+                            <ComboBoxItem Content="Default (Other Pages)" />
+                            <ComboBoxItem Content="Browse Page" />
+                        </ComboBox>
+
+                        <Button
+                            x:Name="SaveStyleButton"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="SaveStyleButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                                <TextBlock Text="Save Style" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Border>
 

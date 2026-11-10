@@ -204,7 +204,10 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 _runtime,
                 CurrentCardStyle,
                 onToggleRequested: ToggleModAsync,
-                cardStyle2: CurrentCardStyle2));
+                cardStyle2: CurrentCardStyle2)
+            {
+                IsInBrowsePage = true
+            });
         }
     }
 

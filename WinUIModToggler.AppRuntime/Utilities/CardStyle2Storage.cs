@@ -263,7 +263,7 @@ internal static class CardStyle2Storage
         metaRow.Children.Add(new CardLabelElement
         {
             Id = "lbl-target",
-            DisplayName = "Target Name",
+            DisplayName = "Target",
             BindingSource = CardLabelBindingSource.TargetDisplayName,
             FontFamily = "InpinHongmengti",
             FontSize = 13,
@@ -286,7 +286,7 @@ internal static class CardStyle2Storage
         metaRow.Children.Add(new CardLabelElement
         {
             Id = "lbl-author",
-            DisplayName = "Author Name",
+            DisplayName = "Author",
             BindingSource = CardLabelBindingSource.Author,
             FontFamily = "InpinHongmengti",
             FontSize = 13,

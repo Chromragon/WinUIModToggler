@@ -12,6 +12,8 @@ using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UI.Views.Pages.Main.CardStyleVisualEditor;
 using WinUIModToggler.ViewModels.CardStyleEditor;
 using WinUIModToggler.ViewModels.CardStyleEditor.Pages;
+using WinUIModToggler.ViewModels.Mods;
+using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Views.Pages.Main;
 
@@ -65,11 +67,27 @@ public sealed partial class EnabledPage : Page
         RecreatePreviewCard();
     }
 
+    private ModCardViewModel? _previewViewModel;
+
     private void RecreatePreviewCard()
     {
         var card = new ModCard2();
+        var runtime = App.Services.GetService<AppRuntimeContext>();
+        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, runtime);
+        _previewViewModel.CardStyle2 = ViewModel.CurrentStyle;
+        if (PreviewContextComboBox != null)
+        {
+            _previewViewModel.IsInBrowsePage = PreviewContextComboBox.SelectedIndex == 1;
+        }
+        card.DataContext = _previewViewModel;
         card.ApplyStyle(ViewModel.CurrentStyle);
         PreviewCardHost.Content = card;
+    }
+
+    private void PreviewContextComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_previewViewModel is null) return;
+        _previewViewModel.IsInBrowsePage = PreviewContextComboBox.SelectedIndex == 1;
     }
 
     // ==========================================
@@ -398,9 +416,35 @@ public sealed partial class EnabledPage : Page
     // ==========================================
     // 💾 SAVE & ASSET ACTIONS
     // ==========================================
-    private void SaveStyleButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveStyleButton_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.SaveStyle();
+        try
+        {
+            ViewModel.SaveStyle();
+
+            if (SaveStyleButton.Content is StackPanel sp && sp.Children.Count >= 2)
+            {
+                if (sp.Children[0] is FontIcon icon && sp.Children[1] is TextBlock textBlock)
+                {
+                    icon.Glyph = "\uE73E"; // Checkmark
+                    textBlock.Text = "Saved!";
+                    await System.Threading.Tasks.Task.Delay(1500);
+                    icon.Glyph = "\uE74E"; // Disk
+                    textBlock.Text = "Save Style";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Error Saving Style",
+                Content = ex.Message,
+                CloseButtonText = "OK",
+                XamlRoot = XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
     }
 
     private async void ImportAssetButton_Click(object sender, RoutedEventArgs e)

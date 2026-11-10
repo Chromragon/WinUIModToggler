@@ -37,6 +37,8 @@
                 <ComboBoxItem Content="No Version" />
                 <ComboBoxItem Content="Is Enabled" />
                 <ComboBoxItem Content="Is Disabled" />
+                <ComboBoxItem Content="In Browse Page" />
+                <ComboBoxItem Content="Not in Browse Page" />
             </ComboBox>
         </StackPanel>
     </StackPanel>

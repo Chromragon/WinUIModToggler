@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace WinUIModToggler.AppRuntime.Models;
@@ -75,6 +75,15 @@ public sealed class CardStyle
         Manifest = manifest;
         Fonts = fonts;
     }
+
+    public static CardStyle CreateEmpty() => new(
+        id: "default",
+        displayName: "Default",
+        folderPath: string.Empty,
+        overlayPath: string.Empty,
+        placeholderPath: string.Empty,
+        manifest: new CardStyleManifest(),
+        fonts: new Dictionary<string, string>());
 
     public static CardStyle Load(string folderPath)
     {

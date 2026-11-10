@@ -67,6 +67,9 @@ public sealed partial class ModCardViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEnabled { get; private set; }
 
+    [ObservableProperty]
+    public partial bool IsInBrowsePage { get; set; }
+
     public async Task ToggleModStateAsync()
     {
         if (_onToggleRequested is not null)
@@ -129,5 +132,35 @@ public sealed partial class ModCardViewModel : ObservableObject
             truncated = truncated[..lastSpace];
 
         return $"{truncated}…";
+    }
+
+    public static ModCardViewModel CreatePreviewSample(CardStyle2? cardStyle2 = null, AppRuntimeContext? runtime = null)
+    {
+        runtime ??= new AppRuntimeContext();
+        var parsedMod = new ParsedMod
+        {
+            FolderName = "Mod Name",
+            ModName = "Mod Name",
+            Author = "Author",
+            Version = "v1.0.0",
+            NamespaceRoutingKeyword = "Character",
+            Target = "Target",
+            IsDisabled = false
+        };
+
+        var resolvedMod = new ResolvedMod(
+            parsedMod,
+            NamespaceDefinition: null,
+            SectionDefinition: null,
+            TargetDefinition: null
+        );
+
+        return new ModCardViewModel(
+            resolvedMod,
+            runtime,
+            cardStyle: CardStyle.CreateEmpty(),
+            onToggleRequested: null,
+            cardStyle2: cardStyle2
+        );
     }
 }

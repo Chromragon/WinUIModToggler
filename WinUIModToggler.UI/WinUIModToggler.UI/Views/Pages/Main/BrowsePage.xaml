@@ -24,7 +24,7 @@
                 <ItemsRepeater
                     x:Name="ModsRepeater"
                     Margin="16"
-                    VerticalCacheLength="4.0"
+                    VerticalCacheLength="3.0"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
@@ -33,7 +33,7 @@
                             MinColumnSpacing="16"
                             MinRowSpacing="16"
                             Orientation="Horizontal"
-                            ItemsJustification="Start"/>
+                            ItemsJustification="Center"/>
                     </ItemsRepeater.Layout>
 
                     <ItemsRepeater.ItemTemplate>

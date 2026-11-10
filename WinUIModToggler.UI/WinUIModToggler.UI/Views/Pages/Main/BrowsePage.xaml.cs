@@ -432,23 +432,10 @@ public sealed partial class BrowsePage : Page
         _keyboardScrollDirection = null;
         ModsScrollView.Focus(FocusState.Pointer);
 
-        double distance = Math.Abs(targetOffset.Value - ModsScrollView.VerticalOffset);
-        double viewportHeight = ModsScrollView.ActualHeight > 0 ? ModsScrollView.ActualHeight : 800;
-        bool isDistantJump = distance >= (viewportHeight * 4.0);
+        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | TargetOffset={targetOffset.Value:F1}");
 
-        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | TargetOffset={targetOffset.Value:F1} | CurrentOffset={ModsScrollView.VerticalOffset:F1} | Distance={distance:F1}px | IsDistant={isDistantJump}");
-
-        if (isDistantJump)
-        {
-            _isSectionNavigating = false;
-            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Disabled);
-            UpdateSectionTracking(forceSidebarScroll: true);
-        }
-        else
-        {
-            _isSectionNavigating = true;
-            ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
-        }
+        _isSectionNavigating = true;
+        ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
     }
 
     private void UpdateSectionTracking(

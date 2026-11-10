@@ -172,7 +172,8 @@ public sealed partial class ModCard2 : UserControl
 
         if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
             e.PropertyName == nameof(ModCardViewModel.IsDisabled) ||
-            e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths))
+            e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) ||
+            e.PropertyName == nameof(ModCardViewModel.IsInBrowsePage))
         {
             UpdateBindingValues(_subscribedVm);
         }
@@ -307,7 +308,7 @@ public sealed partial class ModCard2 : UserControl
             shadow?.Receivers.Clear();
         }
 
-        UpdateBindingValues(DataContext as ModCardViewModel);
+        UpdateBindingValues(ViewModel);
     }
 
     private static bool ShouldRenderElement(CardElementDefinition elementDef, ModCardViewModel? vm)
@@ -320,6 +321,7 @@ public sealed partial class ModCard2 : UserControl
         bool hasAuthor = vm != null ? vm.HasAuthor : true;
         bool hasVersion = vm != null ? vm.HasVersion : true;
         bool isEnabled = vm?.IsEnabled ?? true;
+        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
 
         return elementDef.VisibilityCondition switch
         {
@@ -333,6 +335,8 @@ public sealed partial class ModCard2 : UserControl
             CardVisibilityCondition.NoVersion => !hasVersion,
             CardVisibilityCondition.IsEnabled => isEnabled,
             CardVisibilityCondition.IsDisabled => !isEnabled,
+            CardVisibilityCondition.InBrowsePage => isInBrowsePage,
+            CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
             _ => true
         };
     }
@@ -511,7 +515,7 @@ public sealed partial class ModCard2 : UserControl
     {
         var tb = new TextBlock
         {
-            Text = ResolveLabelText(labelDef, DataContext as ModCardViewModel),
+            Text = ResolveLabelText(labelDef, ViewModel),
             FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
             Foreground = ResolveLabelForegroundBrush(labelDef.Foreground),
             FontWeight = labelDef.IsBold ? FontWeights.Bold : FontWeights.Normal,
@@ -621,31 +625,31 @@ public sealed partial class ModCard2 : UserControl
 
     private static string ResolveLabelText(CardLabelElement labelDef, ModCardViewModel? vm = null)
     {
+        string fallback(string placeholder) =>
+            !string.IsNullOrWhiteSpace(labelDef.LiteralText) ? labelDef.LiteralText : placeholder;
+
         return labelDef.BindingSource switch
         {
-            CardLabelBindingSource.LiteralText => labelDef.LiteralText,
-            CardLabelBindingSource.ModName => vm?.ModName ?? string.Empty,
-            CardLabelBindingSource.ModNameTruncated => vm?.ModNameTruncated ?? string.Empty,
-            CardLabelBindingSource.TargetDisplayName => vm?.TargetDisplayName ?? string.Empty,
-            CardLabelBindingSource.Author => vm?.Author ?? string.Empty,
-            CardLabelBindingSource.Namespace => vm?.Namespace ?? string.Empty,
-            CardLabelBindingSource.Version => vm?.Version ?? string.Empty,
-            _ => labelDef.LiteralText
+            CardLabelBindingSource.LiteralText => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label",
+            CardLabelBindingSource.ModName => !string.IsNullOrWhiteSpace(vm?.ModName) ? vm.ModName : fallback("Mod Name"),
+            CardLabelBindingSource.ModNameTruncated => !string.IsNullOrWhiteSpace(vm?.ModNameTruncated) ? vm.ModNameTruncated : fallback("Mod Name"),
+            CardLabelBindingSource.TargetDisplayName => !string.IsNullOrWhiteSpace(vm?.TargetDisplayName) ? vm.TargetDisplayName : fallback("Target"),
+            CardLabelBindingSource.Author => !string.IsNullOrWhiteSpace(vm?.Author) ? vm.Author : fallback("Author"),
+            CardLabelBindingSource.Namespace => !string.IsNullOrWhiteSpace(vm?.Namespace) ? vm.Namespace : fallback("Namespace"),
+            CardLabelBindingSource.Version => !string.IsNullOrWhiteSpace(vm?.Version) ? vm.Version : fallback("v1.0.0"),
+            _ => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label"
         };
     }
 
     private void UpdateBindingValues(ModCardViewModel? vm)
     {
-        if (vm is null)
-            return;
-
         UpdateConditionalElementsAndLabels(vm);
 
-        bool hasPreviewImages = vm.HasPreviews;
+        bool hasPreviewImages = vm?.HasPreviews ?? false;
 
         if (_flipView != null)
         {
-            _flipView.SetImages(vm.PreviewImagePaths);
+            _flipView.SetImages(vm?.PreviewImagePaths ?? []);
             var targetFlipVisibility = hasPreviewImages ? Visibility.Visible : Visibility.Collapsed;
             if (_flipView.Visibility != targetFlipVisibility)
             {
@@ -655,7 +659,7 @@ public sealed partial class ModCard2 : UserControl
 
         UpdatePreviewNavigationButtons();
 
-        bool isEnabled = vm.IsEnabled;
+        bool isEnabled = vm?.IsEnabled ?? true;
         if (_activeBorderElement != null)
         {
             var targetActiveBorderVisibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -668,14 +672,12 @@ public sealed partial class ModCard2 : UserControl
 
     private void UpdateConditionalElementsAndLabels(ModCardViewModel? vm)
     {
-        if (vm is null)
-            return;
-
-        bool hasPreviewImages = vm.HasPreviews;
-        bool hasTarget = vm.HasTarget;
-        bool hasAuthor = vm.HasAuthor;
-        bool hasVersion = vm.HasVersion;
-        bool isEnabled = vm.IsEnabled;
+        bool hasPreviewImages = vm?.HasPreviews ?? false;
+        bool hasTarget = vm?.HasTarget ?? true;
+        bool hasAuthor = vm?.HasAuthor ?? true;
+        bool hasVersion = vm?.HasVersion ?? true;
+        bool isEnabled = vm?.IsEnabled ?? true;
+        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
 
         for (int i = 0; i < _conditionalElements.Count; i++)
         {
@@ -699,6 +701,8 @@ public sealed partial class ModCard2 : UserControl
                 CardVisibilityCondition.NoVersion => !hasVersion,
                 CardVisibilityCondition.IsEnabled => isEnabled,
                 CardVisibilityCondition.IsDisabled => !isEnabled,
+                CardVisibilityCondition.InBrowsePage => isInBrowsePage,
+                CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
                 _ => true
             };
 

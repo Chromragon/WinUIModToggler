@@ -78,7 +78,9 @@ public enum CardVisibilityCondition
     HasVersion = 7,
     NoVersion = 8,
     IsEnabled = 9,
-    IsDisabled = 10
+    IsDisabled = 10,
+    InBrowsePage = 11,
+    NotInBrowsePage = 12
 }
 
 public enum CardThemeBrushKey
