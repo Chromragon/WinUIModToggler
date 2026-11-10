@@ -34,8 +34,8 @@ public sealed partial class ModCard2 : UserControl
     private static readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
     private static readonly ConcurrentDictionary<string, ImageSource> _imageSourceCache = new(StringComparer.OrdinalIgnoreCase);
     private CardStyle2? _currentStyle;
-    private CompositionLinearGradientBrush? _compGradientBrush;
-    private ExpressionAnimation? _opacityAnimation;
+    private CompositionColorBrush? _compColorBrush;
+    private ExpressionAnimation? _colorAnimation;
     private ShapeVisual? _borderVisual;
     private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
     private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
@@ -115,7 +115,8 @@ public sealed partial class ModCard2 : UserControl
                     SetupActiveBorderComposition(
                         _activeBorderElement,
                         _activeBorderStrokeThickness,
-                        (float)_currentStyle.Root.CornerRadius.TopLeft);
+                        (float)_currentStyle.Root.CornerRadius.TopLeft,
+                        _activeBorderDef);
                 }
 
                 UpdateBindingValues(_subscribedVm);
@@ -202,12 +203,12 @@ public sealed partial class ModCard2 : UserControl
 
         shadow?.Receivers.Clear();
 
-        _compGradientBrush?.Dispose();
+        _compColorBrush?.Dispose();
         _borderVisual?.Dispose();
-        _opacityAnimation?.Dispose();
-        _compGradientBrush = null;
+        _colorAnimation?.Dispose();
+        _compColorBrush = null;
         _borderVisual = null;
-        _opacityAnimation = null;
+        _colorAnimation = null;
     }
 
     public void ApplyStyle(CardStyle2 style)
@@ -446,12 +447,13 @@ public sealed partial class ModCard2 : UserControl
                     IsHitTestVisible = false
                 };
                 _activeBorderStrokeThickness = (float)sys.StrokeThickness;
+                _activeBorderDef = sys;
                 SetupActiveBorderComposition(
                     activeBorder,
                     _activeBorderStrokeThickness,
-                    (float)style.Root.CornerRadius.TopLeft);
+                    (float)style.Root.CornerRadius.TopLeft,
+                    sys);
                 _activeBorderElement = activeBorder;
-                _activeBorderDef = sys;
                 return activeBorder;
             }
             default:
@@ -997,7 +999,11 @@ public sealed partial class ModCard2 : UserControl
         return wb;
     }
 
-    private void SetupActiveBorderComposition(Border targetBorder, float strokeThickness, float cornerRadius)
+    private void SetupActiveBorderComposition(
+        Border targetBorder,
+        float strokeThickness,
+        float cornerRadius,
+        CardSystemElement? activeBorderDef = null)
     {
         if (strokeThickness <= 0)
             return;
@@ -1008,14 +1014,24 @@ public sealed partial class ModCard2 : UserControl
 
             var borderElementVisual = ElementCompositionPreview.GetElementVisual(targetBorder);
 
-            var gradient = compositor.CreateLinearGradientBrush();
-            gradient.StartPoint = new Vector2(0, 0);
-            gradient.EndPoint = new Vector2(1, 1);
-            gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.0f, Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
-            gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.3f, Color.FromArgb(255, 0xFF, 0xFF, 0x7A)));
-            gradient.ColorStops.Add(compositor.CreateColorGradientStop(0.6f, Color.FromArgb(255, 0x68, 0x73, 0x00)));
-            gradient.ColorStops.Add(compositor.CreateColorGradientStop(1.0f, Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
-            _compGradientBrush = gradient;
+            var def = activeBorderDef ?? _activeBorderDef;
+            Color brightColor = (def?.ActiveBorderBrightColorHex).ToColor(Color.FromArgb(255, 0xF7, 0xD9, 0x05));
+            Color dimColor = (def?.ActiveBorderDimColorHex).ToColor(Color.FromArgb(255, 0x56, 0x61, 0x12));
+
+            // Ensure opaque alpha so it never washes out against light/white backgrounds
+            brightColor = Color.FromArgb(255, brightColor.R, brightColor.G, brightColor.B);
+            dimColor = Color.FromArgb(255, dimColor.R, dimColor.G, dimColor.B);
+
+            var colorBrush = compositor.CreateColorBrush();
+            colorBrush.Color = dimColor;
+            _compColorBrush = colorBrush;
+
+            var colorAnimation = compositor.CreateExpressionAnimation("ColorLerp(brightColor, dimColor, shared.Progress)");
+            colorAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
+            colorAnimation.SetColorParameter("brightColor", brightColor);
+            colorAnimation.SetColorParameter("dimColor", dimColor);
+            colorBrush.StartAnimation("Color", colorAnimation);
+            _colorAnimation = colorAnimation;
 
             var geometry = compositor.CreateRoundedRectangleGeometry();
             geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
@@ -1027,17 +1043,15 @@ public sealed partial class ModCard2 : UserControl
             geometry.StartAnimation("Size", geometrySizeAnimation);
 
             var shape = compositor.CreateSpriteShape(geometry);
-            shape.StrokeBrush = gradient;
+            shape.StrokeBrush = colorBrush;
             shape.StrokeThickness = strokeThickness;
 
             var shapeVisual = compositor.CreateShapeVisual();
+            shapeVisual.Opacity = 1.0f;
             shapeVisual.Shapes.Add(shape);
             var visualSizeAnimation = compositor.CreateExpressionAnimation("visual.Size");
             visualSizeAnimation.SetReferenceParameter("visual", borderElementVisual);
             shapeVisual.StartAnimation("Size", visualSizeAnimation);
-            _opacityAnimation = compositor.CreateExpressionAnimation("0.6 + (shared.Progress * 0.4)");
-            _opacityAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
-            shapeVisual.StartAnimation("Opacity", _opacityAnimation);
             _borderVisual = shapeVisual;
             _activeBorderElement = targetBorder;
 

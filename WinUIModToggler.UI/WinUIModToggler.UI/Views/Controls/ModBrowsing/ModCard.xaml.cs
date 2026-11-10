@@ -22,8 +22,8 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 public sealed partial class ModCard : UserControl
 {
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel;
-    private CompositionLinearGradientBrush? _compGradientBrush;
-    private ExpressionAnimation? _opacityAnimation;
+    private CompositionColorBrush? _compColorBrush;
+    private ExpressionAnimation? _colorAnimation;
     private ShapeVisual? _borderVisual;
     private IDisposable? _isEnabledSubscription;
     private bool _cardStyleLoaded = false;
@@ -47,11 +47,13 @@ public sealed partial class ModCard : UserControl
 
     private void ModCard_Unloaded(object sender, RoutedEventArgs e)
     {
-        _compGradientBrush?.Dispose();
+        _compColorBrush?.Dispose();
         _borderVisual?.Dispose();
+        _colorAnimation?.Dispose();
         _isEnabledSubscription?.Dispose();
-        _compGradientBrush = null;
+        _compColorBrush = null;
         _borderVisual = null;
+        _colorAnimation = null;
         _isEnabledSubscription = null;
     }
 
@@ -68,7 +70,11 @@ public sealed partial class ModCard : UserControl
 
         if (_borderVisual != null)
         {
+            _compColorBrush?.Dispose();
+            _colorAnimation?.Dispose();
             _borderVisual.Dispose();
+            _compColorBrush = null;
+            _colorAnimation = null;
             _borderVisual = null;
         }
 
@@ -79,34 +85,22 @@ public sealed partial class ModCard : UserControl
             ElementCompositionPreview.GetElementVisual(ActiveStateBorder);
 
         // ─────────────────────────────────────────────
-        // Gradient
+        // Color Brush & Animation
         // ─────────────────────────────────────────────
 
-        var gradient = compositor.CreateLinearGradientBrush();
-        gradient.StartPoint = new System.Numerics.Vector2(0, 0);
-        gradient.EndPoint = new System.Numerics.Vector2(1, 1);
+        Color dimColor = Color.FromArgb(255, 0x56, 0x61, 0x12);
+        Color brightColor = Color.FromArgb(255, 0xF7, 0xD9, 0x05);
 
-        gradient.ColorStops.Add(
-            compositor.CreateColorGradientStop(
-                0.0f,
-                Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
+        var colorBrush = compositor.CreateColorBrush();
+        colorBrush.Color = dimColor;
+        _compColorBrush = colorBrush;
 
-        gradient.ColorStops.Add(
-            compositor.CreateColorGradientStop(
-                0.3f,
-                Color.FromArgb(255, 0xFF, 0xFF, 0x7A)));
-
-        gradient.ColorStops.Add(
-            compositor.CreateColorGradientStop(
-                0.6f,
-                Color.FromArgb(255, 0x68, 0x73, 0x00)));
-
-        gradient.ColorStops.Add(
-            compositor.CreateColorGradientStop(
-                1.0f,
-                Color.FromArgb(255, 0xB4, 0xC5, 0x00)));
-
-        _compGradientBrush = gradient;
+        var colorAnimation = compositor.CreateExpressionAnimation("ColorLerp(brightColor, dimColor, shared.Progress)");
+        colorAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
+        colorAnimation.SetColorParameter("brightColor", brightColor);
+        colorAnimation.SetColorParameter("dimColor", dimColor);
+        colorBrush.StartAnimation("Color", colorAnimation);
+        _colorAnimation = colorAnimation;
 
         // ─────────────────────────────────────────────
         // Dynamic Rounded Border Geometry
@@ -150,10 +144,11 @@ public sealed partial class ModCard : UserControl
 
         var shape = compositor.CreateSpriteShape(geometry);
 
-        shape.StrokeBrush = gradient;
+        shape.StrokeBrush = colorBrush;
         shape.StrokeThickness = strokeThickness;
 
         var shapeVisual = compositor.CreateShapeVisual();
+        shapeVisual.Opacity = 1.0f;
 
         shapeVisual.Shapes.Add(shape);
 
@@ -168,22 +163,6 @@ public sealed partial class ModCard : UserControl
         shapeVisual.StartAnimation(
             "Size",
             visualSizeAnimation);
-
-        // ─────────────────────────────────────────────
-        // Breathing Animation
-        // ─────────────────────────────────────────────
-
-        _opacityAnimation =
-            compositor.CreateExpressionAnimation(
-                "0.6 + (shared.Progress * 0.4)");
-
-        _opacityAnimation.SetReferenceParameter(
-            "shared",
-            syncService.SharedPropertySet);
-
-        shapeVisual.StartAnimation(
-            "Opacity",
-            _opacityAnimation);
 
         // ─────────────────────────────────────────────
         // Attach
@@ -560,6 +539,11 @@ public static class ColorExtensions
     public static SolidColorBrush ToSolidColorBrush(this string? hex, string fallbackHex = "#1E1E1E")
     {
         return new SolidColorBrush(ParseHexColor(hex) ?? ParseHexColor(fallbackHex) ?? Colors.Transparent);
+    }
+
+    public static Color ToColor(this string? hex, Color fallback)
+    {
+        return ParseHexColor(hex) ?? fallback;
     }
 
     private static Color? ParseHexColor(string? hex)
