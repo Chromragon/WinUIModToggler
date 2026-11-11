@@ -7,7 +7,7 @@ namespace WinUIModToggler.ViewModels.CardStyleEditor.Sections;
 
 public sealed partial class EffectsSectionViewModel : ObservableObject
 {
-    private readonly CardRootElement _root;
+    private readonly ICardShadowElement _target;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
 
@@ -20,24 +20,24 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
     public partial double ShadowZTranslation { get; set; } = 16;
 
     public EffectsSectionViewModel(
-        CardRootElement root,
+        ICardShadowElement target,
         Action onChanged,
         string title = "Effects")
     {
-        _root = root;
+        _target = target;
         _onChanged = onChanged;
         Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
-        ShadowEnabled = root.ShadowEnabled;
-        ShadowZTranslation = ParseZTranslation(root.ShadowTranslation, 16);
+        ShadowEnabled = target.ShadowEnabled;
+        ShadowZTranslation = ParseZTranslation(target.ShadowTranslation, 16);
         _suppressUpdates = false;
     }
 
     partial void OnShadowEnabledChanged(bool value)
     {
         if (_suppressUpdates) return;
-        _root.ShadowEnabled = value;
+        _target.ShadowEnabled = value;
         _onChanged();
     }
 
@@ -45,7 +45,7 @@ public sealed partial class EffectsSectionViewModel : ObservableObject
     {
         if (_suppressUpdates) return;
         int intZ = (int)Math.Round(value);
-        _root.ShadowTranslation = $"0, 0, {intZ}";
+        _target.ShadowTranslation = $"0, 0, {intZ}";
         _onChanged();
     }
 

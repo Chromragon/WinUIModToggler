@@ -373,7 +373,13 @@ public abstract class CardElementDefinition
     public abstract CardElementDefinition DeepClone(bool generateNewIds = true);
 }
 
-public sealed class CardRootElement : CardElementDefinition
+public interface ICardShadowElement
+{
+    bool ShadowEnabled { get; set; }
+    string ShadowTranslation { get; set; }
+}
+
+public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
 {
     public CardHorizontalAlignment ContentHorizontalAlignment { get; set; } = CardHorizontalAlignment.Stretch;
     public CardVerticalAlignment ContentVerticalAlignment { get; set; } = CardVerticalAlignment.Stretch;
@@ -474,7 +480,7 @@ public sealed class CardSystemElement : CardElementDefinition
     }
 }
 
-public sealed class CardStackElement : CardElementDefinition
+public sealed class CardStackElement : CardElementDefinition, ICardShadowElement
 {
     private CardStackOrientation _orientation = CardStackOrientation.Vertical;
 
@@ -502,6 +508,8 @@ public sealed class CardStackElement : CardElementDefinition
     public double BorderThickness { get; set; } = 0.0;
     public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateNone();
     public bool ScaleToFit { get; set; } = false;
+    public bool ShadowEnabled { get; set; } = false;
+    public string ShadowTranslation { get; set; } = "0, 0, 16";
 
     public CardStackElement()
     {
@@ -537,7 +545,9 @@ public sealed class CardStackElement : CardElementDefinition
             CornerRadius = CornerRadius.Clone(),
             BorderThickness = BorderThickness,
             BorderBrush = BorderBrush.Clone(),
-            ScaleToFit = ScaleToFit
+            ScaleToFit = ScaleToFit,
+            ShadowEnabled = ShadowEnabled,
+            ShadowTranslation = ShadowTranslation
         };
         CopyBaseTo(copy, generateNewIds);
         return copy;

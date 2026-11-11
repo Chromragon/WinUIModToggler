@@ -17,6 +17,7 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
     public MarginSectionViewModel MarginSection { get; }
     public FillSectionViewModel FillSection { get; }
     public StrokeSectionViewModel StrokeSection { get; }
+    public EffectsSectionViewModel EffectsSection { get; }
 
     public StackPropertiesPageViewModel(CardStackElement element, Action onChanged)
     {
@@ -38,5 +39,6 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
             element.BorderBrush,
             onChanged,
             title: "Stroke & Corner Radius");
+        EffectsSection = new EffectsSectionViewModel(element, onChanged, title: "Effects");
     }
 }
