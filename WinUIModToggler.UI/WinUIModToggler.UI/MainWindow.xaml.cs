@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
         Closed += OnWindowClosed;
 
         ExtendsContentIntoTitleBar = true;
+        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         WindowPlacementHelper.Center(window: AppWindow, width: 1346, height: 952);
 
