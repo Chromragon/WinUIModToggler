@@ -540,6 +540,11 @@ public sealed partial class ModCard2 : UserControl
             Child = contentHost
         };
 
+        if (stackDef.CornerRadius.TopLeft > 0)
+        {
+            ApplyRoundedClip(containerBorder, (float)stackDef.CornerRadius.TopLeft, stackDef.Width, stackDef.Height);
+        }
+
         if (stackDef.ScaleToFit)
         {
             return new Viewbox
