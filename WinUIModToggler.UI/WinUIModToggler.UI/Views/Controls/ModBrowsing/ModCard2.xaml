@@ -21,6 +21,8 @@
             </Border.Shadow>
         </Border>
 
+        <Grid x:Name="StackShadowHost" IsHitTestVisible="False" />
+
         <!-- 2. CARD CONTENT CONTAINER -->
         <Border x:Name="CardContainer">
             <Border x:Name="InnerClippingBorder">

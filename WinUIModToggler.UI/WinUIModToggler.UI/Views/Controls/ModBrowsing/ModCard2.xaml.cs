@@ -39,6 +39,10 @@ public sealed partial class ModCard2 : UserControl
     private ShapeVisual? _borderVisual;
     private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
     private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
+    private readonly List<(ThemeShadow Shadow, UIElement Receiver)> _stackShadows = [];
+    private readonly List<(FrameworkElement Target, Border ShadowRect)> _stackShadowLinks = [];
+    private bool _needsShadowBoundsSync;
+    private bool _isLayoutHooked;
     public bool IsPreviewMode { get; set; }
     private bool IsPreview => IsPreviewMode || (ViewModel?.IsPreviewSample ?? false);
 
@@ -88,6 +92,12 @@ public sealed partial class ModCard2 : UserControl
 
     private void ModCard2_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!_isLayoutHooked)
+        {
+            CardRoot.LayoutUpdated += CardRoot_LayoutUpdated;
+            _isLayoutHooked = true;
+        }
+
         if (_subscribedVm == null && DataContext is ModCardViewModel vm)
         {
             _subscribedVm = vm;
@@ -128,6 +138,8 @@ public sealed partial class ModCard2 : UserControl
                         totalOuterOffset);
                 }
 
+                RestoreShadowReceivers(targetStyle);
+                _needsShadowBoundsSync = _stackShadowLinks.Count > 0;
                 UpdateBindingValues(_subscribedVm);
             }
         }
@@ -135,6 +147,12 @@ public sealed partial class ModCard2 : UserControl
 
     private void ModCard2_Unloaded(object sender, RoutedEventArgs e)
     {
+        if (_isLayoutHooked)
+        {
+            CardRoot.LayoutUpdated -= CardRoot_LayoutUpdated;
+            _isLayoutHooked = false;
+        }
+
         if (_subscribedVm != null)
         {
             _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
@@ -211,6 +229,10 @@ public sealed partial class ModCard2 : UserControl
         }
 
         shadow?.Receivers.Clear();
+        for (int i = 0; i < _stackShadows.Count; i++)
+        {
+            _stackShadows[i].Shadow.Receivers.Clear();
+        }
 
         _compColorBrush?.Dispose();
         _borderVisual?.Dispose();
@@ -232,6 +254,9 @@ public sealed partial class ModCard2 : UserControl
         DisposeCompositionResources();
         _conditionalElements.Clear();
         _boundLabels.Clear();
+        _stackShadows.Clear();
+        _stackShadowLinks.Clear();
+        _needsShadowBoundsSync = false;
         _flipView = null;
         _flipViewDef = null;
         _prevButton = null;
@@ -240,6 +265,7 @@ public sealed partial class ModCard2 : UserControl
         _nextButtonDef = null;
         _activeBorderElement = null;
         _activeBorderDef = null;
+        StackShadowHost.Children.Clear();
         ContentRootGrid.Children.Clear();
         OverlayRootGrid.Children.Clear();
 
@@ -275,9 +301,10 @@ public sealed partial class ModCard2 : UserControl
         OverlayRootGrid.Width = cardWidth;
         OverlayRootGrid.Height = cardHeight;
 
+        bool rootHasOpaqueBackground = root.Background.Type != CardBrushType.None;
         foreach (var child in root.Children)
         {
-            var builtElement = BuildElement(child, style);
+            var builtElement = BuildElement(child, style, rootHasOpaqueBackground);
             if (builtElement is null)
                 continue;
             if (child.ElementType == CardElementType.ActiveBorder)
@@ -297,39 +324,157 @@ public sealed partial class ModCard2 : UserControl
         if (root.ShadowEnabled)
         {
             ShadowRect.Visibility = Visibility.Visible;
-            ShadowCastGrid.Visibility = Visibility.Visible;
-
             ShadowRect.Width = cardWidth;
             ShadowRect.Height = cardHeight;
             ShadowRect.CornerRadius = outerRadius;
-
-            Vector3 translation = new(0, 0, 32);
-            if (!string.IsNullOrWhiteSpace(root.ShadowTranslation))
-            {
-                var parts = root.ShadowTranslation.Split(',');
-                if (parts.Length == 3 &&
-                    float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
-                    float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
-                    float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
-                {
-                    translation = new Vector3(tx, ty, tz);
-                }
-            }
-            ShadowRect.Translation = translation;
-
-            if (shadow != null && ShadowCastGrid != null && !shadow.Receivers.Contains(ShadowCastGrid))
-            {
-                shadow.Receivers.Add(ShadowCastGrid);
-            }
+            ShadowRect.Translation = ParseShadowTranslation(root.ShadowTranslation, new Vector3(0, 0, 16));
         }
         else
         {
             ShadowRect.Visibility = Visibility.Collapsed;
-            ShadowCastGrid.Visibility = Visibility.Collapsed;
             shadow?.Receivers.Clear();
         }
 
+        RestoreShadowReceivers(style);
+        _needsShadowBoundsSync = _stackShadowLinks.Count > 0;
         UpdateBindingValues(ViewModel);
+        SyncStackShadowBounds();
+    }
+
+    private void CardRoot_LayoutUpdated(object? sender, object e)
+    {
+        if (!_needsShadowBoundsSync)
+            return;
+
+        SyncStackShadowBounds();
+    }
+
+    private void SyncStackShadowBounds()
+    {
+        if (_stackShadowLinks.Count == 0 || CardRoot.ActualWidth <= 0 || CardRoot.ActualHeight <= 0)
+            return;
+
+        bool keepSyncPending = false;
+
+        for (int i = 0; i < _stackShadowLinks.Count; i++)
+        {
+            var (target, shadowRect) = _stackShadowLinks[i];
+            if (!IsConnectedToCardRoot(target))
+            {
+                keepSyncPending = true;
+                continue;
+            }
+
+            if (!IsEffectivelyVisible(target) || target.ActualWidth <= 0 || target.ActualHeight <= 0)
+            {
+                if (shadowRect.Visibility != Visibility.Collapsed)
+                    shadowRect.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            try
+            {
+                var bounds = target.TransformToVisual(CardRoot)
+                    .TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+
+                if (bounds.Width <= 0 || bounds.Height <= 0)
+                {
+                    if (shadowRect.Visibility != Visibility.Collapsed)
+                        shadowRect.Visibility = Visibility.Collapsed;
+                    continue;
+                }
+
+                if (double.IsNaN(shadowRect.Width) || Math.Abs(shadowRect.Width - bounds.Width) > 0.1)
+                    shadowRect.Width = bounds.Width;
+                if (double.IsNaN(shadowRect.Height) || Math.Abs(shadowRect.Height - bounds.Height) > 0.1)
+                    shadowRect.Height = bounds.Height;
+
+                Thickness targetMargin = new(bounds.X, bounds.Y, 0, 0);
+                if (!shadowRect.Margin.Equals(targetMargin))
+                    shadowRect.Margin = targetMargin;
+
+                if (shadowRect.Visibility != Visibility.Visible)
+                    shadowRect.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                keepSyncPending = true;
+            }
+        }
+
+        _needsShadowBoundsSync = keepSyncPending;
+    }
+
+    private bool IsConnectedToCardRoot(FrameworkElement element)
+    {
+        DependencyObject? current = element;
+        while (current != null)
+        {
+            if (ReferenceEquals(current, CardRoot))
+                return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    private bool IsEffectivelyVisible(FrameworkElement element)
+    {
+        DependencyObject? current = element;
+        while (current != null)
+        {
+            if (current is UIElement ui && ui.Visibility != Visibility.Visible)
+                return false;
+            if (ReferenceEquals(current, CardRoot))
+                return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    private void RestoreShadowReceivers(CardStyle2 style)
+    {
+        bool needsRootShadowCastGrid = style.Root.ShadowEnabled;
+
+        if (style.Root.ShadowEnabled && shadow != null && ShadowCastGrid != null && !shadow.Receivers.Contains(ShadowCastGrid))
+        {
+            shadow.Receivers.Add(ShadowCastGrid);
+        }
+
+        for (int i = 0; i < _stackShadows.Count; i++)
+        {
+            var (stackShadow, receiver) = _stackShadows[i];
+            if (!stackShadow.Receivers.Contains(receiver))
+            {
+                stackShadow.Receivers.Add(receiver);
+            }
+
+            if (ReferenceEquals(receiver, ShadowCastGrid))
+            {
+                needsRootShadowCastGrid = true;
+            }
+        }
+
+        if (ShadowCastGrid != null)
+        {
+            ShadowCastGrid.Visibility = needsRootShadowCastGrid ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private static Vector3 ParseShadowTranslation(string? translationStr, Vector3 fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(translationStr))
+        {
+            var parts = translationStr.Split(',');
+            if (parts.Length == 3 &&
+                float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
+                float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
+                float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
+            {
+                return new Vector3(tx, ty, tz);
+            }
+        }
+
+        return fallback;
     }
 
     private static bool ShouldRenderElement(CardElementDefinition elementDef, ModCardViewModel? vm)
@@ -362,12 +507,12 @@ public sealed partial class ModCard2 : UserControl
         };
     }
 
-    private FrameworkElement? BuildElement(CardElementDefinition elementDef, CardStyle2 style)
+    private FrameworkElement? BuildElement(CardElementDefinition elementDef, CardStyle2 style, bool hasOpaqueAncestor = false)
     {
         FrameworkElement? control = elementDef switch
         {
             CardSystemElement sys => BuildSystemElement(sys, style),
-            CardStackElement stack => BuildStackElement(stack, style),
+            CardStackElement stack => BuildStackElement(stack, style, hasOpaqueAncestor),
             CardLabelElement label => BuildLabelElement(label, style),
             CardImageElement image => BuildImageElement(image, style),
             CardIconElement icon => BuildIconElement(icon),
@@ -485,31 +630,16 @@ public sealed partial class ModCard2 : UserControl
         }
     }
 
-    private FrameworkElement BuildStackElement(CardStackElement stackDef, CardStyle2 style)
+    private FrameworkElement BuildStackElement(CardStackElement stackDef, CardStyle2 style, bool hasOpaqueAncestor)
     {
-        FrameworkElement contentHost;
-
-        if (stackDef.Orientation == CardStackOrientation.Frame)
-        {
-            var grid = new Grid
+        bool childHasOpaqueAncestor = hasOpaqueAncestor || stackDef.Background.Type != CardBrushType.None;
+        Panel panel = stackDef.Orientation == CardStackOrientation.Frame
+            ? new Grid
             {
                 HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
                 VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
-            };
-
-            foreach (var child in stackDef.Children)
-            {
-                var childControl = BuildElement(child, style);
-                if (childControl != null)
-                {
-                    grid.Children.Add(childControl);
-                }
             }
-            contentHost = grid;
-        }
-        else
-        {
-            var stackPanel = new StackPanel
+            : new StackPanel
             {
                 Orientation = stackDef.Orientation == CardStackOrientation.Horizontal
                     ? Orientation.Horizontal
@@ -519,15 +649,13 @@ public sealed partial class ModCard2 : UserControl
                 VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
             };
 
-            foreach (var child in stackDef.Children)
+        foreach (var child in stackDef.Children)
+        {
+            var childControl = BuildElement(child, style, childHasOpaqueAncestor);
+            if (childControl != null)
             {
-                var childControl = BuildElement(child, style);
-                if (childControl != null)
-                {
-                    stackPanel.Children.Add(childControl);
-                }
+                panel.Children.Add(childControl);
             }
-            contentHost = stackPanel;
         }
 
         var containerBorder = new Border
@@ -537,12 +665,66 @@ public sealed partial class ModCard2 : UserControl
             CornerRadius = ToCornerRadius(stackDef.CornerRadius),
             BorderThickness = new Thickness(stackDef.BorderThickness),
             BorderBrush = ResolveBrush(stackDef.BorderBrush),
-            Child = contentHost
+            Child = panel
         };
 
         if (stackDef.CornerRadius.TopLeft > 0)
         {
             ApplyRoundedClip(containerBorder, (float)stackDef.CornerRadius.TopLeft, stackDef.Width, stackDef.Height);
+        }
+
+        FrameworkElement stackElement = containerBorder;
+
+        if (stackDef.ShadowEnabled)
+        {
+            if (!hasOpaqueAncestor && StackShadowHost != null && ShadowCastGrid != null)
+            {
+                var shadowRect = new Border
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    CornerRadius = ToCornerRadius(stackDef.CornerRadius),
+                    Translation = ParseShadowTranslation(stackDef.ShadowTranslation, new Vector3(0, 0, 16)),
+                    Opacity = Math.Clamp(stackDef.Opacity, 0.0, 1.0),
+                    IsHitTestVisible = false,
+                    Visibility = Visibility.Collapsed
+                };
+
+                var stackShadow = new ThemeShadow();
+                stackShadow.Receivers.Add(ShadowCastGrid);
+                shadowRect.Shadow = stackShadow;
+
+                _stackShadows.Add((stackShadow, ShadowCastGrid));
+                _stackShadowLinks.Add((containerBorder, shadowRect));
+                StackShadowHost.Children.Add(shadowRect);
+
+                containerBorder.SizeChanged += (_, _) =>
+                {
+                    _needsShadowBoundsSync = true;
+                    SyncStackShadowBounds();
+                };
+            }
+            else
+            {
+                var shadowRect = new Border
+                {
+                    CornerRadius = ToCornerRadius(stackDef.CornerRadius),
+                    Translation = ParseShadowTranslation(stackDef.ShadowTranslation, new Vector3(0, 0, 16)),
+                    IsHitTestVisible = false
+                };
+
+                var localReceiver = new Grid { IsHitTestVisible = false };
+                var stackShadow = new ThemeShadow();
+                stackShadow.Receivers.Add(localReceiver);
+                shadowRect.Shadow = stackShadow;
+                _stackShadows.Add((stackShadow, localReceiver));
+
+                var wrapperGrid = new Grid();
+                wrapperGrid.Children.Add(localReceiver);
+                wrapperGrid.Children.Add(shadowRect);
+                wrapperGrid.Children.Add(containerBorder);
+                stackElement = wrapperGrid;
+            }
         }
 
         if (stackDef.ScaleToFit)
@@ -551,11 +733,11 @@ public sealed partial class ModCard2 : UserControl
             {
                 StretchDirection = StretchDirection.DownOnly,
                 Stretch = Stretch.Uniform,
-                Child = containerBorder
+                Child = stackElement
             };
         }
 
-        return containerBorder;
+        return stackElement;
     }
 
     private FrameworkElement BuildLabelElement(CardLabelElement labelDef, CardStyle2 style)
@@ -716,6 +898,11 @@ public sealed partial class ModCard2 : UserControl
             {
                 _activeBorderElement.Visibility = targetActiveBorderVisibility;
             }
+        }
+
+        if (_stackShadowLinks.Count > 0)
+        {
+            _needsShadowBoundsSync = true;
         }
     }
 
