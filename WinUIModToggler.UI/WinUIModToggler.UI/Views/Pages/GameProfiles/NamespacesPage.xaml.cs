@@ -56,7 +56,7 @@ public sealed partial class NamespacesPage : Page
     {
         _navService.UpdatePresentation(AppRoute.NamespaceDetails, p =>
         {
-            p.Label = ns.RoutingKeyword;
+            p.Label = $"Namespace: {ns.RoutingKeyword}";
         });
 
         _navService.NavigateTo(AppRoute.NamespaceDetails, new NavigationContext

@@ -30,6 +30,14 @@ public sealed partial class NamespaceDetailsPage : Page
 
         if (e.Parameter is NavigationContext context)
         {
+            if (!string.IsNullOrEmpty(context.NamespaceRoutingKeyword))
+            {
+                _navService.UpdatePresentation(AppRoute.NamespaceDetails, p =>
+                {
+                    p.Label = $"Namespace: {context.NamespaceRoutingKeyword}";
+                });
+            }
+
             ViewModel.Initialize(context.GameProfileId, context.NamespaceRoutingKeyword);
         }
     }
