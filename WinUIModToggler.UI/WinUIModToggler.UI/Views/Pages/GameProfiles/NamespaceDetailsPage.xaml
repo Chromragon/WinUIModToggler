@@ -31,14 +31,11 @@
                         <StackPanel
                             MaxWidth="1064"
                             HorizontalAlignment="Stretch"
-                            Spacing="{StaticResource SettingsCardSpacing}"
-                            Margin="0,0,0,12">
+                            Spacing="{StaticResource SettingsCardSpacing}">
 
                             <StackPanel.ChildrenTransitions>
                                 <RepositionThemeTransition IsStaggeringEnabled="False"/>
                             </StackPanel.ChildrenTransitions>
-
-                            <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Classification" />
 
                             <toolkitControls:SettingsCard
                                 Header="Dimensions"
@@ -46,14 +43,6 @@
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
                                 IsClickEnabled="True"
                                 Click="DimensionsSettingsCard_Click" />
-
-                            <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Sections" />
-
-                            <AutoSuggestBox
-                                Width="300"
-                                HorizontalAlignment="Left"
-                                PlaceholderText="Search sections"
-                                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                             <toolkitControls:SettingsCard
                                 Header="Add New Section"
@@ -99,6 +88,13 @@
                                     </Button.Flyout>
                                 </Button>
                             </toolkitControls:SettingsCard>
+
+                            <AutoSuggestBox
+                                Width="300"
+                                HorizontalAlignment="Left"
+                                PlaceholderText="Search sections"
+                                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Margin="0,14,0,12" />
                         </StackPanel>
                     </ListView.Header>
 
