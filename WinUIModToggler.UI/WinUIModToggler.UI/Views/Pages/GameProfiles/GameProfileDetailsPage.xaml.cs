@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml.Navigation;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
+using WinUIModToggler.UI.Views.Controls.GameProfiles;
 using WinUIModToggler.ViewModels;
+using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
 
@@ -39,12 +41,36 @@ public sealed partial class GameProfileDetailsPage : Page
         ViewModel.Dispose();
     }
 
-    private void NamespacesSettingsCard_Click(object sender, RoutedEventArgs e)
+    private void NamespaceCard_Click(object sender, RoutedEventArgs e)
     {
-        _navService.NavigateTo(AppRoute.Namespaces, new NavigationContext
+        if (sender is NamespaceCard card && (card.ViewModel ?? card.DataContext as NamespaceListItemViewModel) is { } clickedNamespace)
+        {
+            NavigateToNamespace(clickedNamespace);
+        }
+    }
+
+    private async void CreateNamespaceConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        AddNamespaceFlyout.Hide();
+        var created = await ViewModel.AddNamespaceForm.SubmitAsync();
+        if (created is not null)
+        {
+            NavigateToNamespace(created);
+        }
+    }
+
+    private void NavigateToNamespace(NamespaceListItemViewModel ns)
+    {
+        _navService.UpdatePresentation(AppRoute.NamespaceDetails, p =>
+        {
+            p.Label = ns.RoutingKeyword;
+        });
+
+        _navService.NavigateTo(AppRoute.NamespaceDetails, new NavigationContext
         {
             GameProfileId = ViewModel.GameProfileId,
-            GameDisplayName = ViewModel.CurrentDisplayName
+            GameDisplayName = ViewModel.CurrentDisplayName,
+            NamespaceRoutingKeyword = ns.RoutingKeyword
         });
     }
 

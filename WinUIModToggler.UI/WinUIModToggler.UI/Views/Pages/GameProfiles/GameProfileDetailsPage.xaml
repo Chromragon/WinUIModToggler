@@ -6,6 +6,9 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
+    xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
+    xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
@@ -85,11 +88,85 @@
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Mods Interpretation" />
 
                     <toolkitControls:SettingsCard
+                        Header="Primary Namespace"
+                        Description="Determines the default category used for mod browsing and direct routing"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8D2;}">
+                        <ComboBox
+                            behaviors:CursorFix.Enabled="True"
+                            Width="200"
+                            ItemsSource="{x:Bind ViewModel.PrimaryNamespaceSelection.Options, Mode=OneWay}"
+                            SelectedItem="{x:Bind ViewModel.PrimaryNamespaceSelection.SelectedOption, Mode=TwoWay}"
+                            DisplayMemberPath="Label"
+                            PlaceholderText="No namespaces" />
+                    </toolkitControls:SettingsCard>
+
+                    <toolkitControls:SettingsExpander
                         Header="Namespaces"
-                        Description="Manage namespaces, sections, targets, and dimension classifications"
+                        Description="Define categorization namespaces for routing game modifications"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
-                        IsClickEnabled="True"
-                        Click="NamespacesSettingsCard_Click" />
+                        IsExpanded="True"
+                        ItemsSource="{x:Bind ViewModel.Namespaces, Mode=OneWay}">
+
+                        <Button
+                            Content="Add Namespace"
+                            VerticalAlignment="Center">
+                            <Button.Flyout>
+                                <Flyout x:Name="AddNamespaceFlyout" Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Namespace" />
+
+                                        <TextBox
+                                            Header="Routing Keyword"
+                                            PlaceholderText="e.g., Character, Weapon"
+                                            Text="{x:Bind ViewModel.AddNamespaceForm.Fields.RoutingKeyword.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <InfoBar
+                                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddNamespaceForm, Mode=OneWay}"
+                                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                            Style="{StaticResource SettingsFlyoutInfoBarStyle}"
+                                            IsClosable="False" />
+
+                                        <Button
+                                            Content="Create Namespace"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            HorizontalAlignment="Right"
+                                            IsEnabled="{x:Bind ViewModel.AddNamespaceForm.IsValid, Mode=OneWay}"
+                                            Click="CreateNamespaceConfirm_Click" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <toolkitControls:SettingsExpander.ItemsHeader>
+                            <Grid
+                                Padding="16,12"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="0,0,0,1"
+                                Visibility="{x:Bind ViewModel.Namespaces.Count, Mode=OneWay, Converter={StaticResource EmptyCountToVisibilityConverter}}">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <FontIcon
+                                        FontSize="16"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        Glyph="&#xE946;" />
+                                    <TextBlock
+                                        FontStyle="Italic"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        Text="No namespaces have been configured yet. Add a namespace to categorize mods."
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </toolkitControls:SettingsExpander.ItemsHeader>
+
+                        <toolkitControls:SettingsExpander.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:NamespaceListItemViewModel">
+                                <gameProfilesControls:NamespaceCard
+                                    ViewModel="{x:Bind}"
+                                    IsClickEnabled="True"
+                                    Click="NamespaceCard_Click" />
+                            </DataTemplate>
+                        </toolkitControls:SettingsExpander.ItemTemplate>
+                    </toolkitControls:SettingsExpander>
 
                     <toolkitControls:SettingsExpander
                         Header="Mods"

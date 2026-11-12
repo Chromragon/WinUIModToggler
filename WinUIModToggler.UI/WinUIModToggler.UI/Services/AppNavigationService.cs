@@ -345,20 +345,20 @@ public sealed class NavigationGraph
                                     typeof(GameProfileDetailsPage))
                                     .WithChildren(
                                         new NavigationNode(
-                                            AppRoute.Namespaces,
-                                            typeof(NamespacesPage))
+                                            AppRoute.NamespaceDetails,
+                                            typeof(NamespaceDetailsPage))
                                             .WithChildren(
                                                 new NavigationNode(
-                                                    AppRoute.NamespaceDetails,
-                                                    typeof(NamespaceDetailsPage))
-                                                    .WithChildren(
-                                                        new NavigationNode(
-                                                            AppRoute.Dimensions,
-                                                            typeof(DimensionsPage)),
-                                                        new NavigationNode(
-                                                            AppRoute.SectionDetails,
-                                                            typeof(SectionDetailsPage))
-                                                    ))))))
+                                                    AppRoute.Dimensions,
+                                                    typeof(DimensionsPage)),
+                                                new NavigationNode(
+                                                    AppRoute.SectionDetails,
+                                                    typeof(SectionDetailsPage))
+                                            ),
+                                        new NavigationNode(
+                                            AppRoute.Namespaces,
+                                            typeof(NamespacesPage))
+                                    ))))
     ];
 
     private readonly Dictionary<AppRoute, NavigationNode> _nodes = new();
