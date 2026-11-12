@@ -3,8 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
-    xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
-    HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8D2;}">
+    xmlns:toolkitWinUI="using:CommunityToolkit.WinUI">
 
     <toolkitControls:SettingsCard.Resources>
         <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
