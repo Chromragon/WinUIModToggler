@@ -11,10 +11,12 @@
     <toolkitControls:SettingsCard.Header>
         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
             <Border
+                x:Name="SectionIconBorder"
                 Width="40"
                 Height="40"
                 CornerRadius="4"
-                Background="{ThemeResource LayerFillColorDefaultBrush}">
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                Visibility="Collapsed">
                 <Image
                     x:Name="SectionIcon"
                     Height="40"

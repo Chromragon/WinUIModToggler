@@ -57,11 +57,21 @@ public sealed partial class SectionCard : SettingsCard
         if (!string.IsNullOrEmpty(vm.IconPath))
         {
             var imageResource = _sectionIconCacheService.Get(vm.IconPath);
-            SectionIcon.Source = imageResource?.Image;
+            if (imageResource?.Image is not null)
+            {
+                SectionIcon.Source = imageResource.Image;
+                SectionIconBorder.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                SectionIcon.Source = null;
+                SectionIconBorder.Visibility = Visibility.Collapsed;
+            }
         }
         else
         {
             SectionIcon.Source = null;
+            SectionIconBorder.Visibility = Visibility.Collapsed;
         }
     }
 
