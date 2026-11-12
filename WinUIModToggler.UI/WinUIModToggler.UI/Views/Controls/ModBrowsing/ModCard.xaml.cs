@@ -257,6 +257,10 @@ public sealed partial class ModCard : UserControl
         CardRoot.Width = style.Manifest.CardWidth;
         CardRoot.Height = style.Manifest.CardHeight;
 
+        double flipWidth = Math.Max(1, style.Manifest.CardWidth - (style.Manifest.CardBorderThickness * 2));
+        double flipHeight = Math.Max(1, style.Manifest.CardHeight - (style.Manifest.CardBorderThickness * 2));
+        PreviewFlipView.SetViewportSize(flipWidth, flipHeight);
+
         ShadowRect.Visibility = style.Manifest.CardShadowEnabled
             ? Visibility.Visible
             : Visibility.Collapsed;

@@ -2,10 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Windows.Foundation;
 using WinUIModToggler.UI.Services;
 
 namespace WinUIModToggler.UI.Views.Controls.Common;
@@ -14,7 +16,8 @@ public sealed partial class CustomFlipView : UserControl
 {
     public event EventHandler? SelectedIndexChanged;
 
-    private const double ItemWidth = 250;
+    private double _itemWidth = 250;
+    private double _itemHeight = 400;
 
     private int _selectedIndex = -1;
     public int SelectedIndex => _selectedIndex;
@@ -26,7 +29,51 @@ public sealed partial class CustomFlipView : UserControl
     public CustomFlipView()
     {
         InitializeComponent();
+        UpdateClip();
     }
+
+    public void SetViewportSize(double width, double height)
+    {
+        double nextWidth = IsPositive(width) ? width : 250;
+        double nextHeight = IsPositive(height) ? height : 400;
+
+        bool sizeChanged = Math.Abs(_itemWidth - nextWidth) > 0.01 ||
+                           Math.Abs(_itemHeight - nextHeight) > 0.01;
+
+        _itemWidth = nextWidth;
+        _itemHeight = nextHeight;
+
+        UpdateClip();
+
+        if (!sizeChanged)
+            return;
+
+        for (int i = 0; i < ItemsHost.Children.Count && i < _imagePaths.Count; i++)
+        {
+            if (ItemsHost.Children[i] is Image img)
+            {
+                img.Width = _itemWidth;
+                img.Height = _itemHeight;
+                img.Source = GetCachedImage(_imagePaths[i]);
+            }
+        }
+
+        if (_selectedIndex >= 0)
+        {
+            ItemsTransform.X = -(_selectedIndex * _itemWidth);
+        }
+    }
+
+    private void UpdateClip()
+    {
+        Clip = new RectangleGeometry
+        {
+            Rect = new Rect(0, 0, _itemWidth, _itemHeight)
+        };
+    }
+
+    private static bool IsPositive(double value) =>
+        !double.IsNaN(value) && !double.IsInfinity(value) && value > 0;
 
     public void ClearImages()
     {
@@ -64,7 +111,7 @@ public sealed partial class CustomFlipView : UserControl
 
         int targetIndex = _selectedIndex >= 0 ? Math.Clamp(_selectedIndex, 0, Count - 1) : 0;
         SetCurrentIndex(targetIndex);
-        ItemsTransform.X = -(targetIndex * ItemWidth);
+        ItemsTransform.X = -(targetIndex * _itemWidth);
     }
 
     public void SetSelectedIndex(int index)
@@ -108,7 +155,7 @@ public sealed partial class CustomFlipView : UserControl
     int index,
     Action? completed = null)
     {
-        double target = -(index * ItemWidth);
+        double target = -(index * _itemWidth);
 
         Storyboard storyboard = new();
 
@@ -164,7 +211,7 @@ public sealed partial class CustomFlipView : UserControl
             // Wait for StackPanel layout update.
             DispatcherQueue.TryEnqueue(() =>
             {
-                ItemsTransform.X = -(_selectedIndex * ItemWidth);
+                ItemsTransform.X = -(_selectedIndex * _itemWidth);
             });
         });
     }
@@ -173,11 +220,18 @@ public sealed partial class CustomFlipView : UserControl
     {
         return new Image
         {
-            Width = 250,
-            Height = 400,
+            Width = _itemWidth,
+            Height = _itemHeight,
             Stretch = Stretch.UniformToFill,
-            Source = App.Services.GetRequiredService<PreviewImageCacheService>().Get(imagePath)!.Image
+            Source = GetCachedImage(imagePath)
         };
+    }
+
+    private BitmapImage? GetCachedImage(string imagePath)
+    {
+        return App.Services
+            .GetRequiredService<PreviewImageCacheService>()
+            .Get(imagePath, _itemWidth, _itemHeight)?.Image;
     }
 
     public async void InsertBeforeCurrent(string imagePath)
@@ -197,7 +251,7 @@ public sealed partial class CustomFlipView : UserControl
         // Keep showing the old image.
         // Since the old image moved to oldIndex + 1,
         // shift viewport one item to the right temporarily.
-        ItemsTransform.X = -((oldIndex + 1) * ItemWidth);
+        ItemsTransform.X = -((oldIndex + 1) * _itemWidth);
 
         await Task.Delay(16);
 

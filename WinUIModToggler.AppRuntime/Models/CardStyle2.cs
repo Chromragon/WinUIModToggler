@@ -423,8 +423,7 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
 public sealed class CardSystemElement : CardElementDefinition
 {
     public double StrokeThickness { get; set; } = 3.0;
-    public bool IsEnveloping { get; set; } = false;
-    public double OuterOffset { get; set; } = 4.0;
+    public double CornerRadius { get; set; } = 10.0;
     public string Glyph { get; set; } = string.Empty;
     public double FontSize { get; set; } = 8.0;
 
@@ -460,8 +459,7 @@ public sealed class CardSystemElement : CardElementDefinition
         else if (systemType == CardElementType.ActiveBorder)
         {
             StrokeThickness = 3.0;
-            IsEnveloping = false;
-            OuterOffset = 4.0;
+            CornerRadius = 10.0;
         }
     }
 
@@ -470,8 +468,7 @@ public sealed class CardSystemElement : CardElementDefinition
         var copy = new CardSystemElement
         {
             StrokeThickness = StrokeThickness,
-            IsEnveloping = IsEnveloping,
-            OuterOffset = OuterOffset,
+            CornerRadius = CornerRadius,
             Glyph = Glyph,
             FontSize = FontSize
         };

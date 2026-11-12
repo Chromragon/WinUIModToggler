@@ -309,6 +309,7 @@ internal static class CardStyle2Storage
         {
             Id = "sys-activeborder",
             StrokeThickness = 3.0,
+            CornerRadius = 10.0,
             VisibilityCondition = CardVisibilityCondition.IsEnabled
         };
 

@@ -21,6 +21,7 @@ using Windows.UI;
 using Windows.UI.Text;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Views.Controls.Common;
@@ -122,20 +123,12 @@ public sealed partial class ModCard2 : UserControl
 
                 if (_borderVisual == null && _activeBorderElement != null)
                 {
-                    bool isEnveloping = _activeBorderDef?.IsEnveloping == true;
-                    float gap = isEnveloping ? Math.Max(0f, (float)(_activeBorderDef?.OuterOffset ?? 0.0)) : 0f;
-                    float stroke = Math.Max(1f, (float)(_activeBorderDef?.StrokeThickness ?? 3.0));
-                    float totalOuterOffset = isEnveloping ? (gap + stroke) : 0f;
-                    float rootRadius = (float)_currentStyle.Root.CornerRadius.TopLeft;
-                    float borderRadius = isEnveloping
-                        ? (rootRadius > 0f ? Math.Max(0f, rootRadius + gap + (stroke / 2f)) : 0f)
-                        : Math.Max(0f, rootRadius);
+                    float borderRadius = Math.Max(0f, (float)(_activeBorderDef?.CornerRadius ?? 0.0));
 
                     SetupActiveBorderComposition(
                         _activeBorderElement,
                         _activeBorderStrokeThickness,
-                        borderRadius,
-                        totalOuterOffset);
+                        borderRadius);
                 }
 
                 RestoreShadowReceivers(targetStyle);
@@ -540,7 +533,9 @@ public sealed partial class ModCard2 : UserControl
         {
             case CardElementType.FlipView:
             {
+                var (flipWidth, flipHeight) = CardStyle2LayoutHelper.ResolveFlipViewDimensions(style);
                 var flipView = new CustomFlipView();
+                flipView.SetViewportSize(flipWidth, flipHeight);
                 flipView.SelectedIndexChanged += (s, e) => UpdatePreviewNavigationButtons();
                 _flipView = flipView;
                 _flipViewDef = sys;
@@ -595,17 +590,11 @@ public sealed partial class ModCard2 : UserControl
 
             case CardElementType.ActiveBorder:
             {
-                bool isBorderEnveloping = sys.IsEnveloping;
-                float borderGap = isBorderEnveloping ? Math.Max(0f, (float)sys.OuterOffset) : 0f;
-                float borderStroke = Math.Max(1f, (float)sys.StrokeThickness);
-                float borderOuterOffset = isBorderEnveloping ? (borderGap + borderStroke) : 0f;
+                float borderStroke = Math.Max(0f, (float)sys.StrokeThickness);
+                float borderRadius = Math.Max(0f, (float)sys.CornerRadius);
 
                 double cardW = style.Root.Width ?? 250;
                 double cardH = style.Root.Height ?? 400;
-                float rootRadius = (float)style.Root.CornerRadius.TopLeft;
-                float borderRadius = isBorderEnveloping
-                    ? (rootRadius > 0f ? Math.Max(0f, rootRadius + borderGap + (borderStroke / 2f)) : 0f)
-                    : Math.Max(0f, rootRadius);
 
                 var activeBorder = new Border
                 {
@@ -620,8 +609,7 @@ public sealed partial class ModCard2 : UserControl
                 SetupActiveBorderComposition(
                     activeBorder,
                     _activeBorderStrokeThickness,
-                    borderRadius,
-                    borderOuterOffset);
+                    borderRadius);
                 _activeBorderElement = activeBorder;
                 return activeBorder;
             }
@@ -1218,8 +1206,7 @@ public sealed partial class ModCard2 : UserControl
     private void SetupActiveBorderComposition(
         Border targetBorder,
         float strokeThickness,
-        float cornerRadius,
-        float outerOffset = 0f)
+        float cornerRadius)
     {
         if (strokeThickness <= 0)
             return;
@@ -1246,15 +1233,13 @@ public sealed partial class ModCard2 : UserControl
 
             borderElementVisual.Clip = null;
 
-            float baseW = !double.IsNaN(targetBorder.Width) && targetBorder.Width > 0 ? (float)targetBorder.Width : 250f;
-            float baseH = !double.IsNaN(targetBorder.Height) && targetBorder.Height > 0 ? (float)targetBorder.Height : 400f;
-            float totalW = baseW + (outerOffset * 2f);
-            float totalH = baseH + (outerOffset * 2f);
+            float borderW = !double.IsNaN(targetBorder.Width) && targetBorder.Width > 0 ? (float)targetBorder.Width : 250f;
+            float borderH = !double.IsNaN(targetBorder.Height) && targetBorder.Height > 0 ? (float)targetBorder.Height : 400f;
 
             var geometry = compositor.CreateRoundedRectangleGeometry();
             geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
             geometry.Offset = new Vector2(strokeThickness / 2f, strokeThickness / 2f);
-            geometry.Size = new Vector2(Math.Max(0f, totalW - strokeThickness), Math.Max(0f, totalH - strokeThickness));
+            geometry.Size = new Vector2(Math.Max(0f, borderW - strokeThickness), Math.Max(0f, borderH - strokeThickness));
 
             var shape = compositor.CreateSpriteShape(geometry);
             shape.StrokeBrush = colorBrush;
@@ -1262,8 +1247,7 @@ public sealed partial class ModCard2 : UserControl
 
             var shapeVisual = compositor.CreateShapeVisual();
             shapeVisual.Opacity = 1.0f;
-            shapeVisual.Offset = new Vector3(-outerOffset, -outerOffset, 0f);
-            shapeVisual.Size = new Vector2(totalW, totalH);
+            shapeVisual.Size = new Vector2(borderW, borderH);
             shapeVisual.Shapes.Add(shape);
             _borderVisual = shapeVisual;
             _activeBorderElement = targetBorder;
