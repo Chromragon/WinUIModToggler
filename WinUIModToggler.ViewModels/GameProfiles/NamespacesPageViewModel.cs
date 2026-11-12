@@ -74,6 +74,7 @@ public sealed partial class NamespacesPageViewModel : ObservableObject, IDisposa
                 string.Empty,
                 Validators.Required("Routing keyword cannot be blank."),
                 Validators.NoLeadingOrTrailingSpaces("Routing keyword cannot start or end with spaces."),
+                Validators.ValidFileName("Routing keyword contains characters that cannot be used in file names."),
                 Validators.Unique(
                     () => _allNamespaces.Select(n => n.RoutingKeyword),
                     "A namespace with this routing keyword already exists."))
