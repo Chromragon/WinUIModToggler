@@ -45,6 +45,12 @@ public sealed partial class BrowsePage : Page
 
     // Tracks programmatic navigation to prevent sidebar section flicker during section jump animations
     private bool _isSectionNavigating;
+    private SerialDisposable? _distantScrollSubscription;
+
+    private const int DistantScrollJumpDelayMs = 150;
+    private const double DistantScrollInitialViewportMultiplier = 4.0;
+    private const double DistantScrollApproachViewportMultiplier = 4.0;
+    private const double DistantScrollThresholdViewportMultiplier = 8.0;
 
     // Tracks the active target offset across continuous key presses or section clicks
     private ScrollDirection? _keyboardScrollDirection;
@@ -78,6 +84,7 @@ public sealed partial class BrowsePage : Page
     {
         _disposables = new CompositeDisposable();
         _sectionTrackingDisposables = new CompositeDisposable();
+        _distantScrollSubscription = new SerialDisposable().DisposeWith(_disposables);
 
         ModsScrollView.Focus(FocusState.Pointer);
 
@@ -154,6 +161,9 @@ public sealed partial class BrowsePage : Page
 
     private void ResetModsScrollPosition()
     {
+        CancelDistantSectionJump();
+        _isSectionNavigating = false;
+
         ModsScrollView.ScrollTo(
             horizontalOffset: 0,
             verticalOffset: 0,
@@ -163,6 +173,7 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        CancelDistantSectionJump();
         _disposables?.Dispose();
         _sectionTrackingDisposables?.Dispose();
     }
@@ -292,6 +303,7 @@ public sealed partial class BrowsePage : Page
                if (ModsScrollView.State is ScrollingInteractionState.Interaction
                                        or ScrollingInteractionState.Inertia)
                {
+                   CancelDistantSectionJump();
                    _userScrolledSidebar = false;
                    _isSectionNavigating = false;
                    ResetKeyboardScrollState();
@@ -426,14 +438,73 @@ public sealed partial class BrowsePage : Page
         if (targetOffset is null)
             return;
 
+        CancelDistantSectionJump();
+
         _keyboardScrollDirection = null;
         _userScrolledSidebar = false;
         ModsScrollView.Focus(FocusState.Pointer);
 
-        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | TargetOffset={targetOffset.Value:F1}");
+        double currentOffset = ModsScrollView.VerticalOffset;
+        double destinationOffset = targetOffset.Value;
+        double distantThreshold = ModsScrollView.ActualHeight * DistantScrollThresholdViewportMultiplier;
+        double distance = Math.Abs(destinationOffset - currentOffset);
+
+        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | Current={currentOffset:F1}, Target={destinationOffset:F1}, Distance={distance:F1}, Threshold={distantThreshold:F1}");
 
         _isSectionNavigating = true;
-        ApplyScrollOffset(targetOffset.Value, ScrollingAnimationMode.Enabled);
+
+        if (distance > distantThreshold)
+        {
+            StartDistantSectionScroll(destinationOffset);
+        }
+        else
+        {
+            ApplyScrollOffset(destinationOffset, ScrollingAnimationMode.Enabled);
+        }
+    }
+
+    private void StartDistantSectionScroll(double targetOffset)
+    {
+        double startOffset = ModsScrollView.VerticalOffset;
+        double viewportHeight = ModsScrollView.ActualHeight;
+        double direction = Math.Sign(targetOffset - startOffset);
+
+        double phase1TargetOffset = Math.Clamp(
+            startOffset + direction * viewportHeight * DistantScrollInitialViewportMultiplier,
+            0,
+            ModsScrollView.ScrollableHeight);
+
+        double jumpOffset = Math.Clamp(
+            targetOffset - direction * viewportHeight * DistantScrollApproachViewportMultiplier,
+            0,
+            ModsScrollView.ScrollableHeight);
+
+        // Phase 1: Start animated scroll a fixed number of viewports toward target
+        ApplyScrollOffset(phase1TargetOffset, ScrollingAnimationMode.Enabled);
+
+        if (_distantScrollSubscription is null)
+            return;
+
+        _distantScrollSubscription.Disposable = Observable
+            .Timer(TimeSpan.FromMilliseconds(DistantScrollJumpDelayMs))
+            .ObserveOnWinUI()
+            .Where(_ => IsLoaded)
+            .Subscribe(_ =>
+            {
+                Debug.WriteLine($"[BrowsePage] >>> DistantJump -> JumpOffset={jumpOffset:F1}, Target={targetOffset:F1}");
+
+                // Phase 2 & 3: Snap closer without animation, then animate to target
+                ApplyScrollOffset(jumpOffset, ScrollingAnimationMode.Disabled);
+                ApplyScrollOffset(targetOffset, ScrollingAnimationMode.Enabled);
+            });
+    }
+
+    private void CancelDistantSectionJump()
+    {
+        if (_distantScrollSubscription is not null)
+        {
+            _distantScrollSubscription.Disposable = null;
+        }
     }
 
     private void UpdateSectionTracking(

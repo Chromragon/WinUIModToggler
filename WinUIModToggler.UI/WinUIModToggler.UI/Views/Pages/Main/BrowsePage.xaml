@@ -24,7 +24,7 @@
                 <ItemsRepeater
                     x:Name="ModsRepeater"
                     Margin="16"
-                    VerticalCacheLength="3.0"
+                    VerticalCacheLength="4.0"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
