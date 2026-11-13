@@ -42,7 +42,14 @@
                                 Description="Manage semantic dimensions used for section classification, filtering, and grouping"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
                                 IsClickEnabled="True"
-                                Click="DimensionsSettingsCard_Click" />
+                                Click="DimensionsSettingsCard_Click">
+
+                                <toolkitControls:SettingsCard.Resources>
+                                    <x:Double x:Key="SettingsCardHeaderIconMaxSize">24</x:Double>
+                                    <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
+                                    <Thickness x:Key="SettingsCardHeaderIconMargin">8,0,22,0</Thickness>
+                                </toolkitControls:SettingsCard.Resources>
+                            </toolkitControls:SettingsCard>
 
                             <toolkitControls:SettingsCard
                                 Header="Add New Section"
