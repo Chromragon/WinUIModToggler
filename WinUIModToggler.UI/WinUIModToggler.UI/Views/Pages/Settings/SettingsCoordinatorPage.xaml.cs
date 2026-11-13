@@ -17,7 +17,8 @@ public sealed partial class SettingsCoordinatorPage : Page
         new Dictionary<AppRoute, string>
         {
             [AppRoute.AppSettings] = "AppSettings",
-            [AppRoute.GameProfilesCoordinator] = "GameProfilesCoordinator"
+            [AppRoute.GameProfilesCoordinator] = "GameProfilesCoordinator",
+            [AppRoute.CardThemes] = "CardThemes"
         });
 
     private IDisposable? _navigationSubscription;

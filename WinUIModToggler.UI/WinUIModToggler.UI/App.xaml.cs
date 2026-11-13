@@ -7,6 +7,7 @@ using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels;
 using WinUIModToggler.ViewModels.CardStyleEditor;
+using WinUIModToggler.ViewModels.CardThemes;
 using WinUIModToggler.ViewModels.GameProfiles;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -51,10 +52,11 @@ namespace WinUIModToggler.UI
             services.AddSingleton<BrowsePageViewModel>();
             services.AddSingleton<AppNavigationService>();
             services.AddSingleton<GameProfilesPageViewModel>();
+            services.AddSingleton<CardThemesPageViewModel>();
             services.AddSingleton<SectionIconCacheService>();
             services.AddSingleton<PreviewImageCacheService>();
             services.AddSingleton<GameIconCacheService>();
-            services.AddSingleton<CardStyleService>();
+            services.AddSingleton<CardThemeResourcesService>();
             services.AddSingleton<ModCardAnimationSyncService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();

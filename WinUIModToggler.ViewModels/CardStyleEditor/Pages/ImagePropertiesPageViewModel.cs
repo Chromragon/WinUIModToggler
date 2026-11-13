@@ -16,7 +16,7 @@ public sealed partial class ImagePropertiesPageViewModel : ObservableObject
 
     public ImagePropertiesPageViewModel(
         CardImageElement element,
-        CardStyle2 style,
+        CardTheme style,
         Action onChanged)
     {
         Element = element;

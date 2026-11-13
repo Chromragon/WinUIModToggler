@@ -32,7 +32,7 @@
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
                     <toolkitControls:SettingsCard
-                        Description="ModTogglerData stores your game configurations, loadouts, and card styles"
+                        Description="ModTogglerData stores your game configurations, loadouts, and card themes"
                         Header="User Workspace"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xEC25;}">
                         <DropDownButton Content="Manage">

@@ -30,8 +30,8 @@
             </NavigationViewItem>
 
             <NavigationViewItem
-                Content="Card Styles"
-                Tag="CardStyles">
+                Content="Card Themes"
+                Tag="CardThemes">
                 <NavigationViewItem.Icon>
                     <!-- 'Personalize' icon -->
                     <FontIcon Glyph="&#xE771;" />

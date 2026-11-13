@@ -14,7 +14,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 [JsonSerializable(typeof(List<NamespaceDefinition>))]
 [JsonSerializable(typeof(List<DimensionDefinition>))]
 [JsonSerializable(typeof(List<SectionDefinition>))]
-[JsonSerializable(typeof(CardStyle2))]
+[JsonSerializable(typeof(CardTheme))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }

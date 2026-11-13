@@ -78,8 +78,8 @@ public sealed class PreviewImageCacheService
                 Math.Max(1, (int)Math.Ceiling(viewportHeight!.Value)));
         }
 
-        var currentStyle = _runtime.GetCurrentCardStyle2();
-        var (styleWidth, styleHeight) = CardStyle2LayoutHelper.ResolveFlipViewDimensions(currentStyle);
+        var currentStyle = _runtime.GetCurrentCardTheme();
+        var (styleWidth, styleHeight) = CardThemeLayoutHelper.ResolveFlipViewDimensions(currentStyle);
 
         double resolvedWidth = hasWidth ? viewportWidth!.Value : styleWidth;
         double resolvedHeight = hasHeight ? viewportHeight!.Value : styleHeight;

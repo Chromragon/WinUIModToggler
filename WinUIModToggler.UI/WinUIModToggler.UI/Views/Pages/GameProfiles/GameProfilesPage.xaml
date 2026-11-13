@@ -97,7 +97,7 @@
 
                                                     <TextBlock
                                                         Style="{ThemeResource CaptionTextBlockStyle}"
-                                                        Text="Start with a clean profile and configure its mod folder, namespaces, and card style"
+                                                        Text="Start with a clean profile and configure its mod folder, namespaces, and card theme"
                                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                         TextWrapping="Wrap" />
                                                 </StackPanel>

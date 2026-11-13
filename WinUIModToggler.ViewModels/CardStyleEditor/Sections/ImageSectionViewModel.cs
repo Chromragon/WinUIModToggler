@@ -7,7 +7,7 @@ namespace WinUIModToggler.ViewModels.CardStyleEditor.Sections;
 public sealed partial class ImageSectionViewModel : ObservableObject
 {
     private readonly CardImageElement _image;
-    private readonly CardStyle2 _style;
+    private readonly CardTheme _style;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
 
@@ -34,7 +34,7 @@ public sealed partial class ImageSectionViewModel : ObservableObject
 
     public ImageSectionViewModel(
         CardImageElement image,
-        CardStyle2 style,
+        CardTheme style,
         Action onChanged,
         string title = "Image Settings")
     {

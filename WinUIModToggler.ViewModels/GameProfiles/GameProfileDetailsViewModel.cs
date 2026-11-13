@@ -40,7 +40,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     [ObservableProperty] public partial bool IsProfileEnabled { get; set; }
     [ObservableProperty] public partial string CurrentDisplayName { get; set; } = "Loading...";
     [ObservableProperty] public partial string CurrentModsFolderPath { get; set; } = "No folder selected";
-    [ObservableProperty] public partial string SelectedCardStyleId { get; set; } = string.Empty;
+    [ObservableProperty] public partial string SelectedCardThemeId { get; set; } = string.Empty;
     [ObservableProperty] public partial IconElement? GameIcon { get; set; }
 
     // ==========================================
@@ -111,7 +111,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         IsProfileEnabled = profile.Settings.IsProfileEnabled;
         CurrentDisplayName = profile.Settings.DisplayName;
         CurrentModsFolderPath = profile.Settings.ModsFolderPath;
-        SelectedCardStyleId = profile.Settings.SelectedCardStyleId;
+        SelectedCardThemeId = profile.Settings.SelectedCardThemeId;
         GameIcon = CreateIconSource(profile);
 
         SyncNamespaces(profile);

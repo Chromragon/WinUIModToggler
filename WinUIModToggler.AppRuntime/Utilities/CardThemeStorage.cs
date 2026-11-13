@@ -3,25 +3,25 @@ using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.AppRuntime.Utilities;
 
-internal static class CardStyle2Storage
+internal static class CardThemeStorage
 {
     public const string ManifestFileName = "CardStyle.json";
 
-    public static IReadOnlyDictionary<string, CardStyle2> LoadAll()
+    public static IReadOnlyDictionary<string, CardTheme> LoadAll()
     {
-        EnsureDefaultStyleExists();
+        EnsureDefaultThemeExists();
 
-        var styles = new Dictionary<string, CardStyle2>(StringComparer.OrdinalIgnoreCase);
+        var themes = new Dictionary<string, CardTheme>(StringComparer.OrdinalIgnoreCase);
 
-        if (!Directory.Exists(AppEnvironmentService.CardStyles2FolderPath))
-            return styles;
+        if (!Directory.Exists(AppEnvironmentService.CardThemesFolderPath))
+            return themes;
 
-        foreach (var dir in Directory.GetDirectories(AppEnvironmentService.CardStyles2FolderPath))
+        foreach (var dir in Directory.GetDirectories(AppEnvironmentService.CardThemesFolderPath))
         {
             try
             {
-                var style = LoadFromDirectory(dir);
-                styles[style.Id] = style;
+                var theme = LoadFromDirectory(dir);
+                themes[theme.Id] = theme;
             }
             catch
             {
@@ -29,102 +29,107 @@ internal static class CardStyle2Storage
             }
         }
 
-        return styles;
+        return themes;
     }
 
-    public static CardStyle2 LoadDefaultOrFirst()
+    public static CardTheme LoadDefaultOrFirst()
     {
-        var styles = LoadAll();
-        if (styles.TryGetValue("default", out var defaultStyle))
-            return defaultStyle;
+        var themes = LoadAll();
+        if (themes.TryGetValue("default", out var defaultTheme))
+            return defaultTheme;
 
-        if (styles.Values.FirstOrDefault() is { } first)
+        if (themes.Values.FirstOrDefault() is { } first)
             return first;
 
-        return CreateDefaultStyle(Path.Combine(AppEnvironmentService.CardStyles2FolderPath, "Default"));
+        return CreateDefaultTheme(Path.Combine(AppEnvironmentService.CardThemesFolderPath, "Default"));
     }
 
-    public static CardStyle2 LoadFromDirectory(string directoryPath)
+    public static CardTheme LoadFromDirectory(string directoryPath)
     {
         string jsonPath = Path.Combine(directoryPath, ManifestFileName);
-        CardStyle2 style = File.Exists(jsonPath)
-            ? UserWorkspaceStorage.LoadJson<CardStyle2>(jsonPath)
-            : CreateDefaultStyle(directoryPath);
+        CardTheme theme = File.Exists(jsonPath)
+            ? UserWorkspaceStorage.LoadJson<CardTheme>(jsonPath)
+            : CreateDefaultTheme(directoryPath);
 
-        style.FolderPath = directoryPath;
-        RefreshAssetsMetadata(style);
-        return style;
+        theme.FolderPath = directoryPath;
+        RefreshAssetsMetadata(theme);
+        return theme;
     }
 
-    public static void Save(CardStyle2 style)
+    public static void Save(CardTheme theme)
     {
-        string folderPath = style.FolderPath;
+        string folderPath = theme.FolderPath;
         if (string.IsNullOrWhiteSpace(folderPath))
         {
-            string folderName = string.IsNullOrWhiteSpace(style.DisplayName) ? "Default" : style.DisplayName;
-            folderPath = Path.Combine(AppEnvironmentService.CardStyles2FolderPath, folderName);
-            style.FolderPath = folderPath;
+            string folderName = string.IsNullOrWhiteSpace(theme.DisplayName) ? "Default" : theme.DisplayName;
+            folderPath = Path.Combine(AppEnvironmentService.CardThemesFolderPath, folderName);
+            theme.FolderPath = folderPath;
         }
 
         Directory.CreateDirectory(folderPath);
         Directory.CreateDirectory(Path.Combine(folderPath, "Assets"));
 
         string jsonPath = Path.Combine(folderPath, ManifestFileName);
-        UserWorkspaceStorage.SaveJson(jsonPath, style);
-        RefreshAssetsMetadata(style);
+        UserWorkspaceStorage.SaveJson(jsonPath, theme);
+        RefreshAssetsMetadata(theme);
     }
 
-    public static void RefreshAssetsMetadata(CardStyle2 style)
+    public static void EnsureDefaultAssets(string folderPath)
     {
-        style.Fonts.Clear();
-        style.AssetFiles.Clear();
+        string assetsFolder = Path.Combine(folderPath, "Assets");
+        Directory.CreateDirectory(assetsFolder);
 
-        if (string.IsNullOrWhiteSpace(style.FolderPath))
+        string crossSvgPath = Path.Combine(assetsFolder, "cross.svg");
+        if (!File.Exists(crossSvgPath))
+        {
+            File.WriteAllText(crossSvgPath, CrossSvgContent);
+        }
+    }
+
+    public static void RefreshAssetsMetadata(CardTheme theme)
+    {
+        theme.Fonts.Clear();
+        theme.AssetFiles.Clear();
+
+        if (string.IsNullOrWhiteSpace(theme.FolderPath))
             return;
 
-        string assetsPath = Path.Combine(style.FolderPath, "Assets");
+        string assetsPath = Path.Combine(theme.FolderPath, "Assets");
         if (!Directory.Exists(assetsPath))
             return;
 
         foreach (string file in Directory.EnumerateFiles(assetsPath))
         {
             string fileName = Path.GetFileName(file);
-            style.AssetFiles.Add(fileName);
+            theme.AssetFiles.Add(fileName);
 
             if (file.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) ||
                 file.EndsWith(".otf", StringComparison.OrdinalIgnoreCase))
             {
                 string key = Path.GetFileNameWithoutExtension(file);
-                style.Fonts[key] = file;
+                theme.Fonts[key] = file;
             }
         }
     }
 
-    public static void EnsureDefaultStyleExists()
+    public static void EnsureDefaultThemeExists()
     {
-        Directory.CreateDirectory(AppEnvironmentService.CardStyles2FolderPath);
+        Directory.CreateDirectory(AppEnvironmentService.CardThemesFolderPath);
 
-        string defaultFolder = Path.Combine(AppEnvironmentService.CardStyles2FolderPath, "Default");
-        string defaultAssetsFolder = Path.Combine(defaultFolder, "Assets");
+        string defaultFolder = Path.Combine(AppEnvironmentService.CardThemesFolderPath, "Default");
         string defaultJsonPath = Path.Combine(defaultFolder, ManifestFileName);
 
         Directory.CreateDirectory(defaultFolder);
-        Directory.CreateDirectory(defaultAssetsFolder);
-
-        string crossSvgPath = Path.Combine(defaultAssetsFolder, "cross.svg");
-        if (!File.Exists(crossSvgPath))
-        {
-            File.WriteAllText(crossSvgPath, CrossSvgContent);
-        }
+        EnsureDefaultAssets(defaultFolder);
 
         if (!File.Exists(defaultJsonPath))
         {
-            var defaultStyle = CreateDefaultStyle(defaultFolder);
-            UserWorkspaceStorage.SaveJson(defaultJsonPath, defaultStyle);
+            var defaultTheme = CreateDefaultTheme(defaultFolder);
+            UserWorkspaceStorage.SaveJson(defaultJsonPath, defaultTheme);
         }
     }
 
-    public static CardStyle2 CreateDefaultStyle(string folderPath)
+    public static CardTheme CreateDefaultTheme(string folderPath)
     {
         var root = new CardRootElement
         {
@@ -321,7 +326,7 @@ internal static class CardStyle2Storage
         root.Children.Add(nextBtn);
         root.Children.Add(activeBorder);
 
-        var style = new CardStyle2
+        var theme = new CardTheme
         {
             Id = "default",
             DisplayName = "Default",
@@ -329,8 +334,8 @@ internal static class CardStyle2Storage
             Root = root
         };
 
-        RefreshAssetsMetadata(style);
-        return style;
+        RefreshAssetsMetadata(theme);
+        return theme;
     }
 
     private const string CrossSvgContent = """

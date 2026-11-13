@@ -9,7 +9,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 {
     private readonly AppRuntimeContext _runtime;
 
-    public CardStyle2 CurrentStyle { get; private set; } = null!;
+    public CardTheme CurrentStyle { get; private set; } = null!;
 
     public ObservableCollection<CardLayerTreeItemViewModel> RootNodes { get; } = [];
     public ObservableCollection<CardAssetItemViewModel> Assets { get; } = [];
@@ -30,7 +30,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
     public void LoadStyle()
     {
-        CurrentStyle = _runtime.LoadDefaultCardStyle2();
+        CurrentStyle = _runtime.LoadDefaultCardTheme();
         StyleDisplayName = CurrentStyle.DisplayName;
 
         RootNodes.Clear();
@@ -42,7 +42,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
     public void SaveStyle()
     {
-        _runtime.SaveCardStyle2(CurrentStyle);
+        _runtime.SaveCardTheme(CurrentStyle);
         HasUnsavedChanges = false;
     }
 
@@ -199,7 +199,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
     /// <summary>
     /// Enforces that Root stays the sole top-level node and that leaf elements do not retain dropped children,
-    /// then synchronizes the TreeView hierarchy back into the semantic CardStyle2 domain model.
+    /// then synchronizes the TreeView hierarchy back into the semantic CardTheme domain model.
     /// </summary>
     public void EnforceAndSyncTreeHierarchy()
     {
@@ -283,14 +283,14 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
     public void ImportAsset(string filePath)
     {
-        _runtime.ImportCardStyle2Asset(CurrentStyle, filePath);
+        _runtime.ImportCardThemeAsset(CurrentStyle, filePath);
         RefreshAssetsList();
         StyleChanged?.Invoke();
     }
 
     public void DeleteAsset(string fileName)
     {
-        _runtime.DeleteCardStyle2Asset(CurrentStyle, fileName);
+        _runtime.DeleteCardThemeAsset(CurrentStyle, fileName);
         RefreshAssetsList();
         StyleChanged?.Invoke();
     }

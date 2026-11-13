@@ -27,10 +27,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
     [ObservableProperty]
-    public partial CardStyle CurrentCardStyle { get; private set; }
-
-    [ObservableProperty]
-    public partial CardStyle2 CurrentCardStyle2 { get; private set; } = null!;
+    public partial CardTheme CurrentCardTheme { get; private set; } = null!;
 
     private readonly ObservableCollection<ModCardViewModel> _allMods = [];
     public AdvancedCollectionView Mods { get; }
@@ -133,7 +130,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             NamespaceSelection.SelectedOption = null;
             NamespaceSelection.Options.Clear();
         }
-        CurrentCardStyle = null!;
+        CurrentCardTheme = null!;
         RefreshVisibleMods();
     }
 
@@ -143,11 +140,8 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     {
         var previousSelection = NamespaceSelection.SelectedOption?.Value;
 
-        CurrentCardStyle = ResolveCardStyle(
-            profile.Settings.SelectedCardStyleId);
-
-        CurrentCardStyle2 = ResolveCardStyle2(
-            profile.Settings.SelectedCardStyle2Id);
+        CurrentCardTheme = ResolveCardTheme(
+            profile.Settings.SelectedCardThemeId);
 
         _resolvedMods = _runtime.ResolveMods(mods, profile);
         _gameProfile = profile;
@@ -202,31 +196,23 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             _allMods.Add(new ModCardViewModel(
                 mod,
                 _runtime,
-                CurrentCardStyle,
                 onToggleRequested: ToggleModAsync,
-                cardStyle2: CurrentCardStyle2)
+                cardTheme: CurrentCardTheme)
             {
                 IsInBrowsePage = true
             });
         }
     }
 
-    private CardStyle2 ResolveCardStyle2(string? styleId)
+    private CardTheme ResolveCardTheme(string? themeId)
     {
-        var styles = _runtime.GetCardStyles2();
-        if (!string.IsNullOrWhiteSpace(styleId) && styles.TryGetValue(styleId, out var style))
+        var themes = _runtime.GetCardThemes();
+        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var theme))
         {
-            return style;
+            return theme;
         }
 
-        return _runtime.LoadDefaultCardStyle2();
-    }
-
-    private CardStyle ResolveCardStyle(string? styleId)
-    {
-        var styles = _runtime.GetCardStyles();
-
-        return styles[styleId];
+        return _runtime.LoadDefaultCardTheme();
     }
 
     private async Task ToggleModAsync(ModCardViewModel targetCard)

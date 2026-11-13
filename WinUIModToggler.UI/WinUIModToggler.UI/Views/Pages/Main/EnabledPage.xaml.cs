@@ -71,13 +71,13 @@ public sealed partial class EnabledPage : Page
 
     private void RecreatePreviewCard()
     {
-        var card = new ModCard2
+        var card = new ModCard
         {
             IsPreviewMode = true
         };
         var runtime = App.Services.GetService<AppRuntimeContext>();
         _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, runtime);
-        _previewViewModel.CardStyle2 = ViewModel.CurrentStyle;
+        _previewViewModel.CardTheme = ViewModel.CurrentStyle;
         if (PreviewContextComboBox != null)
         {
             _previewViewModel.IsInBrowsePage = PreviewContextComboBox.SelectedIndex == 1;

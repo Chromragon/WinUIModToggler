@@ -17,7 +17,7 @@ public sealed partial class LabelPropertiesPageViewModel : ObservableObject
 
     public LabelPropertiesPageViewModel(
         CardLabelElement element,
-        CardStyle2 style,
+        CardTheme style,
         Action onChanged)
     {
         Element = element;

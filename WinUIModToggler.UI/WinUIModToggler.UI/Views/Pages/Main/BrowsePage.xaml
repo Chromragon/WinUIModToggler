@@ -38,7 +38,7 @@
 
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate>
-                            <modBrowsingControls:ModCard2/>
+                            <modBrowsingControls:ModCard/>
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>

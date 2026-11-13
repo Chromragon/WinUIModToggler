@@ -1,19 +1,28 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Numerics;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using System;
-using System.Globalization;
-using System.Threading.Tasks;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Foundation;
 using Windows.UI;
+using Windows.UI.Text;
 using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Views.Controls.Common;
 using WinUIModToggler.Utilities;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -21,298 +30,1209 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 public sealed partial class ModCard : UserControl
 {
-    private ModCardViewModel? ViewModel => DataContext as ModCardViewModel;
+    private CardTheme? _currentStyle;
     private CompositionColorBrush? _compColorBrush;
     private ExpressionAnimation? _colorAnimation;
     private ShapeVisual? _borderVisual;
-    private IDisposable? _isEnabledSubscription;
-    private bool _cardStyleLoaded = false;
+    private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
+    private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
+    private readonly List<(ThemeShadow Shadow, UIElement Receiver)> _stackShadows = [];
+    private readonly List<(FrameworkElement Target, Border ShadowRect)> _stackShadowLinks = [];
+    private bool _needsShadowBoundsSync;
+    private bool _isLayoutHooked;
+    public bool IsPreviewMode { get; set; }
+    private bool IsPreview => IsPreviewMode || (ViewModel?.IsPreviewSample ?? false);
+
+    private CustomFlipView? _flipView;
+    private CardSystemElement? _flipViewDef;
+    private Button? _prevButton;
+    private CardSystemElement? _prevButtonDef;
+    private Button? _nextButton;
+    private CardSystemElement? _nextButtonDef;
+    private Border? _activeBorderElement;
+    private CardSystemElement? _activeBorderDef;
+    private float _activeBorderStrokeThickness = 2.0f;
+    private ModCardViewModel? _subscribedVm;
+    private bool _isVisualTreeBuilt;
+    private bool _isPerformingPreviewOperation;
+    private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
 
     public ModCard()
     {
-        InitializeComponent();
-
-        DataContextChanged += ModCard_DataContextChanged;
-        PreviewFlipView.SelectedIndexChanged += PreviewFlipView_SelectedIndexChanged;
+        this.InitializeComponent();
         Loaded += ModCard_Loaded;
         Unloaded += ModCard_Unloaded;
+        DataContextChanged += ModCard_DataContextChanged;
+    }
+
+    private void EnsureStyleLoaded(ModCardViewModel? vm)
+    {
+        if (vm?.CardTheme != null)
+        {
+            _currentStyle = vm.CardTheme;
+            return;
+        }
+
+        if (_currentStyle != null)
+            return;
+
+        try
+        {
+            var runtime = App.Services.GetService<AppRuntimeContext>();
+            _currentStyle = runtime?.GetCurrentCardTheme() ?? runtime?.LoadDefaultCardTheme();
+        }
+        catch
+        {
+            // ignored
+        }
     }
 
     private void ModCard_Loaded(object sender, RoutedEventArgs e)
     {
-        SetupCompositionBrush();
-        UpdateVisualState();
-        SetupEnabledSubscription();
+        if (!_isLayoutHooked)
+        {
+            CardRoot.LayoutUpdated += CardRoot_LayoutUpdated;
+            _isLayoutHooked = true;
+        }
+
+        if (_subscribedVm == null && DataContext is ModCardViewModel vm)
+        {
+            _subscribedVm = vm;
+            _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        EnsureStyleLoaded(_subscribedVm);
+
+        var targetStyle = _subscribedVm?.CardTheme ?? _currentStyle;
+        if (targetStyle != null)
+        {
+            bool styleChanged = _currentStyle != null &&
+                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+
+            if (!_isVisualTreeBuilt)
+            {
+                ApplyStyle(targetStyle);
+            }
+            else
+            {
+                _currentStyle = targetStyle;
+
+                if (_borderVisual == null && _activeBorderElement != null)
+                {
+                    float borderRadius = Math.Max(0f, (float)(_activeBorderDef?.CornerRadius ?? 0.0));
+
+                    SetupActiveBorderComposition(
+                        _activeBorderElement,
+                        _activeBorderStrokeThickness,
+                        borderRadius);
+                }
+
+                RestoreShadowReceivers(targetStyle);
+                _needsShadowBoundsSync = _stackShadowLinks.Count > 0;
+                UpdateBindingValues(_subscribedVm);
+            }
+        }
     }
 
     private void ModCard_Unloaded(object sender, RoutedEventArgs e)
     {
+        if (_isLayoutHooked)
+        {
+            CardRoot.LayoutUpdated -= CardRoot_LayoutUpdated;
+            _isLayoutHooked = false;
+        }
+
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedVm = null;
+        }
+
+        DisposeCompositionResources();
+    }
+
+    private void ModCard_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (_subscribedVm != null)
+        {
+            _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedVm = null;
+        }
+
+        var vm = DataContext as ModCardViewModel;
+        if (vm == null)
+            return;
+
+        _subscribedVm = vm;
+        _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
+
+        EnsureStyleLoaded(vm);
+
+        var targetStyle = vm.CardTheme ?? _currentStyle;
+        if (targetStyle != null)
+        {
+            bool styleChanged = _currentStyle != null &&
+                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+
+            if (!_isVisualTreeBuilt || styleChanged)
+            {
+                ApplyStyle(targetStyle);
+            }
+            else
+            {
+                _currentStyle = targetStyle;
+                UpdateBindingValues(vm);
+            }
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_currentStyle == null || !_isVisualTreeBuilt)
+            return;
+
+        if (e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) && _isPerformingPreviewOperation)
+            return;
+
+        if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
+            e.PropertyName == nameof(ModCardViewModel.IsDisabled) ||
+            e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) ||
+            e.PropertyName == nameof(ModCardViewModel.IsInBrowsePage))
+        {
+            UpdateBindingValues(_subscribedVm);
+        }
+    }
+
+    private void DisposeCompositionResources()
+    {
+        if (_activeBorderElement != null)
+        {
+            try
+            {
+                ElementCompositionPreview.SetElementChildVisual(_activeBorderElement, null);
+            }
+            catch
+            {
+                // Ignore detachment errors when element is already unloaded
+            }
+        }
+
+        shadow?.Receivers.Clear();
+        for (int i = 0; i < _stackShadows.Count; i++)
+        {
+            _stackShadows[i].Shadow.Receivers.Clear();
+        }
+
         _compColorBrush?.Dispose();
         _borderVisual?.Dispose();
         _colorAnimation?.Dispose();
-        _isEnabledSubscription?.Dispose();
         _compColorBrush = null;
         _borderVisual = null;
         _colorAnimation = null;
-        _isEnabledSubscription = null;
     }
 
-    private void UpdateActivationState(bool isEnabled)
+    public void ApplyStyle(CardTheme style)
     {
-        ActiveStateBorder.Visibility = isEnabled ? Visibility.Visible : Visibility.Collapsed;
+        _currentStyle = style;
+        RebuildVisualTree(style);
     }
 
-    private void SetupCompositionBrush()
+    public void RebuildVisualTree(CardTheme style)
     {
-        // Re-create composition visual if it already exists or if CardStyle isn't loaded yet
-        if (ViewModel?.CardStyle is not { } style)
-            return;
+        _currentStyle = style;
+        DisposeCompositionResources();
+        _conditionalElements.Clear();
+        _boundLabels.Clear();
+        _stackShadows.Clear();
+        _stackShadowLinks.Clear();
+        _needsShadowBoundsSync = false;
+        _flipView = null;
+        _flipViewDef = null;
+        _prevButton = null;
+        _prevButtonDef = null;
+        _nextButton = null;
+        _nextButtonDef = null;
+        _activeBorderElement = null;
+        _activeBorderDef = null;
+        StackShadowHost.Children.Clear();
+        ContentRootGrid.Children.Clear();
+        OverlayRootGrid.Children.Clear();
 
-        if (_borderVisual != null)
+        var root = style.Root;
+        double cardWidth = root.Width ?? 250;
+        double cardHeight = root.Height ?? 400;
+
+        CornerRadius outerRadius = ToCornerRadius(root.CornerRadius);
+        CornerRadius innerRadius = new(
+            Math.Max(0, root.CornerRadius.TopLeft - root.BorderThickness),
+            Math.Max(0, root.CornerRadius.TopRight - root.BorderThickness),
+            Math.Max(0, root.CornerRadius.BottomRight - root.BorderThickness),
+            Math.Max(0, root.CornerRadius.BottomLeft - root.BorderThickness));
+
+        CardRoot.Width = cardWidth;
+        CardRoot.Height = cardHeight;
+
+        CardContainer.Width = cardWidth;
+        CardContainer.Height = cardHeight;
+        CardContainer.Padding = ToThickness(root.Padding);
+        CardContainer.Background = ResolveBrush(root.Background);
+        CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
+        CardContainer.BorderThickness = new Thickness(root.BorderThickness);
+        CardContainer.Opacity = Math.Clamp(root.Opacity, 0.0, 1.0);
+        CardContainer.CornerRadius = outerRadius;
+        InnerClippingBorder.CornerRadius = innerRadius;
+        ApplyRoundedClip(CardContainer, (float)outerRadius.TopLeft, cardWidth, cardHeight);
+        ApplyRoundedClip(InnerClippingBorder, (float)innerRadius.TopLeft, cardWidth - (root.BorderThickness * 2), cardHeight - (root.BorderThickness * 2));
+
+        ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
+        ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
+
+        OverlayRootGrid.Width = cardWidth;
+        OverlayRootGrid.Height = cardHeight;
+
+        bool rootHasOpaqueBackground = root.Background.Type != CardBrushType.None;
+        foreach (var child in root.Children)
         {
-            _compColorBrush?.Dispose();
-            _colorAnimation?.Dispose();
-            _borderVisual.Dispose();
-            _compColorBrush = null;
-            _colorAnimation = null;
-            _borderVisual = null;
+            var builtElement = BuildElement(child, style, rootHasOpaqueBackground);
+            if (builtElement is null)
+                continue;
+            if (child.ElementType == CardElementType.ActiveBorder)
+            {
+                OverlayRootGrid.Children.Add(builtElement);
+            }
+            else
+            {
+                ContentRootGrid.Children.Add(builtElement);
+            }
+        }
+        _isVisualTreeBuilt = true;
+
+        CardContainer.Visibility = Visibility.Visible;
+
+        // Shadow configuration
+        if (root.ShadowEnabled)
+        {
+            ShadowRect.Visibility = Visibility.Visible;
+            ShadowRect.Width = cardWidth;
+            ShadowRect.Height = cardHeight;
+            ShadowRect.CornerRadius = outerRadius;
+            ShadowRect.Translation = ParseShadowTranslation(root.ShadowTranslation, new Vector3(0, 0, 16));
+        }
+        else
+        {
+            ShadowRect.Visibility = Visibility.Collapsed;
+            shadow?.Receivers.Clear();
         }
 
-        var syncService = App.Services.GetRequiredService<ModCardAnimationSyncService>();
-        var compositor = syncService.Compositor;
-
-        var borderElementVisual =
-            ElementCompositionPreview.GetElementVisual(ActiveStateBorder);
-
-        // ─────────────────────────────────────────────
-        // Color Brush & Animation
-        // ─────────────────────────────────────────────
-
-        Color dimColor = Color.FromArgb(255, 0x8F, 0xBB, 0x00);
-        Color brightColor = Color.FromArgb(255, 0xF9, 0xDA, 0x00);
-
-        var colorBrush = compositor.CreateColorBrush();
-        colorBrush.Color = dimColor;
-        _compColorBrush = colorBrush;
-
-        var colorAnimation = compositor.CreateExpressionAnimation("ColorLerp(brightColor, dimColor, shared.Progress)");
-        colorAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
-        colorAnimation.SetColorParameter("brightColor", brightColor);
-        colorAnimation.SetColorParameter("dimColor", dimColor);
-        colorBrush.StartAnimation("Color", colorAnimation);
-        _colorAnimation = colorAnimation;
-
-        // ─────────────────────────────────────────────
-        // Dynamic Rounded Border Geometry
-        // ─────────────────────────────────────────────
-
-        float strokeThickness = (float)style.Manifest.CardActiveBroderThickness;
-        float cornerRadius = (float)style.Manifest.CardCornerRadius;
-
-        var geometry = compositor.CreateRoundedRectangleGeometry();
-
-        geometry.CornerRadius =
-            new System.Numerics.Vector2(cornerRadius, cornerRadius);
-
-        geometry.Offset =
-            new System.Numerics.Vector2(
-                strokeThickness / 2f,
-                strokeThickness / 2f);
-
-        var geometrySizeAnimation =
-            compositor.CreateExpressionAnimation(
-                "Vector2(" +
-                "Max(0, visual.Size.X - stroke), " +
-                "Max(0, visual.Size.Y - stroke)" +
-                ")");
-
-        geometrySizeAnimation.SetReferenceParameter(
-            "visual",
-            borderElementVisual);
-
-        geometrySizeAnimation.SetScalarParameter(
-            "stroke",
-            strokeThickness);
-
-        geometry.StartAnimation(
-            "Size",
-            geometrySizeAnimation);
-
-        // ─────────────────────────────────────────────
-        // Shape
-        // ─────────────────────────────────────────────
-
-        var shape = compositor.CreateSpriteShape(geometry);
-
-        shape.StrokeBrush = colorBrush;
-        shape.StrokeThickness = strokeThickness;
-
-        var shapeVisual = compositor.CreateShapeVisual();
-        shapeVisual.Opacity = 1.0f;
-
-        shapeVisual.Shapes.Add(shape);
-
-        // Match the XAML Border's actual size.
-        var visualSizeAnimation =
-            compositor.CreateExpressionAnimation("visual.Size");
-
-        visualSizeAnimation.SetReferenceParameter(
-            "visual",
-            borderElementVisual);
-
-        shapeVisual.StartAnimation(
-            "Size",
-            visualSizeAnimation);
-
-        // ─────────────────────────────────────────────
-        // Attach
-        // ─────────────────────────────────────────────
-
-        _borderVisual = shapeVisual;
-
-        ElementCompositionPreview.SetElementChildVisual(
-            ActiveStateBorder,
-            shapeVisual);
+        RestoreShadowReceivers(style);
+        _needsShadowBoundsSync = _stackShadowLinks.Count > 0;
+        UpdateBindingValues(ViewModel);
+        SyncStackShadowBounds();
     }
 
-    private void PreviewFlipView_SelectedIndexChanged(object? sender, EventArgs e)
+    private void CardRoot_LayoutUpdated(object? sender, object e)
     {
+        if (!_needsShadowBoundsSync)
+            return;
+
+        SyncStackShadowBounds();
+    }
+
+    private void SyncStackShadowBounds()
+    {
+        if (_stackShadowLinks.Count == 0 || CardRoot.ActualWidth <= 0 || CardRoot.ActualHeight <= 0)
+            return;
+
+        bool keepSyncPending = false;
+
+        for (int i = 0; i < _stackShadowLinks.Count; i++)
+        {
+            var (target, shadowRect) = _stackShadowLinks[i];
+            if (!IsConnectedToCardRoot(target))
+            {
+                keepSyncPending = true;
+                continue;
+            }
+
+            if (!IsEffectivelyVisible(target) || target.ActualWidth <= 0 || target.ActualHeight <= 0)
+            {
+                if (shadowRect.Visibility != Visibility.Collapsed)
+                    shadowRect.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            try
+            {
+                var bounds = target.TransformToVisual(CardRoot)
+                    .TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+
+                if (bounds.Width <= 0 || bounds.Height <= 0)
+                {
+                    if (shadowRect.Visibility != Visibility.Collapsed)
+                        shadowRect.Visibility = Visibility.Collapsed;
+                    continue;
+                }
+
+                if (double.IsNaN(shadowRect.Width) || Math.Abs(shadowRect.Width - bounds.Width) > 0.1)
+                    shadowRect.Width = bounds.Width;
+                if (double.IsNaN(shadowRect.Height) || Math.Abs(shadowRect.Height - bounds.Height) > 0.1)
+                    shadowRect.Height = bounds.Height;
+
+                Thickness targetMargin = new(bounds.X, bounds.Y, 0, 0);
+                if (!shadowRect.Margin.Equals(targetMargin))
+                    shadowRect.Margin = targetMargin;
+
+                if (shadowRect.Visibility != Visibility.Visible)
+                    shadowRect.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                keepSyncPending = true;
+            }
+        }
+
+        _needsShadowBoundsSync = keepSyncPending;
+    }
+
+    private bool IsConnectedToCardRoot(FrameworkElement element)
+    {
+        DependencyObject? current = element;
+        while (current != null)
+        {
+            if (ReferenceEquals(current, CardRoot))
+                return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    private bool IsEffectivelyVisible(FrameworkElement element)
+    {
+        DependencyObject? current = element;
+        while (current != null)
+        {
+            if (current is UIElement ui && ui.Visibility != Visibility.Visible)
+                return false;
+            if (ReferenceEquals(current, CardRoot))
+                return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    private void RestoreShadowReceivers(CardTheme style)
+    {
+        bool needsRootShadowCastGrid = style.Root.ShadowEnabled;
+
+        if (style.Root.ShadowEnabled && shadow != null && ShadowCastGrid != null && !shadow.Receivers.Contains(ShadowCastGrid))
+        {
+            shadow.Receivers.Add(ShadowCastGrid);
+        }
+
+        for (int i = 0; i < _stackShadows.Count; i++)
+        {
+            var (stackShadow, receiver) = _stackShadows[i];
+            if (!stackShadow.Receivers.Contains(receiver))
+            {
+                stackShadow.Receivers.Add(receiver);
+            }
+
+            if (ReferenceEquals(receiver, ShadowCastGrid))
+            {
+                needsRootShadowCastGrid = true;
+            }
+        }
+
+        if (ShadowCastGrid != null)
+        {
+            ShadowCastGrid.Visibility = needsRootShadowCastGrid ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private static Vector3 ParseShadowTranslation(string? translationStr, Vector3 fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(translationStr))
+        {
+            var parts = translationStr.Split(',');
+            if (parts.Length == 3 &&
+                float.TryParse(parts[0].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tx) &&
+                float.TryParse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float ty) &&
+                float.TryParse(parts[2].Trim(), System.Globalization.CultureInfo.InvariantCulture, out float tz))
+            {
+                return new Vector3(tx, ty, tz);
+            }
+        }
+
+        return fallback;
+    }
+
+    private static bool ShouldRenderElement(CardElementDefinition elementDef, ModCardViewModel? vm)
+    {
+        if (!elementDef.IsVisible)
+            return false;
+
+        bool hasPreviewImages = vm != null && vm.HasPreviews;
+        bool hasTarget = vm != null ? vm.HasTarget : true;
+        bool hasAuthor = vm != null ? vm.HasAuthor : true;
+        bool hasVersion = vm != null ? vm.HasVersion : true;
+        bool isEnabled = vm?.IsEnabled ?? true;
+        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
+
+        return elementDef.VisibilityCondition switch
+        {
+            CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
+            CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+            CardVisibilityCondition.HasTarget => hasTarget,
+            CardVisibilityCondition.NoTarget => !hasTarget,
+            CardVisibilityCondition.HasAuthor => hasAuthor,
+            CardVisibilityCondition.NoAuthor => !hasAuthor,
+            CardVisibilityCondition.HasVersion => hasVersion,
+            CardVisibilityCondition.NoVersion => !hasVersion,
+            CardVisibilityCondition.IsEnabled => isEnabled,
+            CardVisibilityCondition.IsDisabled => !isEnabled,
+            CardVisibilityCondition.InBrowsePage => isInBrowsePage,
+            CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
+            _ => true
+        };
+    }
+
+    private FrameworkElement? BuildElement(CardElementDefinition elementDef, CardTheme style, bool hasOpaqueAncestor = false)
+    {
+        FrameworkElement? control = elementDef switch
+        {
+            CardSystemElement sys => BuildSystemElement(sys, style),
+            CardStackElement stack => BuildStackElement(stack, style, hasOpaqueAncestor),
+            CardLabelElement label => BuildLabelElement(label, style),
+            CardImageElement image => BuildImageElement(image, style),
+            CardIconElement icon => BuildIconElement(icon),
+            _ => null
+        };
+        if (control is null)
+            return null;
+
+        if (elementDef.ElementType != CardElementType.ActiveBorder)
+        {
+            ApplyCommonLayoutProperties(control, elementDef);
+        }
+
+        if (elementDef.VisibilityCondition != CardVisibilityCondition.AlwaysShow || !elementDef.IsVisible)
+        {
+            _conditionalElements.Add((control, elementDef));
+        }
+
+        return control;
+    }
+
+    private FrameworkElement? BuildSystemElement(CardSystemElement sys, CardTheme style)
+    {
+        switch (sys.ElementType)
+        {
+            case CardElementType.FlipView:
+            {
+                var (flipWidth, flipHeight) = CardThemeLayoutHelper.ResolveFlipViewDimensions(style);
+                var flipView = new CustomFlipView();
+                flipView.SetViewportSize(flipWidth, flipHeight);
+                flipView.SelectedIndexChanged += (s, e) => UpdatePreviewNavigationButtons();
+                _flipView = flipView;
+                _flipViewDef = sys;
+                return flipView;
+            }
+
+            case CardElementType.PrevButton:
+            {
+                string defaultGlyph = "\uEDD9";
+                var btn = new Button
+                {
+                    IsTabStop = false,
+                    Content = new FontIcon
+                    {
+                        Glyph = string.IsNullOrWhiteSpace(sys.Glyph) ? defaultGlyph : sys.Glyph,
+                        FontSize = sys.FontSize > 0 ? sys.FontSize : 8
+                    }
+                };
+                if (Application.Current.Resources.TryGetValue("FlipViewNavButtonStyle", out object? styleObj) &&
+                    styleObj is Style btnStyle)
+                {
+                    btn.Style = btnStyle;
+                }
+                btn.Click += (s, e) => _flipView?.Previous();
+                _prevButton = btn;
+                _prevButtonDef = sys;
+                return btn;
+            }
+
+            case CardElementType.NextButton:
+            {
+                string defaultGlyph = "\uEDDA";
+                var btn = new Button
+                {
+                    IsTabStop = false,
+                    Content = new FontIcon
+                    {
+                        Glyph = string.IsNullOrWhiteSpace(sys.Glyph) ? defaultGlyph : sys.Glyph,
+                        FontSize = sys.FontSize > 0 ? sys.FontSize : 8
+                    }
+                };
+                if (Application.Current.Resources.TryGetValue("FlipViewNavButtonStyle", out object? styleObj) &&
+                    styleObj is Style btnStyle)
+                {
+                    btn.Style = btnStyle;
+                }
+                btn.Click += (s, e) => _flipView?.Next();
+                _nextButton = btn;
+                _nextButtonDef = sys;
+                return btn;
+            }
+
+            case CardElementType.ActiveBorder:
+            {
+                float borderStroke = Math.Max(0f, (float)sys.StrokeThickness);
+                float borderRadius = Math.Max(0f, (float)sys.CornerRadius);
+
+                double cardW = style.Root.Width ?? 250;
+                double cardH = style.Root.Height ?? 400;
+
+                var activeBorder = new Border
+                {
+                    Width = cardW,
+                    Height = cardH,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    IsHitTestVisible = false
+                };
+                _activeBorderStrokeThickness = borderStroke;
+                _activeBorderDef = sys;
+                SetupActiveBorderComposition(
+                    activeBorder,
+                    _activeBorderStrokeThickness,
+                    borderRadius);
+                _activeBorderElement = activeBorder;
+                return activeBorder;
+            }
+            default:
+                return null;
+        }
+    }
+
+    private FrameworkElement BuildStackElement(CardStackElement stackDef, CardTheme style, bool hasOpaqueAncestor)
+    {
+        bool childHasOpaqueAncestor = hasOpaqueAncestor || stackDef.Background.Type != CardBrushType.None;
+        Panel panel = stackDef.Orientation == CardStackOrientation.Frame
+            ? new Grid
+            {
+                HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
+                VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
+            }
+            : new StackPanel
+            {
+                Orientation = stackDef.Orientation == CardStackOrientation.Horizontal
+                    ? Orientation.Horizontal
+                    : Orientation.Vertical,
+                Spacing = stackDef.Spacing,
+                HorizontalAlignment = ToHorizontalAlignment(stackDef.ContentHorizontalAlignment),
+                VerticalAlignment = ToVerticalAlignment(stackDef.ContentVerticalAlignment)
+            };
+
+        foreach (var child in stackDef.Children)
+        {
+            var childControl = BuildElement(child, style, childHasOpaqueAncestor);
+            if (childControl != null)
+            {
+                panel.Children.Add(childControl);
+            }
+        }
+
+        var containerBorder = new Border
+        {
+            Padding = ToThickness(stackDef.Padding),
+            Background = ResolveBrush(stackDef.Background),
+            CornerRadius = ToCornerRadius(stackDef.CornerRadius),
+            BorderThickness = new Thickness(stackDef.BorderThickness),
+            BorderBrush = ResolveBrush(stackDef.BorderBrush),
+            Child = panel
+        };
+
+        if (stackDef.CornerRadius.TopLeft > 0)
+        {
+            ApplyRoundedClip(containerBorder, (float)stackDef.CornerRadius.TopLeft, stackDef.Width, stackDef.Height);
+        }
+
+        FrameworkElement stackElement = containerBorder;
+
+        if (stackDef.ShadowEnabled)
+        {
+            if (!hasOpaqueAncestor && StackShadowHost != null && ShadowCastGrid != null)
+            {
+                var shadowRect = new Border
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    CornerRadius = ToCornerRadius(stackDef.CornerRadius),
+                    Translation = ParseShadowTranslation(stackDef.ShadowTranslation, new Vector3(0, 0, 16)),
+                    Opacity = Math.Clamp(stackDef.Opacity, 0.0, 1.0),
+                    IsHitTestVisible = false,
+                    Visibility = Visibility.Collapsed
+                };
+
+                var stackShadow = new ThemeShadow();
+                stackShadow.Receivers.Add(ShadowCastGrid);
+                shadowRect.Shadow = stackShadow;
+
+                _stackShadows.Add((stackShadow, ShadowCastGrid));
+                _stackShadowLinks.Add((containerBorder, shadowRect));
+                StackShadowHost.Children.Add(shadowRect);
+
+                containerBorder.SizeChanged += (_, _) =>
+                {
+                    _needsShadowBoundsSync = true;
+                    SyncStackShadowBounds();
+                };
+            }
+            else
+            {
+                var shadowRect = new Border
+                {
+                    CornerRadius = ToCornerRadius(stackDef.CornerRadius),
+                    Translation = ParseShadowTranslation(stackDef.ShadowTranslation, new Vector3(0, 0, 16)),
+                    IsHitTestVisible = false
+                };
+
+                var localReceiver = new Grid { IsHitTestVisible = false };
+                var stackShadow = new ThemeShadow();
+                stackShadow.Receivers.Add(localReceiver);
+                shadowRect.Shadow = stackShadow;
+                _stackShadows.Add((stackShadow, localReceiver));
+
+                var wrapperGrid = new Grid();
+                wrapperGrid.Children.Add(localReceiver);
+                wrapperGrid.Children.Add(shadowRect);
+                wrapperGrid.Children.Add(containerBorder);
+                stackElement = wrapperGrid;
+            }
+        }
+
+        if (stackDef.ScaleToFit)
+        {
+            return new Viewbox
+            {
+                StretchDirection = StretchDirection.DownOnly,
+                Stretch = Stretch.Uniform,
+                Child = stackElement
+            };
+        }
+
+        return stackElement;
+    }
+
+    private FrameworkElement BuildLabelElement(CardLabelElement labelDef, CardTheme style)
+    {
+        var tb = new TextBlock
+        {
+            Text = ResolveLabelText(labelDef, ViewModel),
+            FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
+            Foreground = ResolveLabelForegroundBrush(labelDef.Foreground),
+            FontWeight = labelDef.IsBold ? FontWeights.Bold : FontWeights.Normal,
+            FontStyle = labelDef.IsItalic ? FontStyle.Italic : FontStyle.Normal,
+            TextTrimming = labelDef.EnableCharacterEllipsis ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            TextWrapping = TextWrapping.NoWrap,
+            TextLineBounds = labelDef.TextLineBounds switch
+            {
+                CardTextLineBounds.Full => TextLineBounds.Full,
+                CardTextLineBounds.TrimToCapHeight => TextLineBounds.TrimToCapHeight,
+                CardTextLineBounds.TrimToBaseline => TextLineBounds.TrimToBaseline,
+                CardTextLineBounds.Tight => TextLineBounds.Tight,
+                _ => TextLineBounds.Tight
+            },
+            FontFamily = ResolveFontFamily(labelDef.FontFamily, style)
+        };
+
+        if (labelDef.BindingSource != CardLabelBindingSource.LiteralText)
+        {
+            _boundLabels.Add((tb, labelDef));
+        }
+
+        return tb;
+    }
+
+    private static Brush ResolveLabelForegroundBrush(CardBrushDefinition brushDef)
+    {
+        var brush = ResolveBrush(brushDef);
+        if (brush is SolidColorBrush scb)
+        {
+            var grad = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(0, 1),
+                Opacity = scb.Opacity
+            };
+            grad.GradientStops.Add(new GradientStop { Color = scb.Color, Offset = 0.0 });
+            grad.GradientStops.Add(new GradientStop { Color = scb.Color, Offset = 1.0 });
+            return grad;
+        }
+
+        return brush;
+    }
+
+    private FrameworkElement BuildImageElement(CardImageElement imageDef, CardTheme style)
+    {
+        var img = new Image
+        {
+            Stretch = Enum.TryParse<Stretch>(imageDef.Stretch, true, out var stretch)
+                ? stretch
+                : Stretch.UniformToFill
+        };
+
+        if (!string.IsNullOrWhiteSpace(imageDef.AssetFileName) && !string.IsNullOrWhiteSpace(style.FolderPath))
+        {
+            string fullPath = Path.Combine(style.FolderPath, "Assets", imageDef.AssetFileName);
+            if (File.Exists(fullPath))
+            {
+                img.Source = App.Services.GetRequiredService<CardThemeResourcesService>().GetOrLoadImage(fullPath);
+            }
+        }
+
+        if (imageDef.CornerRadius.TopLeft > 0 ||
+            imageDef.CornerRadius.TopRight > 0 ||
+            imageDef.CornerRadius.BottomRight > 0 ||
+            imageDef.CornerRadius.BottomLeft > 0)
+        {
+            var imgBorder = new Border
+            {
+                CornerRadius = ToCornerRadius(imageDef.CornerRadius),
+                Child = img
+            };
+            ApplyRoundedClip(imgBorder, (float)imageDef.CornerRadius.TopLeft, imageDef.Width, imageDef.Height);
+            return imgBorder;
+        }
+
+        return img;
+    }
+
+    private FrameworkElement BuildIconElement(CardIconElement iconDef)
+    {
+        return new FontIcon
+        {
+            Glyph = string.IsNullOrWhiteSpace(iconDef.Glyph) ? "\uE734" : iconDef.Glyph,
+            FontSize = iconDef.FontSize > 0 ? iconDef.FontSize : 16,
+            Foreground = ResolveBrush(iconDef.Foreground)
+        };
+    }
+
+    private void ApplyCommonLayoutProperties(FrameworkElement element, CardElementDefinition def)
+    {
+        if (def.Width.HasValue && !double.IsNaN(def.Width.Value))
+        {
+            element.Width = def.Width.Value;
+        }
+
+        if (def.Height.HasValue && !double.IsNaN(def.Height.Value))
+        {
+            element.Height = def.Height.Value;
+        }
+
+        element.Margin = ToThickness(def.Margin);
+        element.HorizontalAlignment = ToHorizontalAlignment(def.HorizontalAlignment);
+        element.VerticalAlignment = ToVerticalAlignment(def.VerticalAlignment);
+        element.Opacity = Math.Clamp(def.Opacity, 0.0, 1.0);
+    }
+
+    private static string ResolveLabelText(CardLabelElement labelDef, ModCardViewModel? vm = null)
+    {
+        string fallback(string placeholder) =>
+            !string.IsNullOrWhiteSpace(labelDef.LiteralText) ? labelDef.LiteralText : placeholder;
+
+        return labelDef.BindingSource switch
+        {
+            CardLabelBindingSource.LiteralText => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label",
+            CardLabelBindingSource.ModName => !string.IsNullOrWhiteSpace(vm?.ModName) ? vm.ModName : fallback("Mod Name"),
+            CardLabelBindingSource.ModNameTruncated => !string.IsNullOrWhiteSpace(vm?.ModNameTruncated) ? vm.ModNameTruncated : fallback("Mod Name"),
+            CardLabelBindingSource.TargetDisplayName => !string.IsNullOrWhiteSpace(vm?.TargetDisplayName) ? vm.TargetDisplayName : fallback("Target"),
+            CardLabelBindingSource.Author => !string.IsNullOrWhiteSpace(vm?.Author) ? vm.Author : fallback("Author"),
+            CardLabelBindingSource.Namespace => !string.IsNullOrWhiteSpace(vm?.Namespace) ? vm.Namespace : fallback("Namespace"),
+            CardLabelBindingSource.Version => !string.IsNullOrWhiteSpace(vm?.Version) ? vm.Version : fallback("v1.0.0"),
+            _ => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label"
+        };
+    }
+
+    private void UpdateBindingValues(ModCardViewModel? vm)
+    {
+        UpdateConditionalElementsAndLabels(vm);
+
+        bool hasPreviewImages = vm?.HasPreviews ?? false;
+
+        if (_flipView != null)
+        {
+            _flipView.SetImages(vm?.PreviewImagePaths ?? []);
+            bool isFlipViewVisible = (_flipViewDef?.IsVisible ?? true) && hasPreviewImages;
+            var targetFlipVisibility = isFlipViewVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (_flipView.Visibility != targetFlipVisibility)
+            {
+                _flipView.Visibility = targetFlipVisibility;
+            }
+        }
+
         UpdatePreviewNavigationButtons();
+
+        if (_activeBorderElement != null)
+        {
+            bool isBorderVisible = _activeBorderDef?.IsVisible ?? true;
+            bool isEnabled = vm?.IsEnabled ?? true;
+            var targetActiveBorderVisibility = (isBorderVisible && isEnabled) ? Visibility.Visible : Visibility.Collapsed;
+            if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
+            {
+                _activeBorderElement.Visibility = targetActiveBorderVisibility;
+            }
+        }
+
+        if (_stackShadowLinks.Count > 0)
+        {
+            _needsShadowBoundsSync = true;
+        }
+    }
+
+    private void UpdateConditionalElementsAndLabels(ModCardViewModel? vm)
+    {
+        bool hasPreviewImages = vm?.HasPreviews ?? false;
+        bool hasTarget = vm?.HasTarget ?? true;
+        bool hasAuthor = vm?.HasAuthor ?? true;
+        bool hasVersion = vm?.HasVersion ?? true;
+        bool isEnabled = vm?.IsEnabled ?? true;
+        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
+
+        for (int i = 0; i < _conditionalElements.Count; i++)
+        {
+            var (element, def) = _conditionalElements[i];
+            if (!def.IsVisible)
+            {
+                if (element.Visibility != Visibility.Collapsed)
+                    element.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            bool shouldShow = def.VisibilityCondition switch
+            {
+                CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
+                CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+                CardVisibilityCondition.HasTarget => hasTarget,
+                CardVisibilityCondition.NoTarget => !hasTarget,
+                CardVisibilityCondition.HasAuthor => hasAuthor,
+                CardVisibilityCondition.NoAuthor => !hasAuthor,
+                CardVisibilityCondition.HasVersion => hasVersion,
+                CardVisibilityCondition.NoVersion => !hasVersion,
+                CardVisibilityCondition.IsEnabled => isEnabled,
+                CardVisibilityCondition.IsDisabled => !isEnabled,
+                CardVisibilityCondition.InBrowsePage => isInBrowsePage,
+                CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
+                _ => true
+            };
+
+            var targetVisibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
+            if (element.Visibility != targetVisibility)
+            {
+                element.Visibility = targetVisibility;
+            }
+        }
+
+        for (int i = 0; i < _boundLabels.Count; i++)
+        {
+            var (tb, def) = _boundLabels[i];
+            string text = ResolveLabelText(def, vm);
+            if (tb.Text != text)
+            {
+                tb.Text = text;
+            }
+        }
     }
 
     private void UpdatePreviewNavigationButtons()
     {
-        bool hasPrevious = PreviewFlipView.SelectedIndex > 0;
-        bool hasNext = PreviewFlipView.SelectedIndex >= 0 &&
-                       PreviewFlipView.SelectedIndex < PreviewFlipView.Count - 1;
-
-        PreviousButton.Visibility =
-            hasPrevious ? Visibility.Visible : Visibility.Collapsed;
-
-        NextButton.Visibility =
-            hasNext ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void ModCard_DataContextChanged(
-        FrameworkElement sender,
-        DataContextChangedEventArgs args)
-    {
-        SetupEnabledSubscription();
-
-        // Update state immediately for current DataContext value
-        UpdateVisualState();
-    }
-
-    private void SetupEnabledSubscription()
-    {
-        // Clean up previous subscription when DataContext changes or is recycled
-        _isEnabledSubscription?.Dispose();
-        _isEnabledSubscription = null;
-
-        if (ViewModel is not null)
+        if (IsPreview)
         {
-            // Subscribe to IsEnabled changes via ObserveProperty
-            _isEnabledSubscription = ViewModel
-                .ObserveProperty(x => x.IsEnabled)
-                .Subscribe(x => UpdateActivationState(x));
-        }
-    }
+            if (_prevButton != null)
+            {
+                bool isVisible = _prevButtonDef?.IsVisible ?? true;
+                var targetPrev = isVisible ? Visibility.Visible : Visibility.Collapsed;
+                if (_prevButton.Visibility != targetPrev)
+                    _prevButton.Visibility = targetPrev;
+            }
 
-    private void UpdateVisualState()
-    {
-        if (ViewModel is null) return;
-
-        // Direct UI configuration from presentation-ready ViewModel data
-        bool hasPreview = ViewModel.PreviewImagePaths.Count > 0;
-
-        PreviewFlipView.SetImages(ViewModel.PreviewImagePaths);
-
-        PreviewFlipView.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderLayer.Visibility = hasPreview ? Visibility.Collapsed : Visibility.Visible;
-
-        if (_cardStyleLoaded is false)
-        {
-            LoadCardStyle();
-            _cardStyleLoaded = true;
+            if (_nextButton != null)
+            {
+                bool isVisible = _nextButtonDef?.IsVisible ?? true;
+                var targetNext = isVisible ? Visibility.Visible : Visibility.Collapsed;
+                if (_nextButton.Visibility != targetNext)
+                    _nextButton.Visibility = targetNext;
+            }
+            return;
         }
 
-        OverlayLayer.DataContext = ViewModel;
-
-        UpdatePreviewNavigationButtons();
-    }
-
-    private void LoadCardStyle()
-    {
-        var style = ViewModel?.CardStyle;
-        if (style is null)
+        if (_flipView == null)
             return;
 
-        var styleService = App.Services.GetRequiredService<CardStyleService>();
+        bool hasPrevious = _flipView.SelectedIndex > 0;
+        bool hasNext = _flipView.SelectedIndex >= 0 &&
+                       _flipView.SelectedIndex < _flipView.Count - 1;
 
-        // 1. Load Dynamic Layers
-        OverlayLayer.Content = styleService.LoadLayer(style.OverlayPath, style);
-        PlaceholderLayer.Content = styleService.LoadLayer(style.PlaceholderPath, style);
+        if (_prevButton != null)
+        {
+            bool isVisible = (_prevButtonDef?.IsVisible ?? true) && hasPrevious;
+            var targetPrev = isVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (_prevButton.Visibility != targetPrev)
+                _prevButton.Visibility = targetPrev;
+        }
 
-        // 2. Set Outer & Container Sizes
-        CardRoot.Width = style.Manifest.CardWidth;
-        CardRoot.Height = style.Manifest.CardHeight;
-
-        double flipWidth = Math.Max(1, style.Manifest.CardWidth - (style.Manifest.CardBorderThickness * 2));
-        double flipHeight = Math.Max(1, style.Manifest.CardHeight - (style.Manifest.CardBorderThickness * 2));
-        PreviewFlipView.SetViewportSize(flipWidth, flipHeight);
-
-        ShadowRect.Visibility = style.Manifest.CardShadowEnabled
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        ShadowRect.Width = style.Manifest.CardWidth;
-        ShadowRect.Height = style.Manifest.CardHeight;
-
-        CardContainer.Width = style.Manifest.CardWidth;
-        CardContainer.Height = style.Manifest.CardHeight;
-
-        ActiveStateBorder.Width = style.Manifest.CardWidth;
-        ActiveStateBorder.Height = style.Manifest.CardHeight;
-
-        // Assign border brush from hex string "1e1e1e"
-        var borderBrush = style.Manifest.BorderBrushSolidColor.ToSolidColorBrush();
-        CardContainer.BorderBrush = borderBrush;
-
-        // 3. Apply Radii & Stroke Widths
-        CornerRadius outerRadius = new(style.Manifest.CardCornerRadius);
-        CornerRadius innerRadius = new(Math.Max(0, style.Manifest.CardCornerRadius - style.Manifest.CardBorderThickness));
-
-        CardContainer.CornerRadius = outerRadius;
-        CardContainer.BorderThickness = new Thickness(style.Manifest.CardBorderThickness);
-        InnerClippingBorder.CornerRadius = innerRadius;
-
-        ShadowRect.CornerRadius = outerRadius;
-
-        // 4. Update Shadow Depth Elevation
-        //if (!string.IsNullOrWhiteSpace(style.Manifest.CardShadowTranslation))
-        //{
-        //    var parts = style.Manifest.CardShadowTranslation.Split(',');
-        //    if (parts.Length == 3 &&
-        //        float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out float x) &&
-        //        float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out float y) &&
-        //        float.TryParse(parts[2], System.Globalization.CultureInfo.InvariantCulture, out float z))
-        //    {
-        //        ShadowRect.Translation = new System.Numerics.Vector3(x, y, z);
-        //    }
-        //}
-
-        //shadow.Receivers.Add(ShadowCastGrid);
-
-        // 5. Re-synchronize Composition Active Border Visual
-        SetupCompositionBrush();
+        if (_nextButton != null)
+        {
+            bool isVisible = (_nextButtonDef?.IsVisible ?? true) && hasNext;
+            var targetNext = isVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (_nextButton.Visibility != targetNext)
+                _nextButton.Visibility = targetNext;
+        }
     }
+
+    private static FontFamily ResolveFontFamily(string fontFamilyName, CardTheme style)
+    {
+        if (string.IsNullOrWhiteSpace(fontFamilyName))
+            return new FontFamily("Segoe UI");
+        if (style.Fonts.TryGetValue(fontFamilyName, out string? fontPath) &&
+            !string.IsNullOrWhiteSpace(fontPath) &&
+            File.Exists(fontPath))
+        {
+            try
+            {
+                var resourcesService = App.Services.GetRequiredService<CardThemeResourcesService>();
+                return resourcesService.GetOrLoadFont(fontPath);
+            }
+            catch
+            {
+                // Fallback to system font
+            }
+        }
+
+        return new FontFamily(fontFamilyName);
+    }
+
+    private static Brush ResolveBrush(CardBrushDefinition brushDef)
+    {
+        switch (brushDef.Type)
+        {
+            case CardBrushType.None:
+                return new SolidColorBrush(Colors.Transparent);
+
+            case CardBrushType.SolidColor:
+            {
+                var brush = brushDef.SolidColorHex.ToSolidColorBrush("#00000000");
+                brush.Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0);
+                return brush;
+            }
+
+            case CardBrushType.LinearGradient:
+            {
+                var grad = new LinearGradientBrush
+                {
+                    StartPoint = new Point(brushDef.StartX, brushDef.StartY),
+                    EndPoint = new Point(brushDef.EndX, brushDef.EndY),
+                    Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
+                };
+                foreach (var stop in brushDef.GradientStops)
+                {
+                    var solid = stop.ColorHex.ToSolidColorBrush("#FFFFFF");
+                    grad.GradientStops.Add(new GradientStop
+                    {
+                        Color = solid.Color,
+                        Offset = stop.Offset
+                    });
+                }
+
+                return grad;
+            }
+
+            case CardBrushType.ThemeResource:
+            {
+                string? resourceKey = brushDef.ThemeKey switch
+                {
+                    CardThemeBrushKey.CardBackgroundDefault => "CardBackgroundFillColorDefaultBrush",
+                    CardThemeBrushKey.CardBackgroundSecondary => "CardBackgroundFillColorSecondaryBrush",
+                    CardThemeBrushKey.LayerFillDefault => "LayerFillColorDefaultBrush",
+                    CardThemeBrushKey.CardStrokeDefault => "CardStrokeColorDefaultBrush",
+                    CardThemeBrushKey.DividerStrokeDefault => "DividerStrokeColorDefaultBrush",
+                    CardThemeBrushKey.TextPrimary => "TextFillColorPrimaryBrush",
+                    CardThemeBrushKey.TextSecondary => "TextFillColorSecondaryBrush",
+                    CardThemeBrushKey.TextDisabled => "TextFillColorDisabledBrush",
+                    CardThemeBrushKey.AccentFillDefault => "AccentFillColorDefaultBrush",
+                    CardThemeBrushKey.SolidBackgroundBase => "SolidBackgroundFillColorBaseBrush",
+                    _ => null
+                };
+                if (resourceKey != null &&
+                    Application.Current.Resources.TryGetValue(resourceKey, out object? res) &&
+                    res is Brush themeBrush)
+                {
+                    return themeBrush;
+                }
+
+                return new SolidColorBrush(Colors.Transparent);
+            }
+
+            case CardBrushType.DiagonalStripes:
+            {
+                double spacing = Math.Clamp(brushDef.PatternStripeSpacing, 2.0, 100.0);
+                Color bgColor = brushDef.PatternBackgroundColorHex.ToSolidColorBrush("#1B1B1B").Color;
+                Color stripeColor = brushDef.PatternStripeColorHex.ToSolidColorBrush("#222222").Color;
+                var stripeBitmap = App.Services.GetRequiredService<CardThemeResourcesService>()
+                    .GetOrCreateStripeBitmap(spacing, bgColor, stripeColor);
+                return new ImageBrush
+                {
+                    ImageSource = stripeBitmap,
+                    Stretch = Stretch.None,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Top,
+                    Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
+                };
+            }
+            default:
+                return new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private void SetupActiveBorderComposition(
+        Border targetBorder,
+        float strokeThickness,
+        float cornerRadius)
+    {
+        if (strokeThickness <= 0)
+            return;
+        try
+        {
+            var syncService = App.Services.GetRequiredService<ModCardAnimationSyncService>();
+            var compositor = syncService.Compositor;
+
+            var borderElementVisual = ElementCompositionPreview.GetElementVisual(targetBorder);
+
+            Color dimColor = Color.FromArgb(255, 0x8F, 0xBB, 0x00);
+            Color brightColor = Color.FromArgb(255, 0xF9, 0xDA, 0x00);
+
+            var colorBrush = compositor.CreateColorBrush();
+            colorBrush.Color = dimColor;
+            _compColorBrush = colorBrush;
+
+            var colorAnimation = compositor.CreateExpressionAnimation("ColorLerp(brightColor, dimColor, shared.Progress)");
+            colorAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
+            colorAnimation.SetColorParameter("brightColor", brightColor);
+            colorAnimation.SetColorParameter("dimColor", dimColor);
+            colorBrush.StartAnimation("Color", colorAnimation);
+            _colorAnimation = colorAnimation;
+
+            borderElementVisual.Clip = null;
+
+            float borderW = !double.IsNaN(targetBorder.Width) && targetBorder.Width > 0 ? (float)targetBorder.Width : 250f;
+            float borderH = !double.IsNaN(targetBorder.Height) && targetBorder.Height > 0 ? (float)targetBorder.Height : 400f;
+
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
+            geometry.Offset = new Vector2(strokeThickness / 2f, strokeThickness / 2f);
+            geometry.Size = new Vector2(Math.Max(0f, borderW - strokeThickness), Math.Max(0f, borderH - strokeThickness));
+
+            var shape = compositor.CreateSpriteShape(geometry);
+            shape.StrokeBrush = colorBrush;
+            shape.StrokeThickness = strokeThickness;
+
+            var shapeVisual = compositor.CreateShapeVisual();
+            shapeVisual.Opacity = 1.0f;
+            shapeVisual.Size = new Vector2(borderW, borderH);
+            shapeVisual.Shapes.Add(shape);
+            _borderVisual = shapeVisual;
+            _activeBorderElement = targetBorder;
+
+            ElementCompositionPreview.SetElementChildVisual(targetBorder, shapeVisual);
+        }
+        catch
+        {
+            // Ignore composition initialization issues when detached
+        }
+    }
+
+    private static void ApplyRoundedClip(UIElement element, float cornerRadius, double? width = null, double? height = null)
+    {
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+            if (cornerRadius <= 0)
+            {
+                visual.Clip = null;
+                return;
+            }
+
+            var compositor = visual.Compositor;
+
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
+
+            if (width.HasValue && height.HasValue && width.Value > 0 && height.Value > 0)
+            {
+                geometry.Size = new Vector2((float)width.Value, (float)height.Value);
+                visual.Clip = compositor.CreateGeometricClip(geometry);
+            }
+            else if (element is FrameworkElement fe)
+            {
+                fe.SizeChanged += (s, e) =>
+                {
+                    if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+                    {
+                        geometry.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+                        visual.Clip = compositor.CreateGeometricClip(geometry);
+                    }
+                };
+                if (fe.ActualWidth > 0 && fe.ActualHeight > 0)
+                {
+                    geometry.Size = new Vector2((float)fe.ActualWidth, (float)fe.ActualHeight);
+                    visual.Clip = compositor.CreateGeometricClip(geometry);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore composition initialization issues when detached
+        }
+    }
+
+    private static Thickness ToThickness(CardSpacingThickness t) => new(t.Left, t.Top, t.Right, t.Bottom);
+    private static CornerRadius ToCornerRadius(CardCornerRadius r) => new(r.TopLeft, r.TopRight, r.BottomRight, r.BottomLeft);
+
+    private static HorizontalAlignment ToHorizontalAlignment(CardHorizontalAlignment a) => a switch
+    {
+        CardHorizontalAlignment.Left => HorizontalAlignment.Left,
+        CardHorizontalAlignment.Center => HorizontalAlignment.Center,
+        CardHorizontalAlignment.Right => HorizontalAlignment.Right,
+        _ => HorizontalAlignment.Stretch
+    };
+
+    private static VerticalAlignment ToVerticalAlignment(CardVerticalAlignment a) => a switch
+    {
+        CardVerticalAlignment.Top => VerticalAlignment.Top,
+        CardVerticalAlignment.Center => VerticalAlignment.Center,
+        CardVerticalAlignment.Bottom => VerticalAlignment.Bottom,
+        _ => VerticalAlignment.Stretch
+    };
 
     // ==========================================
     // USER INPUT / INTERACTION
     // ==========================================
     private async void CardRoot_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (ViewModel is null) return;
+        var vm = ViewModel;
+        if (vm is null) return;
+
+        // If pointer press originated from an interactive button (e.g. Prev/Next button), don't toggle mod
+        if (e.OriginalSource is DependencyObject dep)
+        {
+            var current = dep;
+            while (current != null && current != CardRoot)
+            {
+                if (current is Button)
+                    return;
+                current = VisualTreeHelper.GetParent(current);
+            }
+        }
 
         // Check for left click to toggle the mod
         if (e.GetCurrentPoint(CardRoot).Properties.IsLeftButtonPressed)
@@ -322,7 +1242,7 @@ public sealed partial class ModCard : UserControl
             try
             {
                 // Route the command cleanly straight down into the ViewModel gateway
-                await ViewModel.ToggleModStateAsync();
+                await vm.ToggleModStateAsync();
             }
             finally
             {
@@ -357,7 +1277,7 @@ public sealed partial class ModCard : UserControl
             }
         };
 
-        bool hasPreviews = ViewModel!.PreviewImagePaths.Count > 0;
+        bool hasPreviews = ViewModel != null && ViewModel.PreviewImagePaths.Count > 0;
 
         if (!hasPreviews)
         {
@@ -405,13 +1325,16 @@ public sealed partial class ModCard : UserControl
 
     private async void PastePreview_Click(object sender, RoutedEventArgs e)
     {
-        string? imagePath = await GetClipboardImagePathAsync();
+        var vm = ViewModel;
+        if (vm is null)
+            return;
 
+        string? imagePath = await GetClipboardImagePathAsync();
         if (imagePath is null)
             return;
 
-        Result result = await ViewModel!.InsertPreviewImageAsync(
-            ViewModel.PreviewImagePaths.Count,
+        Result result = await vm.InsertPreviewImageAsync(
+            vm.PreviewImagePaths.Count,
             imagePath);
 
         if (!result.IsSuccess)
@@ -420,56 +1343,60 @@ public sealed partial class ModCard : UserControl
             return;
         }
 
-        UpdateVisualState();
+        UpdateBindingValues(vm);
     }
 
     private async void DeleteCurrentPreview_Click(object sender, RoutedEventArgs e)
     {
+        if (ViewModel is null || _flipView is null) return;
+
         await ExecuteCurrentPreviewOperation(
-            ViewModel!.DeletePreviewImageAsync,
-            PreviewFlipView.RemoveCurrent);
+            ViewModel.DeletePreviewImageAsync,
+            _flipView.RemoveCurrent);
     }
 
     private async void PasteAndReplacePreview_Click(object sender, RoutedEventArgs e)
     {
-        string? imagePath = await GetClipboardImagePathAsync();
+        if (ViewModel is null || _flipView is null) return;
 
+        string? imagePath = await GetClipboardImagePathAsync();
         if (imagePath is null)
             return;
 
         await ExecuteCurrentPreviewOperation(
-            index => ViewModel!.ReplacePreviewImageAsync(index, imagePath),
-            () => PreviewFlipView.ReplaceCurrent(imagePath));
+            index => ViewModel.ReplacePreviewImageAsync(index, imagePath),
+            () => _flipView.ReplaceCurrent(imagePath));
     }
 
     private async void PasteBeforePreview_Click(object sender, RoutedEventArgs e)
     {
-        string? imagePath = await GetClipboardImagePathAsync();
+        if (ViewModel is null || _flipView is null) return;
 
+        string? imagePath = await GetClipboardImagePathAsync();
         if (imagePath is null)
             return;
 
         await ExecuteCurrentPreviewOperation(
-            index => ViewModel!.InsertPreviewImageAsync(index, imagePath),
-            () => PreviewFlipView.InsertBeforeCurrent(imagePath));
+            index => ViewModel.InsertPreviewImageAsync(index, imagePath),
+            () => _flipView.InsertBeforeCurrent(imagePath));
     }
 
     private async void PasteAfterPreview_Click(object sender, RoutedEventArgs e)
     {
-        string? imagePath = await GetClipboardImagePathAsync();
+        if (ViewModel is null || _flipView is null) return;
 
+        string? imagePath = await GetClipboardImagePathAsync();
         if (imagePath is null)
             return;
 
         await ExecuteCurrentPreviewOperation(
-            index => ViewModel!.InsertPreviewImageAsync(index + 1, imagePath),
-            () => PreviewFlipView.InsertAfterCurrent(imagePath));
+            index => ViewModel.InsertPreviewImageAsync(index + 1, imagePath),
+            () => _flipView.InsertAfterCurrent(imagePath));
     }
 
     private async Task<string?> GetClipboardImagePathAsync()
     {
         var clipboardResult = await ClipboardImageResolver.GetImagePathAsync();
-
         if (!clipboardResult.IsSuccess)
         {
             await ShowPreviewImageErrorDialog(clipboardResult.ErrorMessage!);
@@ -483,28 +1410,39 @@ public sealed partial class ModCard : UserControl
         Func<int, Task<Result>> operation,
         Action onSuccess)
     {
-        if (ViewModel is null)
+        var vm = ViewModel;
+        if (vm is null || _flipView is null)
             return;
 
-        int index = PreviewFlipView.SelectedIndex;
-
+        int index = _flipView.SelectedIndex;
         if (index < 0)
             return;
 
-        Result result = await operation(index);
-
-        if (!result.IsSuccess)
+        try
         {
-            await ShowPreviewImageErrorDialog(result.ErrorMessage!);
-            return;
-        }
+            _isPerformingPreviewOperation = true;
+            Result result = await operation(index);
+            if (!result.IsSuccess)
+            {
+                await ShowPreviewImageErrorDialog(result.ErrorMessage!);
+                return;
+            }
 
-        onSuccess();
+            onSuccess();
+            UpdateConditionalElementsAndLabels(vm);
+            UpdatePreviewNavigationButtons();
+
+            if (vm.PreviewImagePaths.Count == 0)
+            {
+                _flipView.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally
+        {
+            _isPerformingPreviewOperation = false;
+        }
     }
 
-    // ==========================================
-    // HELPERS
-    // ==========================================
     private async Task ShowPreviewImageErrorDialog(string message)
     {
         ContentDialog dialog = new()
@@ -516,82 +1454,5 @@ public sealed partial class ModCard : UserControl
         };
 
         await dialog.ShowAsync();
-    }
-
-    private void PreviousButton_Click(object sender, RoutedEventArgs e)
-    {
-        PreviewFlipView.Previous();
-    }
-
-    private void NextButton_Click(object sender, RoutedEventArgs e)
-    {
-        PreviewFlipView.Next();
-    }
-
-    private void ShadowRect_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (shadow != null && ShadowCastGrid != null)
-        {
-            // Registers the parent container as the surface receiving the shadow cast
-            shadow.Receivers.Add(ShadowCastGrid);
-        }
-    }
-}
-
-public static class ColorExtensions
-{
-    public static SolidColorBrush ToSolidColorBrush(this string? hex, string fallbackHex = "#1E1E1E")
-    {
-        return new SolidColorBrush(ParseHexColor(hex) ?? ParseHexColor(fallbackHex) ?? Colors.Transparent);
-    }
-
-    public static Color ToColor(this string? hex, Color fallback)
-    {
-        return ParseHexColor(hex) ?? fallback;
-    }
-
-    private static Color? ParseHexColor(string? hex)
-    {
-        if (string.IsNullOrWhiteSpace(hex))
-            return null;
-
-        // Strip braces, spaces, and hash characters (e.g. "{#FF1E1E1E}" -> "FF1E1E1E")
-        hex = hex.Replace("{", "")
-                 .Replace("}", "")
-                 .Replace("#", "")
-                 .Trim();
-
-        // ARGB (8 characters: e.g., "FF1E1E1E")
-        if (hex.Length == 8 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
-        {
-            return Color.FromArgb(
-                (byte)((argb >> 24) & 0xFF),
-                (byte)((argb >> 16) & 0xFF),
-                (byte)((argb >> 8) & 0xFF),
-                (byte)(argb & 0xFF)
-            );
-        }
-
-        // RGB (6 characters: e.g., "1E1E1E")
-        if (hex.Length == 6 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
-        {
-            return Color.FromArgb(
-                255,
-                (byte)((rgb >> 16) & 0xFF),
-                (byte)((rgb >> 8) & 0xFF),
-                (byte)(rgb & 0xFF)
-            );
-        }
-
-        // RGB (3 characters: e.g., "FFF" -> "FFFFFF")
-        if (hex.Length == 3 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb3))
-        {
-            byte r = (byte)(((rgb3 >> 8) & 0xF) * 0x11);
-            byte g = (byte)(((rgb3 >> 4) & 0xF) * 0x11);
-            byte b = (byte)((rgb3 & 0xF) * 0x11);
-            return Color.FromArgb(255, r, g, b);
-        }
-
-        return null;
     }
 }

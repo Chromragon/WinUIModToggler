@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace WinUIModToggler.AppRuntime.Models;
 
-public sealed class CardStyle2
+public sealed class CardTheme
 {
     public string Id { get; set; } = "default";
     public string DisplayName { get; set; } = "Default";

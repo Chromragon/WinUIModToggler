@@ -86,17 +86,11 @@ public sealed partial class BrowsePage : Page
             new KeyEventHandler(SectionSearchBox_KeyDown),
             true);
 
-        // Observe CurrentCardStyle and CurrentCardStyle2 on the ViewModel
+        // Observe CurrentCardTheme on the ViewModel
         ViewModel
-            .ObserveProperty(x => x.CurrentCardStyle)
+            .ObserveProperty(x => x.CurrentCardTheme)
             .Where(style => style is not null)
-            .Subscribe(ApplyCardStyleToLayout)
-            .DisposeWith(_disposables);
-
-        ViewModel
-            .ObserveProperty(x => x.CurrentCardStyle2)
-            .Where(style => style is not null)
-            .Subscribe(ApplyCardStyle2ToLayout)
+            .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
         ViewModel.BrowseContentRefreshed
@@ -173,45 +167,7 @@ public sealed partial class BrowsePage : Page
         _sectionTrackingDisposables?.Dispose();
     }
 
-    private void ApplyCardStyleToLayout(CardStyle style)
-    {
-        var manifest = style.Manifest;
-
-        // 1. Update internal Grid Layout specs used for scroll & index math
-        _gridLayout = new BrowseGridLayout(
-            ItemWidth: manifest.CardWidth,
-            ItemHeight: manifest.CardHeight,
-            HorizontalSpacing: manifest.CardGridColumnSpacing,
-            VerticalSpacing: manifest.CardGridRowSpacing,
-            TopMargin: manifest.CardGridRowSpacing);
-
-        ModsRepeater.Margin = new Thickness(manifest.CardGridRowSpacing);
-
-        // 2. Update ItemsRepeater's UniformGridLayout
-        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
-        {
-            gridLayout.MinItemWidth = manifest.CardWidth;
-            gridLayout.MinItemHeight = manifest.CardHeight;
-            gridLayout.MinColumnSpacing = manifest.CardGridColumnSpacing;
-            gridLayout.MinRowSpacing = manifest.CardGridRowSpacing;
-
-            if (Enum.TryParse<UniformGridLayoutItemsJustification>(
-                    manifest.CardGridItemsJustification,
-                    ignoreCase: true,
-                    out var justification))
-            {
-                gridLayout.ItemsJustification = justification;
-            }
-            else
-            {
-                gridLayout.ItemsJustification = UniformGridLayoutItemsJustification.Start;
-            }
-        }
-
-        UpdateSectionTracking();
-    }
-
-    private void ApplyCardStyle2ToLayout(CardStyle2 style)
+    private void ApplyCardThemeToLayout(CardTheme style)
     {
         double width = style.Root.Width ?? 250;
         double height = style.Root.Height ?? 400;

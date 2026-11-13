@@ -4,65 +4,33 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     mc:Ignorable="d">
 
     <Grid
         x:Name="CardRoot"
         PointerPressed="CardRoot_PointerPressed"
         RightTapped="Card_RightTapped">
-
-        <Grid x:Name="ShadowCastGrid"/>
+        <Grid x:Name="ShadowCastGrid" />
 
         <!-- 1. SHADOW ELEMENT -->
-        <Border 
-            x:Name="ShadowRect">
+        <Border
+            x:Name="ShadowRect"
+            Visibility="Collapsed">
             <Border.Shadow>
-                <ThemeShadow x:Name="shadow"/>
+                <ThemeShadow x:Name="shadow" />
             </Border.Shadow>
         </Border>
 
+        <Grid x:Name="StackShadowHost" IsHitTestVisible="False" />
+
         <!-- 2. CARD CONTENT CONTAINER -->
-        <Grid
-            x:Name="CardContainer">
+        <Border x:Name="CardContainer">
             <Border x:Name="InnerClippingBorder">
-                <Grid>
-                    <commonControls:CustomFlipView x:Name="PreviewFlipView" />
-
-                    <ContentPresenter 
-                        x:Name="PlaceholderLayer"
-                        Visibility="Collapsed" />
-
-                    <ContentPresenter x:Name="OverlayLayer" />
-                </Grid>
+                <Grid x:Name="ContentRootGrid" />
             </Border>
-        </Grid>
+        </Border>
 
-        <!-- 3. NAVIGATION BUTTONS -->
-        <Button
-            x:Name="PreviousButton"
-            Style="{StaticResource FlipViewNavButtonStyle}"
-            HorizontalAlignment="Left"
-            Margin="4,0,0,0"
-            IsTabStop="False"
-            Click="PreviousButton_Click">
-            <FontIcon Glyph="&#xEDD9;" FontSize="8" />
-        </Button>
-
-        <Button
-            x:Name="NextButton"
-            Style="{StaticResource FlipViewNavButtonStyle}"
-            HorizontalAlignment="Right"
-            Margin="0,0,4,0"
-            IsTabStop="False"
-            Click="NextButton_Click">
-            <FontIcon Glyph="&#xEDDA;" FontSize="8" />
-        </Button>
-
-        <!-- 4. ACTIVE BREATHING BORDER ANCHOR -->
-        <Border
-            x:Name="ActiveStateBorder"
-            Visibility="Collapsed"
-            IsHitTestVisible="False" />
+        <!-- 3. OVERLAY ROOT -->
+        <Grid x:Name="OverlayRootGrid" IsHitTestVisible="False" />
     </Grid>
 </UserControl>

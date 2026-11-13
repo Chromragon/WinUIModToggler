@@ -14,22 +14,17 @@ public sealed partial class ModCardViewModel : ObservableObject
     public ResolvedMod Model { get; }
 
     [ObservableProperty]
-    public partial CardStyle CardStyle { get; set; }
-
-    [ObservableProperty]
-    public partial CardStyle2? CardStyle2 { get; set; }
+    public partial CardTheme? CardTheme { get; set; }
 
     public ModCardViewModel(
         ResolvedMod model,
         AppRuntimeContext runtime,
-        CardStyle cardStyle,
         Func<ModCardViewModel, Task>? onToggleRequested = null,
-        CardStyle2? cardStyle2 = null)
+        CardTheme? cardTheme = null)
     {
         Model = model;
         _runtime = runtime;
-        CardStyle = cardStyle;
-        CardStyle2 = cardStyle2;
+        CardTheme = cardTheme;
         _onToggleRequested = onToggleRequested;
 
         IsDisabled = model.Mod.IsDisabled;
@@ -137,7 +132,7 @@ public sealed partial class ModCardViewModel : ObservableObject
         return $"{truncated}…";
     }
 
-    public static ModCardViewModel CreatePreviewSample(CardStyle2? cardStyle2 = null, AppRuntimeContext? runtime = null)
+    public static ModCardViewModel CreatePreviewSample(CardTheme? cardTheme = null, AppRuntimeContext? runtime = null)
     {
         runtime ??= new AppRuntimeContext();
         var parsedMod = new ParsedMod
@@ -161,9 +156,8 @@ public sealed partial class ModCardViewModel : ObservableObject
         return new ModCardViewModel(
             resolvedMod,
             runtime,
-            cardStyle: CardStyle.CreateEmpty(),
             onToggleRequested: null,
-            cardStyle2: cardStyle2
+            cardTheme: cardTheme
         )
         {
             IsPreviewSample = true

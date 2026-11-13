@@ -196,8 +196,8 @@
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
                     <toolkitControls:SettingsCard
-                        Header="Card Visual Style"
-                        Description="Select a customized display skin variant for this game workspace"
+                        Header="Card Theme"
+                        Description="Select a customized card theme for this game workspace"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
                         <ComboBox Width="200" SelectedIndex="0">
                             <ComboBoxItem Content="Default Minimalist"/>

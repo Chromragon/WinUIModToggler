@@ -3,21 +3,21 @@ using WinUIModToggler.AppRuntime.Models;
 namespace WinUIModToggler.AppRuntime.Utilities;
 
 /// <summary>
-/// Resolves effective layout dimensions for elements inside a <see cref="CardStyle2"/> tree.
+/// Resolves effective layout dimensions for elements inside a <see cref="CardTheme"/> tree.
 /// </summary>
-public static class CardStyle2LayoutHelper
+public static class CardThemeLayoutHelper
 {
     public const double DefaultCardWidth = 250.0;
     public const double DefaultCardHeight = 400.0;
 
     /// <summary>
     /// Computes the effective width and height of the <see cref="CardElementType.FlipView"/>
-    /// slot in the specified card style by resolving explicit bounds or subtracting ancestor
+    /// slot in the specified card theme by resolving explicit bounds or subtracting ancestor
     /// borders, padding, and margins along stretched axes.
     /// </summary>
-    public static (double Width, double Height) ResolveFlipViewDimensions(CardStyle2? style)
+    public static (double Width, double Height) ResolveFlipViewDimensions(CardTheme? theme)
     {
-        if (style?.Root is not { } root)
+        if (theme?.Root is not { } root)
             return (DefaultCardWidth, DefaultCardHeight);
 
         double rootWidth = IsPositive(root.Width) ? root.Width!.Value : DefaultCardWidth;

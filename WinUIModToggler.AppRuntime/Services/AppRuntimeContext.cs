@@ -22,6 +22,7 @@ public sealed class AppRuntimeContext
     private readonly BehaviorSubject<bool> _isModifyingFiles = new(false);
     private readonly BehaviorSubject<GameProfile?> _selectedGameProfile = new(null);
     private readonly BehaviorSubject<List<GameProfile>> _gameProfiles = new([]);
+    private readonly BehaviorSubject<List<CardTheme>> _cardThemes = new([]);
     private readonly IObservable<List<GameProfile>> _enabledGameProfiles;
     private readonly BehaviorSubject<ObservableCollection<ParsedMod>> _parsedMods = new([]);
     private readonly BehaviorSubject<ObservableCollection<UnresolvedMod>> _unresolvedMods = new([]);
@@ -38,6 +39,7 @@ public sealed class AppRuntimeContext
     public IObservable<GameProfile?> SelectedGameProfile => _selectedGameProfile;
     public GameProfile? CurrentGameProfile => _selectedGameProfile.Value;
     public IObservable<List<GameProfile>> GameProfiles => _gameProfiles;
+    public IObservable<List<CardTheme>> CardThemes => _cardThemes;
     public IObservable<List<GameProfile>> EnabledGameProfiles =>
     _enabledGameProfiles;
     public IObservable<ObservableCollection<ParsedMod>> ParsedMods => _parsedMods;
@@ -52,71 +54,141 @@ public sealed class AppRuntimeContext
         return _gameProfiles.Value;
     }
 
-    public IReadOnlyDictionary<string, CardStyle> GetCardStyles() => CardStylesLoader.Load();
+    private IReadOnlyDictionary<string, CardTheme>? _cardThemesCache;
 
-    private IReadOnlyDictionary<string, CardStyle2>? _cardStyles2Cache;
+    public IReadOnlyDictionary<string, CardTheme> GetCardThemes() => _cardThemesCache ??= CardThemeStorage.LoadAll();
 
-    public IReadOnlyDictionary<string, CardStyle2> GetCardStyles2() => _cardStyles2Cache ??= CardStyle2Storage.LoadAll();
+    public void InvalidateCardThemesCache() => _cardThemesCache = null;
 
-    public void InvalidateCardStyles2Cache() => _cardStyles2Cache = null;
-
-    public CardStyle2 LoadDefaultCardStyle2()
+    private void PublishCardThemes()
     {
-        var styles = GetCardStyles2();
-        if (styles.TryGetValue("default", out var defaultStyle))
-            return defaultStyle;
+        _cardThemes.OnNext(GetCardThemes().Values.ToList());
+    }
 
-        if (styles.Values.FirstOrDefault() is { } first)
+    public CardTheme LoadDefaultCardTheme()
+    {
+        var themes = GetCardThemes();
+        if (themes.TryGetValue("default", out var defaultTheme))
+            return defaultTheme;
+
+        if (themes.Values.FirstOrDefault() is { } first)
             return first;
 
-        return CardStyle2Storage.LoadDefaultOrFirst();
+        return CardThemeStorage.LoadDefaultOrFirst();
     }
 
-    public CardStyle2 GetCurrentCardStyle2()
+    public CardTheme GetCurrentCardTheme()
     {
         var profile = CurrentGameProfile;
-        var styleId = profile?.Settings.SelectedCardStyle2Id;
-        var styles = GetCardStyles2();
-        if (!string.IsNullOrWhiteSpace(styleId) && styles.TryGetValue(styleId, out var style))
+        var themeId = profile?.Settings.SelectedCardThemeId;
+        var themes = GetCardThemes();
+        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var theme))
         {
-            return style;
+            return theme;
         }
 
-        return LoadDefaultCardStyle2();
+        return LoadDefaultCardTheme();
     }
 
-    public void SaveCardStyle2(CardStyle2 style)
+    public void SaveCardTheme(CardTheme theme)
     {
-        CardStyle2Storage.Save(style);
-        InvalidateCardStyles2Cache();
+        CardThemeStorage.Save(theme);
+        InvalidateCardThemesCache();
+        PublishCardThemes();
     }
 
-    public void ImportCardStyle2Asset(CardStyle2 style, string sourceFilePath)
+    public CardTheme CreateCardTheme(string displayName)
     {
-        if (string.IsNullOrWhiteSpace(style.FolderPath) || !File.Exists(sourceFilePath))
+        var cleanedName = displayName.Trim();
+        var existingThemes = GetCardThemes();
+
+        var themeId = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedId => !existingThemes.ContainsKey(proposedId));
+
+        var folderPath = BuildUniqueDirectoryPath(AppEnvironmentService.CardThemesFolderPath, cleanedName, "New Card Theme");
+        var theme = CardThemeStorage.CreateDefaultTheme(folderPath);
+        theme.Id = themeId;
+        theme.DisplayName = cleanedName;
+
+        CardThemeStorage.EnsureDefaultAssets(folderPath);
+        CardThemeStorage.Save(theme);
+        InvalidateCardThemesCache();
+        PublishCardThemes();
+
+        return theme;
+    }
+
+    public void RenameCardTheme(string themeId, string newDisplayName)
+    {
+        var themes = GetCardThemes();
+        if (!themes.TryGetValue(themeId, out var theme))
             return;
 
-        string assetsDir = Path.Combine(style.FolderPath, "Assets");
+        theme.DisplayName = newDisplayName.Trim();
+        SaveCardTheme(theme);
+    }
+
+    public void DeleteCardTheme(string themeId)
+    {
+        if (string.Equals(themeId, "default", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var themes = GetCardThemes();
+        if (!themes.TryGetValue(themeId, out var theme))
+            return;
+
+        if (!string.IsNullOrWhiteSpace(theme.FolderPath) && Directory.Exists(theme.FolderPath))
+        {
+            DeleteDirectoryWithRetry(theme.FolderPath);
+        }
+
+        bool profilesModified = false;
+        foreach (var profile in _gameProfiles.Value)
+        {
+            if (string.Equals(profile.Settings.SelectedCardThemeId, themeId, StringComparison.OrdinalIgnoreCase))
+            {
+                profile.Settings.SelectedCardThemeId = "default";
+                SaveProfileToDisk(profile);
+                profilesModified = true;
+            }
+        }
+
+        InvalidateCardThemesCache();
+        PublishCardThemes();
+
+        if (profilesModified)
+        {
+            _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+        }
+    }
+
+    public void ImportCardThemeAsset(CardTheme theme, string sourceFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(theme.FolderPath) || !File.Exists(sourceFilePath))
+            return;
+
+        string assetsDir = Path.Combine(theme.FolderPath, "Assets");
         Directory.CreateDirectory(assetsDir);
 
         string destPath = Path.Combine(assetsDir, Path.GetFileName(sourceFilePath));
         File.Copy(sourceFilePath, destPath, overwrite: true);
-        CardStyle2Storage.RefreshAssetsMetadata(style);
-        InvalidateCardStyles2Cache();
+        CardThemeStorage.RefreshAssetsMetadata(theme);
+        InvalidateCardThemesCache();
     }
 
-    public void DeleteCardStyle2Asset(CardStyle2 style, string fileName)
+    public void DeleteCardThemeAsset(CardTheme theme, string fileName)
     {
-        if (string.IsNullOrWhiteSpace(style.FolderPath) || string.IsNullOrWhiteSpace(fileName))
+        if (string.IsNullOrWhiteSpace(theme.FolderPath) || string.IsNullOrWhiteSpace(fileName))
             return;
 
-        string filePath = Path.Combine(style.FolderPath, "Assets", fileName);
+        string filePath = Path.Combine(theme.FolderPath, "Assets", fileName);
         if (File.Exists(filePath))
         {
             File.Delete(filePath);
         }
-        CardStyle2Storage.RefreshAssetsMetadata(style);
-        InvalidateCardStyles2Cache();
+        CardThemeStorage.RefreshAssetsMetadata(theme);
+        InvalidateCardThemesCache();
     }
 
     public GameProfile CreateGameProfile(string displayName)
@@ -130,14 +202,7 @@ public sealed class AppRuntimeContext
                 string.Equals(p.Settings.ProfileId, proposedId, StringComparison.OrdinalIgnoreCase)));
 
         // 2. Generate safe folder name
-        var safeFolderName = ToSafeFolderName(cleanedName);
-        var baseFolderPath = Path.Combine(UserWorkspaceStorage.GamesFolderPath, safeFolderName);
-        var profileFolderPath = baseFolderPath;
-        int folderCounter = 1;
-        while (Directory.Exists(profileFolderPath))
-        {
-            profileFolderPath = $"{baseFolderPath}_{folderCounter++}";
-        }
+        var profileFolderPath = BuildUniqueDirectoryPath(UserWorkspaceStorage.GamesFolderPath, cleanedName, "New Game Profile");
 
         Directory.CreateDirectory(profileFolderPath);
         Directory.CreateDirectory(Path.Combine(profileFolderPath, "Assets"));
@@ -150,7 +215,7 @@ public sealed class AppRuntimeContext
             DisabledFolderPrefix = "DISABLED ",
             ModsFolderPath = string.Empty,
             IsProfileEnabled = false,
-            SelectedCardStyleId = "zzz-basic",
+            SelectedCardThemeId = "default",
             PrimaryNamespaceRoutingKeyword = string.Empty
         };
 
@@ -214,14 +279,7 @@ public sealed class AppRuntimeContext
         var existingProfileIds = _gameProfiles.Value.Select(p => p.Settings.ProfileId).ToList();
 
         var peekedSettings = GameProfilePackage.PeekSettings(packageFilePath);
-        var safeFolderName = ToSafeFolderName(peekedSettings.DisplayName);
-        var baseFolderPath = Path.Combine(UserWorkspaceStorage.GamesFolderPath, safeFolderName);
-        var profileFolderPath = baseFolderPath;
-        int folderCounter = 1;
-        while (Directory.Exists(profileFolderPath))
-        {
-            profileFolderPath = $"{baseFolderPath}_{folderCounter++}";
-        }
+        var profileFolderPath = BuildUniqueDirectoryPath(UserWorkspaceStorage.GamesFolderPath, peekedSettings.DisplayName, "New Game Profile");
 
         GameProfilePackage.Import(packageFilePath, profileFolderPath, existingProfileIds);
 
@@ -259,12 +317,26 @@ public sealed class AppRuntimeContext
         }
     }
 
-    private static string ToSafeFolderName(string name)
+    private static string BuildUniqueDirectoryPath(string parentDirectory, string displayName, string fallbackName)
+    {
+        var safeFolderName = ToSafeFolderName(displayName, fallbackName);
+        var baseFolderPath = Path.Combine(parentDirectory, safeFolderName);
+        var candidatePath = baseFolderPath;
+        int folderCounter = 1;
+        while (Directory.Exists(candidatePath))
+        {
+            candidatePath = $"{baseFolderPath}_{folderCounter++}";
+        }
+
+        return candidatePath;
+    }
+
+    private static string ToSafeFolderName(string name, string fallbackName = "New Game Profile")
     {
         var invalidChars = Path.GetInvalidFileNameChars();
         var sanitized = string.Concat(name.Select(c => invalidChars.Contains(c) ? ' ' : c));
         sanitized = System.Text.RegularExpressions.Regex.Replace(sanitized, @"\s+", " ").Trim();
-        return string.IsNullOrWhiteSpace(sanitized) ? "New Game Profile" : sanitized;
+        return string.IsNullOrWhiteSpace(sanitized) ? fallbackName : sanitized;
     }
 
     public GameProfile GetGameProfile(string profileId)
@@ -584,6 +656,8 @@ public sealed class AppRuntimeContext
 
     public void Initialize()
     {
+        PublishCardThemes();
+
         var gameProfiles = UserWorkspaceStorage.LoadGameProfiles();
 
         _gameProfiles.OnNext(gameProfiles);

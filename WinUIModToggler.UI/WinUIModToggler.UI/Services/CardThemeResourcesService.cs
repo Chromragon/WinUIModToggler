@@ -1,0 +1,291 @@
+﻿using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
+using Windows.UI;
+
+namespace WinUIModToggler.UI.Services;
+
+/// <summary>
+/// Caches shared visual resources (custom fonts, theme image assets, and generated pattern bitmaps)
+/// used by <c>ModCard</c> instances across pages.
+/// </summary>
+public sealed class CardThemeResourcesService
+{
+    private const uint FR_PRIVATE = 0x10;
+
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+    private static extern int AddFontResourceEx(string name, uint fl, nint pdv);
+
+    private readonly ConcurrentDictionary<string, FontFamily> _fontCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ImageSource> _imageSourceCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
+
+    public FontFamily GetOrLoadFont(string fontPath)
+    {
+        if (string.IsNullOrWhiteSpace(fontPath))
+            throw new ArgumentException("Font path cannot be null or empty.", nameof(fontPath));
+
+        string fullDiskPath = Path.IsPathRooted(fontPath)
+            ? fontPath
+            : Path.Combine(AppContext.BaseDirectory, fontPath.TrimStart('/', '\\'));
+
+        return _fontCache.GetOrAdd(fullDiskPath, keyPath =>
+        {
+            if (!File.Exists(keyPath))
+                throw new FileNotFoundException($"Font file not found: {keyPath}");
+
+            // 1. Extract Font Family Name from header
+            string familyName = FontHeaderReader.GetFontFamilyName(keyPath)
+                ?? throw new InvalidOperationException($"Failed to parse font family name from file header: {keyPath}");
+
+            // 2. Register process-private font in Windows GDI
+            _ = AddFontResourceEx(keyPath, FR_PRIVATE, 0);
+
+            // 3. Format WinUI 3 URI
+            string fontUri = Path.IsPathRooted(fontPath)
+                ? $"file:///{keyPath.Replace('\\', '/')}#{familyName}"
+                : $"ms-appx:///{fontPath.Replace('\\', '/').TrimStart('/')}#{familyName}";
+
+            return new FontFamily(fontUri);
+        });
+    }
+
+    /// <summary>
+    /// Returns a cached <see cref="ImageSource"/> for a theme image asset (must be called on the UI thread on cache miss).
+    /// </summary>
+    public ImageSource GetOrLoadImage(string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+            throw new ArgumentException("Image path cannot be null or empty.", nameof(fullPath));
+
+        string normalizedPath = Path.GetFullPath(fullPath);
+
+        return _imageSourceCache.GetOrAdd(normalizedPath, path =>
+        {
+            var uri = new Uri(path);
+            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                return new SvgImageSource(uri);
+            }
+
+            return new BitmapImage(uri);
+        });
+    }
+
+    public void InvalidateImageCache(string? fullPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+        {
+            _imageSourceCache.Clear();
+            return;
+        }
+
+        _imageSourceCache.TryRemove(Path.GetFullPath(fullPath), out _);
+    }
+
+    public void InvalidateThemeImages(string? themeFolderPath)
+    {
+        if (string.IsNullOrWhiteSpace(themeFolderPath))
+            return;
+
+        string normalizedFolder = Path.GetFullPath(themeFolderPath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        foreach (string key in _imageSourceCache.Keys
+            .Where(k => k.StartsWith(normalizedFolder, StringComparison.OrdinalIgnoreCase))
+            .ToList())
+        {
+            _imageSourceCache.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>
+    /// Returns a cached diagonal-stripe tile bitmap (must be called on the UI thread on cache miss).
+    /// </summary>
+    public WriteableBitmap GetOrCreateStripeBitmap(
+        double spacing,
+        Color bgColor,
+        Color stripeColor,
+        int width = 1024,
+        int height = 1024)
+    {
+        int period = (int)Math.Round(spacing * 2.0);
+        if (period < 4) period = 4;
+
+        string cacheKey = $"{period}_{bgColor.A:X2}{bgColor.R:X2}{bgColor.G:X2}{bgColor.B:X2}_{stripeColor.A:X2}{stripeColor.R:X2}{stripeColor.G:X2}{stripeColor.B:X2}_{width}_{height}";
+
+        if (_patternBitmapCache.TryGetValue(cacheKey, out var existing))
+        {
+            return existing;
+        }
+
+        uint[] lut = new uint[period];
+        double periodD = period;
+        for (int i = 0; i < period; i++)
+        {
+            double u = i / periodD;
+            byte r, g, b, a;
+            if (u <= 0.45)
+            {
+                r = bgColor.R;
+                g = bgColor.G;
+                b = bgColor.B;
+                a = bgColor.A;
+            }
+            else if (u < 0.50)
+            {
+                double t = (u - 0.45) / 0.05;
+                r = (byte)Math.Clamp(Math.Round(bgColor.R + (stripeColor.R - bgColor.R) * t), 0, 255);
+                g = (byte)Math.Clamp(Math.Round(bgColor.G + (stripeColor.G - bgColor.G) * t), 0, 255);
+                b = (byte)Math.Clamp(Math.Round(bgColor.B + (stripeColor.B - bgColor.B) * t), 0, 255);
+                a = (byte)Math.Clamp(Math.Round(bgColor.A + (stripeColor.A - bgColor.A) * t), 0, 255);
+            }
+            else if (u <= 0.95)
+            {
+                r = stripeColor.R;
+                g = stripeColor.G;
+                b = stripeColor.B;
+                a = stripeColor.A;
+            }
+            else
+            {
+                double t = (u - 0.95) / 0.05;
+                r = (byte)Math.Clamp(Math.Round(stripeColor.R + (bgColor.R - stripeColor.R) * t), 0, 255);
+                g = (byte)Math.Clamp(Math.Round(stripeColor.G + (bgColor.G - stripeColor.G) * t), 0, 255);
+                b = (byte)Math.Clamp(Math.Round(stripeColor.B + (bgColor.B - bgColor.B) * t), 0, 255);
+                a = (byte)Math.Clamp(Math.Round(stripeColor.A + (bgColor.A - bgColor.A) * t), 0, 255);
+            }
+
+            lut[i] = (uint)((a << 24) | (r << 16) | (g << 8) | b);
+        }
+
+        byte[] pixelBytes = new byte[width * height * 4];
+        Span<uint> pixelSpan = MemoryMarshal.Cast<byte, uint>(pixelBytes.AsSpan());
+        int dstIdx = 0;
+        for (int y = 0; y < height; y++)
+        {
+            int idx = y % period;
+            for (int x = 0; x < width; x++)
+            {
+                pixelSpan[dstIdx++] = lut[idx];
+                if (++idx == period) idx = 0;
+            }
+        }
+
+        var wb = new WriteableBitmap(width, height);
+        using (var stream = wb.PixelBuffer.AsStream())
+        {
+            stream.Write(pixelBytes, 0, pixelBytes.Length);
+        }
+        wb.Invalidate();
+
+        _patternBitmapCache[cacheKey] = wb;
+        return wb;
+    }
+
+    public void ClearGeneratedGraphics()
+    {
+        _patternBitmapCache.Clear();
+    }
+}
+
+internal static class FontHeaderReader
+{
+    public static string? GetFontFamilyName(string filePath)
+    {
+        if (!File.Exists(filePath))
+            return null;
+
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            using var reader = new BinaryReader(stream);
+
+            uint sfntVersion = ReadUInt32BE(reader);
+            ushort numTables = ReadUInt16BE(reader);
+            reader.BaseStream.Seek(6, SeekOrigin.Current);
+
+            uint nameTableOffset = 0;
+            for (int i = 0; i < numTables; i++)
+            {
+                uint tag = ReadUInt32BE(reader);
+                uint checkSum = ReadUInt32BE(reader);
+                uint offset = ReadUInt32BE(reader);
+                uint length = ReadUInt32BE(reader);
+
+                if (tag == 0x6E616D65) // 'name' table
+                {
+                    nameTableOffset = offset;
+                    break;
+                }
+            }
+
+            if (nameTableOffset == 0)
+                return null;
+
+            stream.Seek(nameTableOffset, SeekOrigin.Begin);
+            ushort format = ReadUInt16BE(reader);
+            ushort count = ReadUInt16BE(reader);
+            ushort stringOffset = ReadUInt16BE(reader);
+
+            long storageOffset = nameTableOffset + stringOffset;
+            string? fallbackName = null;
+
+            for (int i = 0; i < count; i++)
+            {
+                ushort platformID = ReadUInt16BE(reader);
+                ushort encodingID = ReadUInt16BE(reader);
+                ushort languageID = ReadUInt16BE(reader);
+                ushort nameID = ReadUInt16BE(reader);
+                ushort length = ReadUInt16BE(reader);
+                ushort offset = ReadUInt16BE(reader);
+
+                if (nameID == 1) // Font Family Name
+                {
+                    long currentRecordPos = stream.Position;
+                    stream.Seek(storageOffset + offset, SeekOrigin.Begin);
+                    byte[] bytes = reader.ReadBytes(length);
+                    stream.Seek(currentRecordPos, SeekOrigin.Begin);
+
+                    if (platformID == 3) // Windows
+                    {
+                        string familyName = Encoding.BigEndianUnicode.GetString(bytes);
+                        if (languageID == 0x0409 || fallbackName is null)
+                        {
+                            return familyName.Trim('\0');
+                        }
+                    }
+                    else if (platformID == 1) // Macintosh
+                    {
+                        fallbackName = Encoding.ASCII.GetString(bytes).Trim('\0');
+                    }
+                }
+            }
+
+            return fallbackName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ushort ReadUInt16BE(BinaryReader reader)
+    {
+        byte[] bytes = reader.ReadBytes(2);
+        return (ushort)((bytes[0] << 8) | bytes[1]);
+    }
+
+    private static uint ReadUInt32BE(BinaryReader reader)
+    {
+        byte[] bytes = reader.ReadBytes(4);
+        return (uint)((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+    }
+}
