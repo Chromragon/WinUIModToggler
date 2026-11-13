@@ -51,7 +51,17 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
     public partial LoadingState LoadingState { get; set; } = LoadingState.Loading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddTargetPlaceholder))]
     public partial string DisplayName { get; set; } = string.Empty;
+
+    public string AddTargetPlaceholder
+    {
+        get
+        {
+            var compact = string.Concat(DisplayName.Where(c => !char.IsWhiteSpace(c)));
+            return string.IsNullOrEmpty(compact) ? "e.g., DefaultAlt" : $"e.g., {compact}Alt";
+        }
+    }
 
     [ObservableProperty]
     public partial string? IconPath { get; set; }

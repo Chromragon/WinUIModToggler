@@ -15,8 +15,9 @@
             <Button.Flyout>
                 <Flyout x:Name="EditFlyout" Placement="BottomEdgeAlignedRight" Opened="EditFlyout_Opened">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Routing Keyword" />
                         <TextBox 
-                            Header="Rename Keyword" 
+                            Header="Routing Keyword" 
                             Text="{x:Bind ViewModel.EditKeywordForm.Fields.Keyword.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                         <InfoBar
@@ -45,7 +46,7 @@
                         <TextBlock Text="Remove routing keyword?" Style="{StaticResource SubtitleTextBlockStyle}"/>
 
                         <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}">
-                            Are you sure you want to delete <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.Keyword, Mode=OneWay}"/>? 
+                            Are you sure you want to remove <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.Keyword, Mode=OneWay}"/>? 
                             Mod folders containing this routing keyword will no longer be matched to this target.
                         </TextBlock>
 

@@ -72,7 +72,7 @@
 
                             <toolkitControls:SettingsCard
                                 Header="Section Icon"
-                                Description="Used throughout the UI at 40×40 px. Larger images are resized automatically"
+                                Description="Image shown alongside this section across the UI. Oversized images may lose quality when scaled down"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE91B;}">
 
                                 <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
@@ -122,7 +122,7 @@
 
                             <toolkitControls:SettingsExpander
                                 Header="Dimensions"
-                                Description="Assign dimension values used for filtering, grouping, and visual customization"
+                                Description="Assign dimension values used for filtering"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
                                 ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
                                 <toolkitControls:SettingsExpander.ItemTemplate>
@@ -136,7 +136,7 @@
 
                             <toolkitControls:SettingsCard
                                 Header="Add Target"
-                                Description="Create a target with routing keywords that ModToggler can match while parsing mod folders"
+                                Description="Create a new target with routing keywords that ModToggler can match while parsing mod folders"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
 
                                 <Button
@@ -150,17 +150,17 @@
 
                                                 <TextBox 
                                                     Header="Target Display Name" 
-                                                    PlaceholderText="e.g., Default, Casual Outfit" 
+                                                    PlaceholderText="{x:Bind ViewModel.AddTargetPlaceholder, Mode=OneWay}" 
                                                     Text="{x:Bind ViewModel.AddTargetForm.Fields.TargetName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                 <InfoBar
                                                     behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddTargetForm, Mode=OneWay}"
                                                     behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                                    Width="260"
+                                                    Style="{StaticResource SettingsFlyoutInfoBarStyle}"
                                                     IsClosable="False" />
 
                                                 <Button 
-                                                    Content="Add Target" 
+                                                    Content="Create Target" 
                                                     Style="{StaticResource AccentButtonStyle}"
                                                     HorizontalAlignment="Right" 
                                                     IsEnabled="{x:Bind ViewModel.AddTargetForm.IsValid, Mode=OneWay}"

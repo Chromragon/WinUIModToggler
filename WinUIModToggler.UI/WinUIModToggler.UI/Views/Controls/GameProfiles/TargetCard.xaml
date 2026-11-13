@@ -15,7 +15,7 @@
             <Button.Flyout>
                 <Flyout x:Name="AddKeywordFlyout" Placement="BottomEdgeAlignedRight">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Add Routing Keyword" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Routing Keyword" />
                         <TextBox Header="Routing Keyword" Text="{x:Bind ViewModel.AddKeywordForm.Fields.Keyword.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <InfoBar
                             behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddKeywordForm, Mode=OneWay}"
@@ -24,7 +24,7 @@
                             Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
                         <Button
                             Click="AddKeywordConfirm_Click"
-                            Content="Confirm"
+                            Content="Create Keyword"
                             HorizontalAlignment="Right"
                             IsEnabled="{x:Bind ViewModel.AddKeywordForm.IsValid, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />
@@ -83,6 +83,7 @@
                             <FontIcon Glyph="&#xE70F;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem Click="DeleteTarget_Click" Text="Delete Target">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE74D;" />
