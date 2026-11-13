@@ -15,11 +15,11 @@
             <Button.Flyout>
                 <Flyout x:Name="AddValueFlyout" Placement="BottomEdgeAlignedRight">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Add Value Item" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Value" />
 
                         <TextBox
                             Header="Value Name"
-                            PlaceholderText="e.g., Fire, Electro"
+                            PlaceholderText="e.g., Pyro, Havoc"
                             Text="{x:Bind ViewModel.AddValueForm.Fields.ValueName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                         <InfoBar
@@ -30,7 +30,7 @@
 
                         <Button
                             Click="AddValueConfirm_Click"
-                            Content="Confirm"
+                            Content="Create Value"
                             HorizontalAlignment="Right"
                             IsEnabled="{x:Bind ViewModel.AddValueForm.IsValid, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />
@@ -98,6 +98,7 @@
                             <FontIcon Glyph="&#xE70F;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem
                         Click="DeleteDimension_Click"
                         Text="Delete Dimension">

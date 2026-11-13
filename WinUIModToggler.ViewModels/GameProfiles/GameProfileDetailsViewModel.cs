@@ -75,7 +75,9 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
                 string.Empty,
                 Validators.Required("Routing keyword cannot be blank."),
                 Validators.NoLeadingOrTrailingSpaces("Routing keyword cannot start or end with spaces."),
-                Validators.ValidFolderNamePart("Routing keyword contains characters that cannot be used in folder names."),
+                Validators.ValidRoutingKeyword(
+                    "Routing keyword contains characters or names that cannot be used in folder names.",
+                    "Routing keyword cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming)."),
                 Validators.Unique(
                     () => _allNamespaces.Select(n => n.RoutingKeyword),
                     "A namespace with this routing keyword already exists."))

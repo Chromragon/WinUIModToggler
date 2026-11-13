@@ -69,8 +69,9 @@ public sealed partial class TargetListItemViewModel : ObservableObject
                 Validators.Unique(
                     getAvailableKeywords,
                     "Keyword is already assigned to a target in this profile."),
-                Validators.ValidFolderNamePart(
-                    "Keyword contains characters that cannot be used in folder names."))
+                Validators.ValidRoutingKeyword(
+                    "Keyword contains characters or names that cannot be used in folder names.",
+                    "Keyword cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming)."))
         };
 
         AddKeywordForm = FormGroup

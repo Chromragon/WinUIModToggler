@@ -17,8 +17,10 @@
             <Button.Flyout>
                 <Flyout x:Name="EditFlyout" Placement="BottomEdgeAlignedRight" Opened="EditFlyout_Opened">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Value Name" />
+
                         <TextBox
-                            Header="Rename Value"
+                            Header="Value Name"
                             Text="{x:Bind ViewModel.EditForm.Fields.ValueName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                         <InfoBar
@@ -29,7 +31,7 @@
 
                         <Button
                             Click="RenameValueConfirm_Click"
-                            Content="Save"
+                            Content="Save Changes"
                             HorizontalAlignment="Right"
                             IsEnabled="{x:Bind ViewModel.EditForm.IsValid, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />

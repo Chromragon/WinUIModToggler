@@ -104,7 +104,7 @@
                         Header="Namespaces"
                         Description="Define categorization namespaces for routing game modifications"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
-                        IsExpanded="True"
+                        IsExpanded="False"
                         ItemsSource="{x:Bind ViewModel.Namespaces, Mode=OneWay}">
 
                         <Button

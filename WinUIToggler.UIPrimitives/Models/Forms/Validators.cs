@@ -99,6 +99,34 @@ public static class Validators
         };
     }
 
+    private static readonly char[] ConventionDelimiterChars = ['[', ']', '(', ')', '-'];
+
+    /// <summary>
+    /// Validates that a routing keyword is safe for folder names and excludes mod-folder
+    /// naming convention delimiters ('[', ']', '(', ')', '-').
+    /// </summary>
+    public static Func<string, string?> ValidRoutingKeyword(
+        string folderErrorMessage = "Contains characters or names that cannot be used in folder names.",
+        string delimiterErrorMessage = "Cannot contain '[', ']', '(', ')', or '-' because they are reserved for mod folder naming.")
+    {
+        var fileNameValidator = ValidFileName(folderErrorMessage);
+
+        return value =>
+        {
+            if (string.IsNullOrEmpty(value))
+                return null;
+
+            var fileError = fileNameValidator(value);
+            if (fileError != null)
+                return fileError;
+
+            if (value.IndexOfAny(ConventionDelimiterChars) >= 0)
+                return delimiterErrorMessage;
+
+            return null;
+        };
+    }
+
     public static Func<string, string?> NoLeadingOrTrailingSpaces(
     string errorMessage = "Value cannot start or end with spaces.")
     {

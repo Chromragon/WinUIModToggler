@@ -48,8 +48,9 @@ public sealed partial class TargetKeywordItemViewModel : ObservableObject
                     () => getAvailableKeywords()
                         .Where(k => k != Keyword),
                     "Keyword is already assigned to a target."),
-                Validators.ValidFolderNamePart(
-                    "Keyword contains characters that cannot be used in folder names."))
+                Validators.ValidRoutingKeyword(
+                    "Keyword contains characters or names that cannot be used in folder names.",
+                    "Keyword cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming)."))
         };
 
         EditKeywordForm = FormGroup

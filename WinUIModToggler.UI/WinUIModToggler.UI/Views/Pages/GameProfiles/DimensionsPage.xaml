@@ -30,7 +30,7 @@
 
                             <toolkitControls:SettingsCard
                                 Header="Add Dimension"
-                                Description="Create a new semantic dimension for section classification (e.g., Element, Path, WeaponType)"
+                                Description="Create a new semantic dimension for section classification"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
 
                                 <toolkitControls:SettingsCard.Resources>
@@ -52,7 +52,7 @@
 
                                                 <TextBox
                                                     Header="Dimension Name"
-                                                    PlaceholderText="e.g., Element"
+                                                    PlaceholderText="e.g., Element, Rarity"
                                                     Text="{x:Bind ViewModel.AddDimensionForm.Fields.DimensionName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                 <InfoBar

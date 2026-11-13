@@ -52,8 +52,8 @@
                             </toolkitControls:SettingsCard>
 
                             <toolkitControls:SettingsCard
-                                Header="Add New Section"
-                                Description="Create a new section for organizing compatible modification targets"
+                                Header="Add Section"
+                                Description="Create a new section for organizing related targets"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
 
                                 <toolkitControls:SettingsCard.Resources>
@@ -75,7 +75,7 @@
 
                                                 <TextBox
                                                     Header="Section Display Name"
-                                                    PlaceholderText="e.g., Aether, Keqing"
+                                                    PlaceholderText="e.g., Shorekeeper, Mistsplitter"
                                                     Text="{x:Bind ViewModel.AddSectionForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                 <InfoBar
