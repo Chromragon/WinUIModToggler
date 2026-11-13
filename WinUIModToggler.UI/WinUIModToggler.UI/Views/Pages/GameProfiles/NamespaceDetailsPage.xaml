@@ -45,9 +45,9 @@
                                 Click="DimensionsSettingsCard_Click">
 
                                 <toolkitControls:SettingsCard.Resources>
-                                    <x:Double x:Key="SettingsCardHeaderIconMaxSize">18</x:Double>
+                                    <x:Double x:Key="SettingsCardHeaderIconMaxSize">20</x:Double>
                                     <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
-                                    <Thickness x:Key="SettingsCardHeaderIconMargin">11,0,25,0</Thickness>
+                                    <Thickness x:Key="SettingsCardHeaderIconMargin">10,0,24,0</Thickness>
                                 </toolkitControls:SettingsCard.Resources>
                             </toolkitControls:SettingsCard>
 
