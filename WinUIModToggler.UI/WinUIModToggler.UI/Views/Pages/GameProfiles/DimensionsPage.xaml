@@ -4,25 +4,91 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:uiPrimitivesModels="using:WinUIModToggler.UIPrimitives.Models"
+    xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
+    xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
         <ScrollViewer>
             <Grid Padding="24,0,24,24">
-                <StackPanel
-                    MaxWidth="1064"
-                    HorizontalAlignment="Stretch"
-                    Spacing="{StaticResource SettingsCardSpacing}">
+                <toolkitControls:SwitchPresenter
+                    TargetType="uiPrimitivesModels:LoadingState"
+                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
+                    <toolkitControls:Case Value="Success">
+                        <StackPanel
+                            MaxWidth="1064"
+                            HorizontalAlignment="Stretch"
+                            Spacing="{StaticResource SettingsCardSpacing}">
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Dimensions" />
+                            <toolkitControls:SettingsCard
+                                Header="Add Dimension"
+                                Description="Create a new semantic dimension for section classification (e.g., Element, Path, WeaponType)"
+                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
 
-                    <InfoBar
-                        IsOpen="True"
-                        IsClosable="False"
-                        Severity="Informational"
-                        Title="Coming Soon"
-                        Message="Dimensions management for this namespace will be available in an upcoming update." />
-                </StackPanel>
+                                <toolkitControls:SettingsCard.Resources>
+                                    <x:Double x:Key="SettingsCardHeaderIconMaxSize">24</x:Double>
+                                    <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
+                                    <Thickness x:Key="SettingsCardHeaderIconMargin">8,0,22,0</Thickness>
+                                </toolkitControls:SettingsCard.Resources>
+
+                                <Button
+                                    Content="Add Dimension"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                                    <Button.Flyout>
+                                        <Flyout x:Name="AddDimensionFlyout" Placement="BottomEdgeAlignedRight">
+                                            <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                                <TextBlock
+                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                    Text="New Dimension" />
+
+                                                <TextBox
+                                                    Header="Dimension Name"
+                                                    PlaceholderText="e.g., Element"
+                                                    Text="{x:Bind ViewModel.AddDimensionForm.Fields.DimensionName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                                <InfoBar
+                                                    behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddDimensionForm, Mode=OneWay}"
+                                                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                    Style="{StaticResource SettingsFlyoutInfoBarStyle}"
+                                                    IsClosable="False" />
+
+                                                <Button
+                                                    Content="Create Dimension"
+                                                    Style="{StaticResource AccentButtonStyle}"
+                                                    HorizontalAlignment="Right"
+                                                    IsEnabled="{x:Bind ViewModel.AddDimensionForm.IsValid, Mode=OneWay}"
+                                                    Click="AddDimensionConfirm_Click" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </toolkitControls:SettingsCard>
+
+                            <ItemsControl x:Name="DimensionsControl" ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+                                            <StackPanel.ChildrenTransitions>
+                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                                            </StackPanel.ChildrenTransitions>
+                                        </StackPanel>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:DimensionViewModel">
+                                        <gameProfilesControls:DimensionCard ViewModel="{x:Bind}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </toolkitControls:Case>
+                </toolkitControls:SwitchPresenter>
             </Grid>
         </ScrollViewer>
     </Grid>

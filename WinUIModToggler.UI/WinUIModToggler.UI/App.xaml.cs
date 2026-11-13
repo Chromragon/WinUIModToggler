@@ -62,7 +62,7 @@ namespace WinUIModToggler.UI
             services.AddTransient<NamespaceDetailsPageViewModel>();
             services.AddTransient<SectionDetailsPageViewModel>();
             services.AddSingleton<CardStyleEditorViewModel>();
-            //services.AddTransient<DimensionsPageViewModel>();
+            services.AddTransient<DimensionsPageViewModel>();
             //services.AddTransient<CharactersPageViewModel>();
             //services.AddTransient<CharacterDetailsPageViewModel>();
             //services.AddTransient<CharacterModsPageViewModel>();

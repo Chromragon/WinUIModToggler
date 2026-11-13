@@ -823,120 +823,137 @@ public sealed class AppRuntimeContext
     //    SaveProfileToDisk(profile);
     //}
 
-    //public string AddDimension(string profileId, string dimensionName)
-    //{
-    //    var targetProfile = GetGameProfile(profileId);
+    public string AddDimension(string profileId, string routingKeyword, string dimensionName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var cleanedName = dimensionName.Trim();
 
-    //    var key = SlugHelper.GenerateSlug(
-    //        dimensionName,
-    //        proposedKey => !targetProfile.Dimensions.Any(d =>
-    //            string.Equals(d.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+        var key = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedKey => !namespaceDef.Dimensions.Any(d =>
+                string.Equals(d.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
 
-    //    targetProfile.Dimensions.Add(new DimensionDefinition
-    //    {
-    //        Key = key,
-    //        DisplayName = dimensionName,
-    //        Values = []
-    //    });
+        namespaceDef.Dimensions.Add(new DimensionDefinition
+        {
+            Key = key,
+            DisplayName = cleanedName,
+            Values = []
+        });
 
-    //    SaveProfileToDisk(targetProfile);
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
 
-    //    return key;
-    //}
+        return key;
+    }
 
-    //public void RemoveDimension(string profileId, string dimensionKey)
-    //{
-    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-    //    if (target?.Dimensions == null) return;
+    public void DeleteDimension(string profileId, string routingKeyword, string dimensionKey)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var dimension = namespaceDef.Dimensions.FirstOrDefault(
+            d => string.Equals(d.Key, dimensionKey, StringComparison.OrdinalIgnoreCase));
 
-    //    var dimension = target.Dimensions.FirstOrDefault(d => d.Key == dimensionKey);
-    //    if (dimension != null)
-    //    {
-    //        target.Dimensions.Remove(dimension);
-    //        SaveProfileToDisk(target);
-    //    }
-    //}
+        if (dimension is null) return;
 
-    //public string AddDimensionValue(string profileId, string dimensionKey, string displayName)
-    //{
-    //    var targetProfile = GetGameProfile(profileId);
-    //    var dimension = targetProfile.Dimensions.First(d => d.Key == dimensionKey);
+        namespaceDef.Dimensions.Remove(dimension);
 
-    //    var key = SlugHelper.GenerateSlug(
-    //        displayName,
-    //        proposedKey => !dimension.Values.Any(v =>
-    //            string.Equals(v.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
+        foreach (var section in namespaceDef.Sections)
+        {
+            section.Dimensions?.Remove(dimensionKey);
+        }
 
-    //    dimension.Values.Add(new DimensionValueDefinition
-    //    {
-    //        Key = key,
-    //        DisplayName = displayName
-    //    });
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
 
-    //    SaveProfileToDisk(targetProfile);
+    public void UpdateDimensionDisplayName(string profileId, string routingKeyword, string dimensionKey, string newDisplayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var dimension = namespaceDef.Dimensions.FirstOrDefault(
+            d => string.Equals(d.Key, dimensionKey, StringComparison.OrdinalIgnoreCase));
 
-    //    return key;
-    //}
+        if (dimension is null) return;
 
-    //public void RemoveDimensionValue(string profileId, string dimensionKey, string valueKey)
-    //{
-    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-    //    var dimension = target?.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-    //    if (dimension?.Values == null) return;
+        dimension.DisplayName = newDisplayName.Trim();
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
 
-    //    var value = dimension.Values.FirstOrDefault(v => v.Key == valueKey);
-    //    if (value != null)
-    //    {
-    //        dimension.Values.Remove(value);
-    //        SaveProfileToDisk(target);
-    //    }
-    //}
+    public string AddDimensionValue(string profileId, string routingKeyword, string dimensionKey, string displayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var dimension = namespaceDef.Dimensions.First(
+            d => string.Equals(d.Key, dimensionKey, StringComparison.OrdinalIgnoreCase));
+        var cleanedName = displayName.Trim();
 
-    //public void UpdateDimensionValue(string profileId, string dimensionKey, string valueKey, string newDisplayName)
-    //{
-    //    if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey) || string.IsNullOrEmpty(valueKey)) return;
-    //    if (string.IsNullOrWhiteSpace(newDisplayName)) return;
+        var key = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedKey => !dimension.Values.Any(v =>
+                string.Equals(v.Key, proposedKey, StringComparison.OrdinalIgnoreCase)));
 
-    //    // 1. Locate the targeted profile using your internal collection reference pattern
-    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-    //    if (target == null) return;
+        dimension.Values.Add(new DimensionValueDefinition
+        {
+            Key = key,
+            DisplayName = cleanedName
+        });
 
-    //    // 2. Locate the specific dimension group (e.g., "Element", "OutfitType")
-    //    var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-    //    if (dimension == null) return;
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
 
-    //    // 3. Locate the target option value via its unchangeable slug key
-    //    var targetValue = dimension.Values?.FirstOrDefault(v => v.Key == valueKey);
-    //    if (targetValue != null)
-    //    {
-    //        // Update the human-readable string in place
-    //        targetValue.DisplayName = newDisplayName.Trim();
+        return key;
+    }
 
-    //        // 4. Cleanly serialize changes back using your established disk wrapper
-    //        SaveProfileToDisk(target);
-    //    }
-    //}
+    public void DeleteDimensionValue(string profileId, string routingKeyword, string dimensionKey, string valueKey)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var dimension = namespaceDef.Dimensions.FirstOrDefault(
+            d => string.Equals(d.Key, dimensionKey, StringComparison.OrdinalIgnoreCase));
 
-    //public void UpdateDimension(string profileId, string dimensionKey, string newDisplayName)
-    //{
-    //    if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(dimensionKey)) return;
-    //    if (string.IsNullOrWhiteSpace(newDisplayName)) return;
+        if (dimension is null) return;
 
-    //    // 1. Locate the targeted game/mod profile configuration block
-    //    var target = _gameProfiles.Value.FirstOrDefault(p => p.Settings?.ProfileId == profileId);
-    //    if (target == null) return;
+        var value = dimension.Values.FirstOrDefault(
+            v => string.Equals(v.Key, valueKey, StringComparison.OrdinalIgnoreCase));
 
-    //    // 2. Locate the specific dimension group (e.g., "Element", "Server", "OutfitType")
-    //    var dimension = target.Dimensions?.FirstOrDefault(d => d.Key == dimensionKey);
-    //    if (dimension != null)
-    //    {
-    //        // 3. Update the human-readable string in place
-    //        dimension.DisplayName = newDisplayName.Trim();
+        if (value is null) return;
 
-    //        // 4. Serialize changes back to disk using your established pipeline
-    //        SaveProfileToDisk(target);
-    //    }
-    //}
+        dimension.Values.Remove(value);
+
+        foreach (var section in namespaceDef.Sections)
+        {
+            if (section.Dimensions != null &&
+                section.Dimensions.TryGetValue(dimensionKey, out var assignedValue) &&
+                string.Equals(assignedValue, valueKey, StringComparison.OrdinalIgnoreCase))
+            {
+                section.Dimensions.Remove(dimensionKey);
+            }
+        }
+
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
+
+    public void UpdateDimensionValueDisplayName(string profileId, string routingKeyword, string dimensionKey, string valueKey, string newDisplayName)
+    {
+        var profile = GetGameProfile(profileId);
+        var namespaceDef = GetNamespace(profileId, routingKeyword);
+        var dimension = namespaceDef.Dimensions.FirstOrDefault(
+            d => string.Equals(d.Key, dimensionKey, StringComparison.OrdinalIgnoreCase));
+
+        if (dimension is null) return;
+
+        var value = dimension.Values.FirstOrDefault(
+            v => string.Equals(v.Key, valueKey, StringComparison.OrdinalIgnoreCase));
+
+        if (value is null) return;
+
+        value.DisplayName = newDisplayName.Trim();
+        SaveProfileToDisk(profile);
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+    }
 
     //public void SaveCharacterBaseOutfit(string profileId, string characterKey, string? outfitId)
     //{
