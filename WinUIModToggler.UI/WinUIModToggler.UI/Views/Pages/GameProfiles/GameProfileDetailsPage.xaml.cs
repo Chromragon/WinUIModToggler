@@ -30,6 +30,8 @@ public sealed partial class GameProfileDetailsPage : Page
     {
         base.OnNavigatedTo(e);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+
         if (e.Parameter is NavigationContext context)
         {
             ViewModel.Initialize(context.GameProfileId);
@@ -61,6 +63,10 @@ public sealed partial class GameProfileDetailsPage : Page
 
     private void NavigateToNamespace(NamespaceListItemViewModel ns)
     {
+        // Kill the scrollbars completely so they don't render during transition
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         _navService.UpdatePresentation(AppRoute.NamespaceDetails, p =>
         {
             p.Label = $"Namespace: {ns.RoutingKeyword}";
@@ -108,6 +114,9 @@ public sealed partial class GameProfileDetailsPage : Page
 
     private void CharacterMods_Click(object sender, RoutedEventArgs e)
     {
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         _navService.NavigateTo(AppRoute.CharacterMods, new NavigationContext
         {
             GameProfileId = ViewModel.GameProfileId
@@ -116,6 +125,9 @@ public sealed partial class GameProfileDetailsPage : Page
 
     private void OtherMods_Click(object sender, RoutedEventArgs e)
     {
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         _navService.NavigateTo(AppRoute.OtherMods, new NavigationContext
         {
             GameProfileId = ViewModel.GameProfileId
@@ -124,6 +136,9 @@ public sealed partial class GameProfileDetailsPage : Page
 
     private void UnresolvedMods_Click(object sender, RoutedEventArgs e)
     {
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         _navService.NavigateTo(AppRoute.UnresolvedMods, new NavigationContext
         {
             GameProfileId = ViewModel.GameProfileId

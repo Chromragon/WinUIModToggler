@@ -27,6 +27,8 @@ public sealed partial class DimensionsPage : Page
     {
         base.OnNavigatedTo(e);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+
         if (e.Parameter is NavigationContext context)
         {
             ViewModel.Initialize(context.GameProfileId, context.NamespaceRoutingKeyword);

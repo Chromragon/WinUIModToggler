@@ -31,6 +31,8 @@ public sealed partial class SectionDetailsPage : Page
     {
         base.OnNavigatedTo(e);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+
         if (e.Parameter is NavigationContext context)
         {
             ViewModel.Initialize(

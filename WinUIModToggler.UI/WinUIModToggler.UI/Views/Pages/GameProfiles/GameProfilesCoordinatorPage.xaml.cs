@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using System;
@@ -143,6 +144,12 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
         if (ContentFrame.CurrentSourcePageType == pageType) return;
 
+        // Kill scrollbars on outgoing page so they don't slide across the screen during transition
+        if (ContentFrame.Content is DependencyObject currentContent)
+        {
+            HideScrollBars(currentContent);
+        }
+
         NavigationTransitionInfo transitionInfo;
 
         if (ContentFrame.CurrentSourcePageType == null)
@@ -215,6 +222,26 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
             // Re-fire navigation targeting the selected level with its original historical parameters intact
             _navService.NavigateTo(targetView, cachedContext);
+        }
+    }
+
+    private static void HideScrollBars(DependencyObject root)
+    {
+        if (root is ScrollViewer sv)
+        {
+            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
+        }
+        else if (root is ListViewBase lvb)
+        {
+            ScrollViewer.SetVerticalScrollBarVisibility(lvb, ScrollBarVisibility.Hidden);
+            ScrollViewer.SetHorizontalScrollBarVisibility(lvb, ScrollBarVisibility.Hidden);
+        }
+
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            HideScrollBars(VisualTreeHelper.GetChild(root, i));
         }
     }
 }

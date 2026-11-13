@@ -28,6 +28,9 @@ public sealed partial class NamespaceDetailsPage : Page
     {
         base.OnNavigatedTo(e);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(SectionsList, ScrollBarVisibility.Auto);
+        ScrollViewer.SetHorizontalScrollBarVisibility(SectionsList, ScrollBarVisibility.Disabled);
+
         if (e.Parameter is NavigationContext context)
         {
             if (!string.IsNullOrEmpty(context.NamespaceRoutingKeyword))
@@ -44,6 +47,10 @@ public sealed partial class NamespaceDetailsPage : Page
 
     private void DimensionsSettingsCard_Click(object sender, RoutedEventArgs e)
     {
+        // Kill the scrollbars completely so they don't render during transition
+        ScrollViewer.SetVerticalScrollBarVisibility(SectionsList, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(SectionsList, ScrollBarVisibility.Hidden);
+
         _navService.NavigateTo(AppRoute.Dimensions, new NavigationContext
         {
             GameProfileId = ViewModel.GameProfileId,
@@ -71,6 +78,10 @@ public sealed partial class NamespaceDetailsPage : Page
 
     private void NavigateToSection(SectionListItemViewModel sec)
     {
+        // Kill the scrollbars completely so they don't render during transition
+        ScrollViewer.SetVerticalScrollBarVisibility(SectionsList, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(SectionsList, ScrollBarVisibility.Hidden);
+
         _navService.UpdatePresentation(AppRoute.SectionDetails, p =>
         {
             p.Label = sec.DisplayName;

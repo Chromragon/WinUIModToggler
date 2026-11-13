@@ -13,7 +13,7 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <ScrollViewer>
+        <ScrollViewer x:Name="PageScrollViewer">
             <Grid Padding="24,0,24,24">
                 <toolkitControls:SwitchPresenter Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}" TargetType="uiPrimitivesModels:LoadingState">
                     <toolkitControls:Case Value="Success">

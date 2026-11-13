@@ -28,6 +28,8 @@ public sealed partial class NamespacesPage : Page
     {
         base.OnNavigatedTo(e);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+
         if (e.Parameter is NavigationContext context)
         {
             ViewModel.Initialize(context.GameProfileId);
@@ -54,6 +56,10 @@ public sealed partial class NamespacesPage : Page
 
     private void NavigateToNamespace(NamespaceListItemViewModel ns)
     {
+        // Kill the scrollbars completely so they don't render during transition
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         _navService.UpdatePresentation(AppRoute.NamespaceDetails, p =>
         {
             p.Label = $"Namespace: {ns.RoutingKeyword}";

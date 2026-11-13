@@ -23,6 +23,12 @@ public sealed partial class GameProfilesPage : Page
         this.InitializeComponent();
     }
 
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+    }
+
     private void GameProfileCard_Click(object sender, RoutedEventArgs e)
     {
         if (sender is GameProfileCard card && (card.ViewModel ?? card.DataContext as GameProfileListItemViewModel) is { } clickedProfile)
@@ -81,6 +87,10 @@ public sealed partial class GameProfilesPage : Page
 
     private void NavigateToProfile(GameProfileListItemViewModel profile)
     {
+        // Kill the scrollbars completely so they don't render during transition
+        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
+
         var navService = App.Services.GetRequiredService<AppNavigationService>();
 
         navService.UpdatePresentation(AppRoute.GameProfileDetails, p =>

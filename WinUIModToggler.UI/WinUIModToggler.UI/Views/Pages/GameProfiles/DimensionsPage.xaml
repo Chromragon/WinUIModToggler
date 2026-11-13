@@ -13,8 +13,8 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <ScrollViewer>
-            <Grid Padding="24,0,24,24">
+        <ScrollViewer x:Name="PageScrollViewer">
+            <Grid Padding="24,16,24,24">
                 <toolkitControls:SwitchPresenter
                     TargetType="uiPrimitivesModels:LoadingState"
                     Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
@@ -23,6 +23,10 @@
                             MaxWidth="1064"
                             HorizontalAlignment="Stretch"
                             Spacing="{StaticResource SettingsCardSpacing}">
+
+                            <StackPanel.ChildrenTransitions>
+                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
+                            </StackPanel.ChildrenTransitions>
 
                             <toolkitControls:SettingsCard
                                 Header="Add Dimension"
