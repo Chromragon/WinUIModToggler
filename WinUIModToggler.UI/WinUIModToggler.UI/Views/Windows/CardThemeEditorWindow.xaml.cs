@@ -283,7 +283,8 @@ public sealed partial class CardThemeEditorWindow : Window
     {
         foreach (var item in args.Items)
         {
-            if (TryExtractTreeItem(item, out var vm) && vm.IsRoot)
+            if (TryExtractTreeItem(item, out var vm)
+                && (vm.IsRoot || vm.Model.ElementType == CardElementType.ActiveBorder))
             {
                 args.Cancel = true;
                 return;

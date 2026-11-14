@@ -252,7 +252,8 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         }
 
         // 3. Enforce that leaf nodes (CanHaveChildren == false) cannot hold children
-        NormalizeNodeChildrenRecursive(rootNode);
+        //    and ActiveBorder remains a direct child of Root
+        NormalizeNodeChildrenRecursive(rootNode, rootNode);
 
         // 4. Synchronize underlying semantic model Children lists from the TreeView hierarchy
         SyncModelChildrenRecursive(rootNode);
@@ -261,12 +262,24 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         StyleChanged?.Invoke();
     }
 
-    private static void NormalizeNodeChildrenRecursive(CardLayerTreeItemViewModel parent)
+    private static void NormalizeNodeChildrenRecursive(
+        CardLayerTreeItemViewModel parent,
+        CardLayerTreeItemViewModel rootNode)
     {
         for (int i = 0; i < parent.Children.Count; i++)
         {
             var child = parent.Children[i];
             child.Parent = parent;
+
+            if (!ReferenceEquals(parent, rootNode)
+                && child.Model.ElementType == CardElementType.ActiveBorder)
+            {
+                parent.Children.RemoveAt(i);
+                child.Parent = rootNode;
+                rootNode.Children.Add(child);
+                i--;
+                continue;
+            }
 
             if (!child.Model.CanHaveChildren && child.Children.Count > 0)
             {
@@ -282,7 +295,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
                 }
             }
 
-            NormalizeNodeChildrenRecursive(child);
+            NormalizeNodeChildrenRecursive(child, rootNode);
         }
     }
 
