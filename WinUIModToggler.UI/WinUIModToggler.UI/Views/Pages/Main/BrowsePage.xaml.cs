@@ -180,10 +180,17 @@ public sealed partial class BrowsePage : Page
 
     private void ApplyCardThemeToLayout(CardTheme style)
     {
-        double width = style.Root.Width ?? 250;
-        double height = style.Root.Height ?? 400;
-        double colSpacing = 16;
-        double rowSpacing = 16;
+        var root = style.Root;
+        var margin = root.GridMargin ?? new CardSpacingThickness(16);
+        double leftMargin = Math.Max(0, margin.Left);
+        double topMargin = Math.Max(0, margin.Top);
+        double rightMargin = Math.Max(0, margin.Right);
+        double bottomMargin = Math.Max(0, margin.Bottom);
+
+        double width = root.Width ?? 250;
+        double height = root.Height ?? 400;
+        double colSpacing = Math.Max(0, root.GridColumnSpacing);
+        double rowSpacing = Math.Max(0, root.GridRowSpacing);
 
         // 1. Update internal Grid Layout specs used for scroll & index math
         _gridLayout = new BrowseGridLayout(
@@ -191,9 +198,10 @@ public sealed partial class BrowsePage : Page
             ItemHeight: height,
             HorizontalSpacing: colSpacing,
             VerticalSpacing: rowSpacing,
-            TopMargin: rowSpacing);
+            TopMargin: topMargin,
+            HorizontalMargin: leftMargin + rightMargin);
 
-        ModsRepeater.Margin = new Thickness(rowSpacing);
+        ModsRepeater.Margin = new Thickness(leftMargin, topMargin, rightMargin, bottomMargin);
 
         // 2. Update ItemsRepeater's UniformGridLayout
         if (ModsRepeater.Layout is UniformGridLayout gridLayout)
@@ -202,6 +210,15 @@ public sealed partial class BrowsePage : Page
             gridLayout.MinItemHeight = height;
             gridLayout.MinColumnSpacing = colSpacing;
             gridLayout.MinRowSpacing = rowSpacing;
+            gridLayout.ItemsJustification = root.GridItemsJustification switch
+            {
+                CardGridItemsJustification.Start => UniformGridLayoutItemsJustification.Start,
+                CardGridItemsJustification.End => UniformGridLayoutItemsJustification.End,
+                CardGridItemsJustification.SpaceAround => UniformGridLayoutItemsJustification.SpaceAround,
+                CardGridItemsJustification.SpaceBetween => UniformGridLayoutItemsJustification.SpaceBetween,
+                CardGridItemsJustification.SpaceEvenly => UniformGridLayoutItemsJustification.SpaceEvenly,
+                _ => UniformGridLayoutItemsJustification.Center
+            };
         }
 
         UpdateSectionTracking();

@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
 using WinUIModToggler.AppRuntime.Utilities;
+using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Views.Controls.Settings;
 using WinUIModToggler.ViewModels.CardThemes;
 
 namespace WinUIModToggler.UI.Views.Pages.Settings;
@@ -17,6 +19,14 @@ public sealed partial class CardThemesPage : Page
         ViewModel = App.Services.GetRequiredService<CardThemesPageViewModel>();
 
         InitializeComponent();
+    }
+
+    private void CardThemeCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is CardThemeCard { ViewModel: { } themeVm })
+        {
+            App.Services.GetRequiredService<CardThemeEditorService>().OpenEditor(themeVm.ThemeId);
+        }
     }
 
     private async void CreateThemeConfirm_Click(object sender, RoutedEventArgs e)

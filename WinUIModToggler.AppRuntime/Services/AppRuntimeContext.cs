@@ -77,6 +77,21 @@ public sealed class AppRuntimeContext
         return CardThemeStorage.LoadDefaultOrFirst();
     }
 
+    public CardTheme LoadCardThemeForEditing(string? themeId)
+    {
+        var themes = GetCardThemes();
+        var theme = !string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var matched)
+            ? matched
+            : LoadDefaultCardTheme();
+
+        if (!string.IsNullOrWhiteSpace(theme.FolderPath) && Directory.Exists(theme.FolderPath))
+        {
+            return CardThemeStorage.LoadFromDirectory(theme.FolderPath);
+        }
+
+        return theme;
+    }
+
     public CardTheme GetCurrentCardTheme()
     {
         var profile = CurrentGameProfile;
@@ -92,6 +107,12 @@ public sealed class AppRuntimeContext
 
     public void SaveCardTheme(CardTheme theme)
     {
+        var themes = GetCardThemes();
+        if (themes.TryGetValue(theme.Id, out var latest) && !string.IsNullOrWhiteSpace(latest.DisplayName))
+        {
+            theme.DisplayName = latest.DisplayName;
+        }
+
         CardThemeStorage.Save(theme);
         InvalidateCardThemesCache();
         PublishCardThemes();

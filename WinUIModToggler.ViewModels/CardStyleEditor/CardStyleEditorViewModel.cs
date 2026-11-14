@@ -15,22 +15,28 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
     public ObservableCollection<CardAssetItemViewModel> Assets { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
     public partial bool HasUnsavedChanges { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
     public partial string StyleDisplayName { get; set; } = "Default";
+
+    public string WindowTitle => HasUnsavedChanges
+        ? $"{StyleDisplayName} • Card Theme Editor *"
+        : $"{StyleDisplayName} • Card Theme Editor";
 
     public event Action? StyleChanged;
 
-    public CardStyleEditorViewModel(AppRuntimeContext runtime)
+    public CardStyleEditorViewModel(AppRuntimeContext runtime, string? themeId = null)
     {
         _runtime = runtime;
-        LoadStyle();
+        LoadStyle(themeId);
     }
 
-    public void LoadStyle()
+    public void LoadStyle(string? themeId = null)
     {
-        CurrentStyle = _runtime.LoadDefaultCardTheme();
+        CurrentStyle = _runtime.LoadCardThemeForEditing(themeId);
         StyleDisplayName = CurrentStyle.DisplayName;
 
         RootNodes.Clear();
@@ -40,9 +46,19 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         HasUnsavedChanges = false;
     }
 
+    public void SyncDisplayName(string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+            return;
+
+        CurrentStyle.DisplayName = displayName;
+        StyleDisplayName = displayName;
+    }
+
     public void SaveStyle()
     {
         _runtime.SaveCardTheme(CurrentStyle);
+        StyleDisplayName = CurrentStyle.DisplayName;
         HasUnsavedChanges = false;
     }
 

@@ -10,6 +10,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,16">
         <StackPanel Spacing="0">
             <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
+            <editorControls:GridLayoutSectionControl ViewModel="{x:Bind ViewModel.GridLayoutSection, Mode=OneWay}" />
+            <editorControls:PaddingSectionControl ViewModel="{x:Bind ViewModel.GridMarginSection, Mode=OneWay}" />
             <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.ContentAlignmentSection, Mode=OneWay}" />
             <editorControls:PaddingSectionControl ViewModel="{x:Bind ViewModel.PaddingSection, Mode=OneWay}" />
             <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.FillSection, Mode=OneWay}" />

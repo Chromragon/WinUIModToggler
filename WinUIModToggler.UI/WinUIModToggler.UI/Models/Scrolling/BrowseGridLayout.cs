@@ -7,15 +7,17 @@ public readonly record struct BrowseGridLayout(
     double ItemHeight = 400,
     double HorizontalSpacing = 16,
     double VerticalSpacing = 16,
-    double TopMargin = 16)
+    double TopMargin = 16,
+    double HorizontalMargin = 32)
 {
     public double RowPitch => ItemHeight + VerticalSpacing;
 
     public int CalculateColumns(double availableWidth)
     {
-        if (availableWidth <= 0) return 1;
+        double innerWidth = Math.Max(0, availableWidth - HorizontalMargin);
+        if (innerWidth <= 0) return 1;
 
-        int columns = (int)Math.Floor((availableWidth + HorizontalSpacing) / (ItemWidth + HorizontalSpacing));
+        int columns = (int)Math.Floor((innerWidth + HorizontalSpacing) / (ItemWidth + HorizontalSpacing));
         return Math.Max(1, columns);
     }
 

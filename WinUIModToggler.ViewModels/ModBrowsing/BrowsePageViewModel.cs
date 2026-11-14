@@ -87,7 +87,27 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 }
             });
 
+        _runtime.CardThemes
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(_ => RefreshActiveCardTheme());
+
         NamespaceSelection = new Selection<StringSelectionOption>(ChangeNamespace);
+    }
+
+    private void RefreshActiveCardTheme()
+    {
+        if (_gameProfile is null)
+            return;
+
+        var resolved = ResolveCardTheme(_gameProfile.Settings.SelectedCardThemeId);
+        if (ReferenceEquals(resolved, CurrentCardTheme))
+            return;
+
+        CurrentCardTheme = resolved;
+        foreach (var modVm in _allMods)
+        {
+            modVm.CardTheme = resolved;
+        }
     }
 
     private void ChangeNamespace(SelectionOption<string>? option)

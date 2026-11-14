@@ -113,7 +113,10 @@
 
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
-                                        <settingsControls:CardThemeCard ViewModel="{x:Bind}" />
+                                        <settingsControls:CardThemeCard
+                                            Click="CardThemeCard_Click"
+                                            IsClickEnabled="True"
+                                            ViewModel="{x:Bind}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

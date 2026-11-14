@@ -98,6 +98,16 @@ public enum CardThemeBrushKey
     SolidBackgroundBase
 }
 
+public enum CardGridItemsJustification
+{
+    Start = 0,
+    Center = 1,
+    End = 2,
+    SpaceAround = 3,
+    SpaceBetween = 4,
+    SpaceEvenly = 5
+}
+
 public enum CardLabelBindingSource
 {
     LiteralText,
@@ -190,8 +200,8 @@ public static class CardColorHelper
         if (!s.StartsWith('#'))
             s = "#" + s;
 
-        // Convert legacy 8-digit ARGB "#FFAABBCC" to standard 6-digit RGB "#AABBCC"
-        if (s.Length == 9 && s.StartsWith("#FF", StringComparison.Ordinal))
+        // Convert legacy 8-digit ARGB "#AARRGGBB" to standard 6-digit RGB "#RRGGBB"
+        if (s.Length == 9)
         {
             s = "#" + s[3..];
         }
@@ -390,6 +400,10 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
     public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateSolid("#525C75");
     public bool ShadowEnabled { get; set; } = false;
     public string ShadowTranslation { get; set; } = "0, 0, 16";
+    public CardSpacingThickness GridMargin { get; set; } = new(16);
+    public double GridColumnSpacing { get; set; } = 16.0;
+    public double GridRowSpacing { get; set; } = 16.0;
+    public CardGridItemsJustification GridItemsJustification { get; set; } = CardGridItemsJustification.Center;
 
     public CardRootElement()
     {
@@ -413,7 +427,11 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
             BorderThickness = BorderThickness,
             BorderBrush = BorderBrush.Clone(),
             ShadowEnabled = ShadowEnabled,
-            ShadowTranslation = ShadowTranslation
+            ShadowTranslation = ShadowTranslation,
+            GridMargin = GridMargin.Clone(),
+            GridColumnSpacing = GridColumnSpacing,
+            GridRowSpacing = GridRowSpacing,
+            GridItemsJustification = GridItemsJustification
         };
         CopyBaseTo(copy, generateNewIds);
         return copy;
