@@ -38,6 +38,32 @@
                 </StackPanel>
             </Flyout>
 
+            <Flyout x:Name="DuplicateThemeFlyout" Placement="BottomEdgeAlignedRight">
+                <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                    <TextBlock
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Duplicate Card Theme" />
+
+                    <TextBox
+                        Header="Theme Display Name"
+                        PlaceholderText="e.g., Default (2)"
+                        Text="{x:Bind ViewModel.DuplicateThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <InfoBar
+                        behaviors:ValidationPresentation.Form="{x:Bind ViewModel.DuplicateThemeForm, Mode=OneWay}"
+                        behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                        IsClosable="False"
+                        Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+
+                    <Button
+                        Click="DuplicateThemeConfirm_Click"
+                        Content="Duplicate Theme"
+                        HorizontalAlignment="Right"
+                        IsEnabled="{x:Bind ViewModel.DuplicateThemeForm.IsValid, Mode=OneWay}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+            </Flyout>
+
             <Flyout x:Name="DeleteConfirmationFlyout" Placement="BottomEdgeAlignedRight">
                 <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Delete this card theme?" />
@@ -71,6 +97,22 @@
                     Text="Open Folder">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE838;" />
+                    </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+
+                <MenuFlyoutItem
+                    Click="ExportTheme_Click"
+                    Text="Export">
+                    <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xEDE1;" />
+                    </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+
+                <MenuFlyoutItem
+                    Click="DuplicateTheme_Click"
+                    Text="Duplicate">
+                    <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xE8C8;" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
 

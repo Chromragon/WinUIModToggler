@@ -1,5 +1,9 @@
+using System;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.ViewModels.CardThemes;
 
@@ -50,6 +54,61 @@ public sealed partial class CardThemeCard : SettingsCard
         {
             ExplorerLauncher.OpenFolder(ViewModel.FolderPath);
         }
+    }
+
+    private async void ExportTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+            return;
+
+        var savePicker = new FileSavePicker();
+        var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        WinRT.Interop.InitializeWithWindow.Initialize(savePicker, hWnd);
+
+        savePicker.SuggestedStartLocation = PickerLocationId.Downloads;
+        savePicker.FileTypeChoices.Add(CardThemePackage.PackageFilterName, [CardThemePackage.PackageExtension]);
+        savePicker.SuggestedFileName = ViewModel.DisplayName;
+
+        var file = await savePicker.PickSaveFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await ViewModel.ExportThemeAsync(file.Path);
+        }
+        catch (Exception ex)
+        {
+            ContentDialog dialog = new()
+            {
+                Title = "Export Failed",
+                Content = $"Could not export the selected card theme.\n\n{ex.Message}",
+                CloseButtonText = "OK",
+                XamlRoot = XamlRoot
+            };
+
+            await dialog.ShowAsync();
+        }
+    }
+
+    private void DuplicateTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+            return;
+
+        ViewModel.DuplicateThemeForm.Fields.DisplayName.Value = ViewModel.SuggestDuplicateDisplayName();
+        DuplicateThemeFlyout.ShowAt(OptionsButton);
+    }
+
+    private async void DuplicateThemeConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+            return;
+
+        DuplicateThemeFlyout.Hide();
+        await ViewModel.DuplicateThemeForm.SubmitAsync();
     }
 
     private void DeleteTheme_Click(object sender, RoutedEventArgs e)

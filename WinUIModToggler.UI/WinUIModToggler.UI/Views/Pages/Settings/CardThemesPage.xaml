@@ -42,44 +42,60 @@
                                 <RepositionThemeTransition IsStaggeringEnabled="False" />
                             </StackPanel.ChildrenTransitions>
 
-                            <toolkitControls:SettingsCard
-                                Description="Create a new card theme starting from the default template"
+                            <toolkitControls:SettingsExpander
+                                Description="Create a new card theme from scratch or import an existing theme"
                                 Header="Add Card Theme"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
+                                <toolkitControls:SettingsExpander.Items>
+                                    <toolkitControls:SettingsCard
+                                        Description="Import a previously exported card theme archive (.zip), including its layout and assets"
+                                        Header="Import Existing Card Theme">
+                                        <Button
+                                            x:Name="ImportThemeButton"
+                                            Click="ImportThemeButton_Click"
+                                            Content="Import…"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" />
+                                    </toolkitControls:SettingsCard>
 
-                                <Button
-                                    Content="Add Card Theme"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center">
-                                    <Button.Flyout>
-                                        <Flyout x:Name="CreateThemeFlyout" Placement="BottomEdgeAlignedRight">
-                                            <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                                                <TextBlock
-                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                    Text="New Card Theme" />
+                                    <toolkitControls:SettingsCard
+                                        Description="Create a new card theme starting from the default template"
+                                        Header="Create New Card Theme">
+                                        <Button
+                                            Content="Create…"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center">
+                                            <Button.Flyout>
+                                                <Flyout x:Name="CreateThemeFlyout" Placement="BottomEdgeAlignedRight">
+                                                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                                        <TextBlock
+                                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                            Text="New Card Theme" />
 
-                                                <TextBox
-                                                    Header="Theme Display Name"
-                                                    PlaceholderText="e.g., Compact, Minimal"
-                                                    Text="{x:Bind ViewModel.CreateCardThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <TextBox
+                                                            Header="Theme Display Name"
+                                                            PlaceholderText="e.g., Compact, Minimal"
+                                                            Text="{x:Bind ViewModel.CreateCardThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                                <InfoBar
-                                                    behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateCardThemeForm, Mode=OneWay}"
-                                                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                                    IsClosable="False"
-                                                    Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+                                                        <InfoBar
+                                                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateCardThemeForm, Mode=OneWay}"
+                                                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                            IsClosable="False"
+                                                            Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
 
-                                                <Button
-                                                    Click="CreateThemeConfirm_Click"
-                                                    Content="Create Theme"
-                                                    HorizontalAlignment="Right"
-                                                    IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.IsValid, Mode=OneWay}"
-                                                    Style="{StaticResource AccentButtonStyle}" />
-                                            </StackPanel>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
-                            </toolkitControls:SettingsCard>
+                                                        <Button
+                                                            Click="CreateThemeConfirm_Click"
+                                                            Content="Create Theme"
+                                                            HorizontalAlignment="Right"
+                                                            IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.IsValid, Mode=OneWay}"
+                                                            Style="{StaticResource AccentButtonStyle}" />
+                                                    </StackPanel>
+                                                </Flyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </toolkitControls:SettingsCard>
+                                </toolkitControls:SettingsExpander.Items>
+                            </toolkitControls:SettingsExpander>
 
                             <!-- Card Themes List -->
                             <ItemsControl

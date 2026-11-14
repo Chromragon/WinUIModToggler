@@ -100,7 +100,9 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
         theme.DisplayName,
         theme.FolderPath,
         RenameCardTheme,
+        DuplicateCardTheme,
         DeleteCardTheme,
+        ExportCardThemeAsync,
         () => _allCardThemes.Select(t => t.DisplayName));
 
     public CardThemeListItemViewModel CreateCardTheme(string displayName)
@@ -120,5 +122,20 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
     public void DeleteCardTheme(string themeId)
     {
         _runtime.DeleteCardTheme(themeId);
+    }
+
+    public void DuplicateCardTheme(string sourceThemeId, string newDisplayName)
+    {
+        _runtime.DuplicateCardTheme(sourceThemeId, newDisplayName);
+    }
+
+    public Task ExportCardThemeAsync(string themeId, string destinationFilePath)
+    {
+        return _runtime.ExportCardThemeAsync(themeId, destinationFilePath);
+    }
+
+    public Task<CardTheme> ImportCardThemeAsync(string packageFilePath)
+    {
+        return _runtime.ImportCardThemeAsync(packageFilePath);
     }
 }

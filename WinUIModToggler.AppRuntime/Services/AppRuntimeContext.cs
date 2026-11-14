@@ -163,6 +163,107 @@ public sealed class AppRuntimeContext
         }
     }
 
+    public CardTheme DuplicateCardTheme(string sourceThemeId, string newDisplayName)
+    {
+        var themes = GetCardThemes();
+        if (!themes.TryGetValue(sourceThemeId, out var sourceTheme)
+            || string.IsNullOrWhiteSpace(sourceTheme.FolderPath)
+            || !Directory.Exists(sourceTheme.FolderPath))
+        {
+            throw new DirectoryNotFoundException("The source card theme folder does not exist.");
+        }
+
+        var cleanedName = newDisplayName.Trim();
+        var themeId = SlugHelper.GenerateSlug(
+            cleanedName,
+            proposedId => !themes.ContainsKey(proposedId));
+
+        var targetFolderPath = BuildUniqueDirectoryPath(
+            AppEnvironmentService.CardThemesFolderPath,
+            cleanedName,
+            "New Card Theme");
+
+        try
+        {
+            CopyDirectoryRecursive(sourceTheme.FolderPath, targetFolderPath);
+            Directory.CreateDirectory(Path.Combine(targetFolderPath, "Assets"));
+
+            var duplicatedTheme = CardThemeStorage.LoadFromDirectory(targetFolderPath);
+            duplicatedTheme.FolderPath = targetFolderPath;
+            duplicatedTheme.Id = themeId;
+            duplicatedTheme.DisplayName = cleanedName;
+
+            CardThemeStorage.Save(duplicatedTheme);
+            InvalidateCardThemesCache();
+            PublishCardThemes();
+
+            return duplicatedTheme;
+        }
+        catch
+        {
+            DeleteDirectoryWithRetry(targetFolderPath);
+            throw;
+        }
+    }
+
+    public Task ExportCardThemeAsync(string themeId, string destinationFilePath)
+    {
+        var themes = GetCardThemes();
+        if (!themes.TryGetValue(themeId, out var theme))
+        {
+            throw new KeyNotFoundException($"Card theme '{themeId}' was not found.");
+        }
+
+        return Task.Run(() => CardThemePackage.Export(theme.FolderPath, destinationFilePath));
+    }
+
+    public async Task<CardTheme> ImportCardThemeAsync(string packageFilePath)
+    {
+        var existingThemes = GetCardThemes();
+        var existingThemeIds = existingThemes.Keys.ToList();
+        var existingDisplayNames = existingThemes.Values.Select(t => t.DisplayName).ToList();
+
+        var importedTheme = await Task.Run(() =>
+        {
+            var peekedManifest = CardThemePackage.PeekManifest(packageFilePath);
+            var resolvedDisplayName = CardThemePackage.ResolveImportedDisplayName(
+                peekedManifest.DisplayName,
+                existingDisplayNames);
+            var targetFolderPath = BuildUniqueDirectoryPath(
+                AppEnvironmentService.CardThemesFolderPath,
+                resolvedDisplayName,
+                "Imported Card Theme");
+
+            return CardThemePackage.Import(
+                packageFilePath,
+                targetFolderPath,
+                existingThemeIds,
+                existingDisplayNames);
+        });
+
+        InvalidateCardThemesCache();
+        PublishCardThemes();
+
+        return importedTheme;
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string destinationDir)
+    {
+        Directory.CreateDirectory(destinationDir);
+
+        foreach (var filePath in Directory.EnumerateFiles(sourceDir))
+        {
+            var destFilePath = Path.Combine(destinationDir, Path.GetFileName(filePath));
+            File.Copy(filePath, destFilePath, overwrite: true);
+        }
+
+        foreach (var subDirPath in Directory.EnumerateDirectories(sourceDir))
+        {
+            var destSubDirPath = Path.Combine(destinationDir, Path.GetFileName(subDirPath));
+            CopyDirectoryRecursive(subDirPath, destSubDirPath);
+        }
+    }
+
     public void ImportCardThemeAsset(CardTheme theme, string sourceFilePath)
     {
         if (string.IsNullOrWhiteSpace(theme.FolderPath) || !File.Exists(sourceFilePath))
