@@ -17,6 +17,8 @@ using Windows.System;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
+using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -65,6 +67,7 @@ public sealed partial class BrowsePage : Page
     // 🎨 Bindable Properties & Dependencies
     // ==========================================
     public BrowsePageViewModel ViewModel { get; }
+    private readonly ModalService _modalService;
 
     // ==========================================
     // 🏗️ Constructor & Lifecycle Management
@@ -72,6 +75,7 @@ public sealed partial class BrowsePage : Page
     public BrowsePage()
     {
         ViewModel = App.Services.GetRequiredService<BrowsePageViewModel>();
+        _modalService = App.Services.GetRequiredService<ModalService>();
 
         InitializeComponent();
 
@@ -312,6 +316,24 @@ public sealed partial class BrowsePage : Page
             .WhereNotNull()
             .Subscribe(OnSectionClicked)
             .DisposeWith(_disposables!);
+
+        // 5. Filters Button Modal Trigger
+        Observable.FromEventPattern<RoutedEventHandler, RoutedEventArgs>(
+                h => FiltersButton.Click += h,
+                h => FiltersButton.Click -= h)
+            .Subscribe(_ => OpenFiltersModal())
+            .DisposeWith(_disposables!);
+    }
+
+    private void OpenFiltersModal()
+    {
+        if (!ViewModel.Filters.HasDimensionFilters)
+            return;
+
+        _ = _modalService.ShowAsync(
+            new BrowseFiltersModalContent(
+                ViewModel.Filters,
+                () => _modalService.Close()));
     }
 
     private void SetupKeyboardScrollObservable()

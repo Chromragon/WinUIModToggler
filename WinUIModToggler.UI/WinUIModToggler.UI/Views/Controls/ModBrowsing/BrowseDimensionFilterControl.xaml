@@ -1,0 +1,51 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.ModBrowsing.BrowseDimensionFilterControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods">
+
+    <StackPanel Spacing="10">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Grid.Column="0"
+                Height="1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" />
+
+            <Border
+                Grid.Column="2"
+                Height="1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        </Grid>
+
+        <controls:TokenView
+            x:Name="ValuesTokenView"
+            HorizontalAlignment="Stretch"
+            CanRemoveTokens="False"
+            IsWrapped="True"
+            ItemsSource="{x:Bind ViewModel.Options, Mode=OneWay}"
+            SelectionChanged="ValuesTokenView_SelectionChanged"
+            SelectionMode="Multiple">
+            <controls:TokenView.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:BrowseDimensionFilterOptionViewModel">
+                    <TextBlock Text="{x:Bind DisplayName}" />
+                </DataTemplate>
+            </controls:TokenView.ItemTemplate>
+        </controls:TokenView>
+    </StackPanel>
+</UserControl>

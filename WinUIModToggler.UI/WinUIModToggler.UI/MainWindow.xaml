@@ -15,5 +15,8 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <ContentPresenter x:Name="ContentPresenter" />
+    <Grid>
+        <ContentPresenter x:Name="ContentPresenter" />
+        <localControls:ModalHost x:Name="ModalHost" />
+    </Grid>
 </Window>

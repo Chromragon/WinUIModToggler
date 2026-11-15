@@ -43,6 +43,8 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     public Selection<StringSelectionOption> NamespaceSelection { get; private set; } = null!;
 
+    public BrowseFiltersViewModel Filters { get; } = new();
+
     private IReadOnlyList<ResolvedMod> _resolvedMods = [];
 
     private GameProfile _gameProfile;
@@ -61,12 +63,23 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
-        Mods = new AdvancedCollectionView(_allMods);
+        Mods = new AdvancedCollectionView(_allMods)
+        {
+            Filter = FilterMod
+        };
 
         Sections = new AdvancedCollectionView(_allSections)
         {
             Filter = FilterSection
         };
+
+        Filters.Changed
+            .Subscribe(_ =>
+            {
+                Mods.RefreshFilter();
+                Sections.RefreshFilter();
+                _browseContentRefreshed.OnNext(Unit.Default);
+            });
 
         _runtime.ParsedMods
             .CombineLatest(
@@ -116,6 +129,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         {
             _currentNamespaceMods = [];
             _allSections.Clear();
+            Filters.SyncDimensions(null, null, []);
             RefreshVisibleMods();
             return;
         }
@@ -130,9 +144,21 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 x.SectionDefinition is not null)
             .ToList();
 
+        var namespaceDefinition = _gameProfile.Namespaces.FirstOrDefault(
+            x => string.Equals(
+                x.RoutingKeyword,
+                option.Value,
+                StringComparison.OrdinalIgnoreCase));
+
+        Filters.SyncDimensions(
+            _gameProfile.Settings.ProfileId,
+            option.Value,
+            namespaceDefinition?.Dimensions ?? []);
+
         RefreshSections(
             option.Value,
             _gameProfile,
+            namespaceDefinition,
             _currentNamespaceMods);
 
         RefreshVisibleMods();
@@ -145,6 +171,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         _currentNamespaceMods = [];
         _allSections.Clear();
         _allMods.Clear();
+        Filters.SyncDimensions(null, null, []);
         if (NamespaceSelection != null)
         {
             NamespaceSelection.SelectedOption = null;
@@ -281,6 +308,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private void RefreshSections(
         string selectedNamespace,
         GameProfile profile,
+        NamespaceDefinition? namespaceDefinition,
         IReadOnlyCollection<ResolvedMod> resolvedMods)
     {
         _allSections.Clear();
@@ -291,12 +319,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 selectedNamespace,
                 StringComparison.OrdinalIgnoreCase))
             .ToList();
-
-        var namespaceDefinition = profile.Namespaces.FirstOrDefault(
-            x => string.Equals(
-                x.RoutingKeyword,
-                selectedNamespace,
-                StringComparison.OrdinalIgnoreCase));   
 
         if (namespaceDefinition is not null)
         {
@@ -331,7 +353,8 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             _allSections.Add(new BrowseSectionViewModel(
                 key: section.Key,
                 displayName: section.DisplayName,
-                iconPath: iconPath));
+                iconPath: iconPath,
+                dimensions: section.Dimensions));
         }
     }
 
@@ -378,6 +401,10 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private bool FilterSection(object item)
     {
         var section = (BrowseSectionViewModel)item;
+
+        if (!Filters.MatchesDimensions(section.Dimensions))
+            return false;
+
         var search = SectionSearchText.Trim();
 
         if (search.Length == 0)
@@ -390,7 +417,17 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     public ModCardViewModel? GetFirstModForSection(string sectionKey)
     {
-        return _allMods.FirstOrDefault(x => x.SectionKey == sectionKey);
+        return Mods
+            .Cast<ModCardViewModel>()
+            .FirstOrDefault(x => x.SectionKey == sectionKey);
+    }
+
+    private bool FilterMod(object item)
+    {
+        if (item is not ModCardViewModel mod)
+            return false;
+
+        return Filters.MatchesDimensions(mod.Model.SectionDefinition?.Dimensions);
     }
 
     public BrowseSectionViewModel? GetSectionByKey(string sectionKey)

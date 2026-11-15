@@ -1,0 +1,52 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.Common.ModalHost"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed">
+
+    <Grid x:Name="RootGrid">
+        <!-- Dimmed modal backdrop -->
+        <Border
+            x:Name="BackdropBorder"
+            Background="{ThemeResource SmokeFillColorDefaultBrush}"
+            Opacity="0"
+            PointerPressed="BackdropBorder_PointerPressed" />
+
+        <!-- Dialog viewport container (top padding keeps clear of titlebar caption buttons) -->
+        <Grid
+            Margin="24,48,24,24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+            <Grid
+                x:Name="DialogContainer"
+                IsTabStop="True"
+                Opacity="0"
+                RenderTransformOrigin="0.5,0.5"
+                TabFocusNavigation="Cycle"
+                Translation="0,0,32"
+                XYFocusKeyboardNavigation="Disabled">
+                <Grid.RenderTransform>
+                    <CompositeTransform
+                        x:Name="DialogTransform"
+                        ScaleX="1"
+                        ScaleY="1" />
+                </Grid.RenderTransform>
+
+                <Border
+                    x:Name="DialogSurface"
+                    MinWidth="260"
+                    MaxWidth="720"
+                    MaxHeight="760"
+                    Background="{ThemeResource ContentDialogBackground}"
+                    BorderBrush="{ThemeResource ContentDialogBorderBrush}"
+                    BorderThickness="{ThemeResource ContentDialogBorderWidth}"
+                    CornerRadius="{ThemeResource OverlayCornerRadius}">
+                    <ContentPresenter
+                        x:Name="DialogContentPresenter"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

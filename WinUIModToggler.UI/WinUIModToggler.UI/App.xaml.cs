@@ -59,6 +59,7 @@ namespace WinUIModToggler.UI
             services.AddSingleton<CardThemeResourcesService>();
             services.AddSingleton<CardThemeEditorService>();
             services.AddSingleton<ModCardAnimationSyncService>();
+            services.AddSingleton<ModalService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();
             services.AddTransient<NamespacesPageViewModel>();
