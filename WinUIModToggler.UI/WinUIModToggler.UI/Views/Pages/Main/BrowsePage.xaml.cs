@@ -5,9 +5,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
-using System.Diagnostics;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -88,15 +88,21 @@ public sealed partial class BrowsePage : Page
 
         ModsScrollView.Focus(FocusState.Pointer);
 
-        SectionSearchTextBox.AddHandler(
-            UIElement.KeyDownEvent,
-            new KeyEventHandler(SectionSearchBox_KeyDown),
-            true);
+        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
+            h => SectionSearchTextBox.AddHandler(UIElement.KeyDownEvent, h, handledEventsToo: true),
+            h => SectionSearchTextBox.RemoveHandler(UIElement.KeyDownEvent, h))
+        .Where(x => x.EventArgs.Key is VirtualKey.Enter or VirtualKey.Escape)
+        .Subscribe(x =>
+        {
+            ModsScrollView.Focus(FocusState.Pointer);
+            x.EventArgs.Handled = true;
+        })
+        .DisposeWith(_disposables);
 
         // Observe CurrentCardTheme on the ViewModel
         ViewModel
             .ObserveProperty(x => x.CurrentCardTheme)
-            .Where(style => style is not null)
+            .Where(theme => theme is not null)
             .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
@@ -173,6 +179,7 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        ModsRepeater.ItemsSource = null;
         CancelDistantSectionJump();
         _disposables?.Dispose();
         _sectionTrackingDisposables?.Dispose();
@@ -247,34 +254,34 @@ public sealed partial class BrowsePage : Page
             .DisposeWith(_disposables!);
 
         // Sidebar user scroll detection (mouse wheel & thumb drag)
-        Sidebar.AddHandler(
-            UIElement.PointerWheelChangedEvent,
-            new PointerEventHandler((_, _) =>
+        Observable.FromEventPattern<PointerEventHandler, PointerRoutedEventArgs>(
+                h => Sidebar.AddHandler(UIElement.PointerWheelChangedEvent, h, handledEventsToo: true),
+                h => Sidebar.RemoveHandler(UIElement.PointerWheelChangedEvent, h))
+            .Subscribe(_ =>
             {
                 _userScrolledSidebar = true;
-                Debug.WriteLine("[BrowsePage] Sidebar user wheel scroll detected");
-            }),
-            handledEventsToo: true);
+            })
+            .DisposeWith(_disposables!);
 
-        void AttachSidebarScrollViewer()
-        {
-            if (_sectionsScrollViewer != null) return;
-            _sectionsScrollViewer = FindDescendant<ScrollViewer>(SectionsList);
-            if (_sectionsScrollViewer != null)
+        Observable.FromEventPattern<RoutedEventHandler, RoutedEventArgs>(
+                h => SectionsList.Loaded += h,
+                h => SectionsList.Loaded -= h)
+            .Select(_ => Unit.Default)
+            .StartWith(Unit.Default)
+            .Select(_ => FindDescendant<ScrollViewer>(SectionsList))
+            .WhereNotNull()
+            .DistinctUntilChanged()
+            .Select(scrollViewer =>
+                Observable.FromEventPattern<EventHandler<ScrollViewerViewChangedEventArgs>, ScrollViewerViewChangedEventArgs>(
+                    h => scrollViewer.ViewChanged += h,
+                    h => scrollViewer.ViewChanged -= h))
+            .Switch()
+            .Where(_ => !_isProgrammaticSidebarScroll)
+            .Subscribe(_ =>
             {
-                _sectionsScrollViewer.ViewChanged += (_, _) =>
-                {
-                    if (!_isProgrammaticSidebarScroll)
-                    {
-                        _userScrolledSidebar = true;
-                        Debug.WriteLine("[BrowsePage] Sidebar user ScrollViewer scroll detected");
-                    }
-                };
-            }
-        }
-
-        AttachSidebarScrollViewer();
-        SectionsList.Loaded += (_, _) => AttachSidebarScrollViewer();
+                _userScrolledSidebar = true;
+            })
+            .DisposeWith(_disposables!);
 
         // 2. Main Scroll View Pointer Focus Capture
         // Only capture focus while the window is active; otherwise, pointer-driven
