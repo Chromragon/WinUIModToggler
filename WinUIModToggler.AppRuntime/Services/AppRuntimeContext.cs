@@ -118,6 +118,9 @@ public sealed class AppRuntimeContext
         PublishCardThemes();
     }
 
+    public string SerializeCardThemeSnapshot(CardTheme theme) =>
+        CardThemeStorage.SerializeComparisonSnapshot(theme);
+
     public CardTheme CreateCardTheme(string displayName)
     {
         var cleanedName = displayName.Trim();

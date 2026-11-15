@@ -8,6 +8,7 @@ namespace WinUIModToggler.ViewModels.CardStyleEditor;
 public sealed partial class CardStyleEditorViewModel : ObservableObject
 {
     private readonly AppRuntimeContext _runtime;
+    private string _savedSnapshot = string.Empty;
 
     public CardTheme CurrentStyle { get; private set; } = null!;
 
@@ -16,11 +17,17 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(TitleBarTitle))]
     public partial bool HasUnsavedChanges { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(TitleBarTitle))]
     public partial string StyleDisplayName { get; set; } = "Default";
+
+    public string TitleBarTitle => HasUnsavedChanges
+        ? $"{StyleDisplayName} *"
+        : StyleDisplayName;
 
     public string WindowTitle => HasUnsavedChanges
         ? $"{StyleDisplayName} • Card Theme Editor *"
@@ -43,6 +50,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         RootNodes.Add(new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified));
 
         RefreshAssetsList();
+        _savedSnapshot = _runtime.SerializeCardThemeSnapshot(CurrentStyle);
         HasUnsavedChanges = false;
     }
 
@@ -59,6 +67,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
     {
         _runtime.SaveCardTheme(CurrentStyle);
         StyleDisplayName = CurrentStyle.DisplayName;
+        _savedSnapshot = _runtime.SerializeCardThemeSnapshot(CurrentStyle);
         HasUnsavedChanges = false;
     }
 
@@ -69,8 +78,16 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
             RefreshTreeNodesRecursive(RootNodes[0]);
         }
 
-        HasUnsavedChanges = true;
+        UpdateHasUnsavedChanges();
         StyleChanged?.Invoke();
+    }
+
+    private void UpdateHasUnsavedChanges()
+    {
+        HasUnsavedChanges = !string.Equals(
+            _runtime.SerializeCardThemeSnapshot(CurrentStyle),
+            _savedSnapshot,
+            StringComparison.Ordinal);
     }
 
     private static void RefreshTreeNodesRecursive(CardLayerTreeItemViewModel node)
@@ -258,7 +275,7 @@ public sealed partial class CardStyleEditorViewModel : ObservableObject
         // 4. Synchronize underlying semantic model Children lists from the TreeView hierarchy
         SyncModelChildrenRecursive(rootNode);
 
-        HasUnsavedChanges = true;
+        UpdateHasUnsavedChanges();
         StyleChanged?.Invoke();
     }
 

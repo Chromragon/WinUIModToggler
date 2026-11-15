@@ -41,7 +41,7 @@ public sealed partial class CardThemeEditorWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(EditorTitleBar);
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         WindowPlacementHelper.Center(window: AppWindow, width: 1280, height: 840);
         Title = ViewModel.WindowTitle;
 
@@ -147,7 +147,7 @@ public sealed partial class CardThemeEditorWindow : Window
         {
             var errorDialog = new ContentDialog
             {
-                Title = "Error Saving Style",
+                Title = "Error Saving Theme",
                 Content = ex.Message,
                 CloseButtonText = "OK",
                 XamlRoot = RootGrid.XamlRoot
@@ -529,7 +529,7 @@ public sealed partial class CardThemeEditorWindow : Window
                     textBlock.Text = "Saved!";
                     await Task.Delay(1500);
                     icon.Glyph = "\uE74E";
-                    textBlock.Text = "Save Style";
+                    textBlock.Text = "Save Theme";
                 }
             }
         }
@@ -537,7 +537,7 @@ public sealed partial class CardThemeEditorWindow : Window
         {
             var dialog = new ContentDialog
             {
-                Title = "Error Saving Style",
+                Title = "Error Saving Theme",
                 Content = ex.Message,
                 CloseButtonText = "OK",
                 XamlRoot = RootGrid.XamlRoot

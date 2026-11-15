@@ -74,6 +74,18 @@ internal static class CardThemeStorage
         RefreshAssetsMetadata(theme);
     }
 
+    public static string SerializeComparisonSnapshot(CardTheme theme)
+    {
+        var snapshot = new CardTheme
+        {
+            Id = theme.Id,
+            DisplayName = string.Empty,
+            Root = theme.Root
+        };
+
+        return UserWorkspaceStorage.SerializeJson(snapshot);
+    }
+
     public static void EnsureDefaultAssets(string folderPath)
     {
         string assetsFolder = Path.Combine(folderPath, "Assets");

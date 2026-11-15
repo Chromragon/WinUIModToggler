@@ -12,18 +12,23 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="RootGrid" Background="Transparent">
         <Grid.RowDefinitions>
-            <RowDefinition Height="46" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <TitleBar
             x:Name="EditorTitleBar"
             Grid.Row="0"
-            Title="{x:Bind ViewModel.WindowTitle, Mode=OneWay}"
+            Title="{x:Bind ViewModel.TitleBarTitle, Mode=OneWay}"
+            Subtitle="Card Theme Editor"
             IsBackButtonVisible="False"
-            IsPaneToggleButtonVisible="False" />
+            IsPaneToggleButtonVisible="False">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -42,7 +47,7 @@
             <!-- ========================================== -->
             <!-- 1. LEFT PANE: LAYERS & ASSETS              -->
             <!-- ========================================== -->
-            <Grid Grid.Column="0" RowSpacing="8" Padding="12,8,12,12">
+            <Grid Grid.Column="0" RowSpacing="8" Padding="12,8,12,12" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -218,10 +223,11 @@
                                 x:Name="SaveStyleButton"
                                 VerticalAlignment="Center"
                                 Style="{StaticResource AccentButtonStyle}"
+                                IsEnabled="{x:Bind ViewModel.HasUnsavedChanges, Mode=OneWay}"
                                 Click="SaveStyleButton_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                    <TextBlock Text="Save Style" />
+                                    <TextBlock Text="Save Theme" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -242,6 +248,7 @@
             <Frame
                 x:Name="PropertyFrame"
                 Grid.Column="4"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
                 IsNavigationStackEnabled="False" />
         </Grid>
     </Grid>
