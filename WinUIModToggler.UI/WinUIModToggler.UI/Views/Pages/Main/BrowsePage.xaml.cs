@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -41,7 +40,6 @@ public sealed partial class BrowsePage : Page
     private bool _isPointerOverSidebar;
     private bool _userScrolledSidebar;
     private bool _isProgrammaticSidebarScroll;
-    private ScrollViewer? _sectionsScrollViewer;
 
     // Tracks programmatic navigation to prevent sidebar section flicker during section jump animations
     private bool _isSectionNavigating;
@@ -348,7 +346,6 @@ public sealed partial class BrowsePage : Page
             .ObserveOnWinUI()
             .Subscribe(_ =>
             {
-                Debug.WriteLine($"[BrowsePage] ScrollState changed: {ModsScrollView.State} (Offset={ModsScrollView.VerticalOffset:F1})");
                 if (ModsScrollView.State == ScrollingInteractionState.Idle)
                 {
                     if (_isSectionNavigating)
@@ -461,8 +458,6 @@ public sealed partial class BrowsePage : Page
         double distantThreshold = ModsScrollView.ActualHeight * DistantScrollThresholdViewportMultiplier;
         double distance = Math.Abs(destinationOffset - currentOffset);
 
-        Debug.WriteLine($"[BrowsePage] >>> SectionClicked: '{section.DisplayName}' | Current={currentOffset:F1}, Target={destinationOffset:F1}, Distance={distance:F1}, Threshold={distantThreshold:F1}");
-
         _isSectionNavigating = true;
 
         if (distance > distantThreshold)
@@ -503,8 +498,6 @@ public sealed partial class BrowsePage : Page
             .Where(_ => IsLoaded)
             .Subscribe(_ =>
             {
-                Debug.WriteLine($"[BrowsePage] >>> DistantJump -> JumpOffset={jumpOffset:F1}, Target={targetOffset:F1}");
-
                 // Phase 2 & 3: Snap closer without animation, then animate to target
                 ApplyScrollOffset(jumpOffset, ScrollingAnimationMode.Disabled);
                 ApplyScrollOffset(targetOffset, ScrollingAnimationMode.Enabled);
@@ -653,7 +646,6 @@ public sealed partial class BrowsePage : Page
     private void ApplyScrollOffset(double offset, ScrollingAnimationMode animationMode = ScrollingAnimationMode.Enabled)
     {
         _targetScrollOffset = offset;
-        Debug.WriteLine($"[BrowsePage] ApplyScrollOffset -> Target={offset:F1}, Mode={animationMode}");
 
         ModsScrollView.ScrollTo(
             0,
@@ -704,17 +696,8 @@ public sealed partial class BrowsePage : Page
     }
 
     // ==========================================
-    // 🛠️ Specialized Control Handlers
+    // 🛠️ Visual Tree Helpers
     // ==========================================
-    private void SectionSearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key is VirtualKey.Enter or VirtualKey.Escape)
-        {
-            ModsScrollView.Focus(FocusState.Pointer);
-            e.Handled = true;
-        }
-    }
-
     private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
     {
         int count = VisualTreeHelper.GetChildrenCount(parent);
