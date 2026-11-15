@@ -52,12 +52,13 @@ public sealed partial class BrowsePage : Page
     private const double DistantScrollApproachViewportMultiplier = 4.0;
     private const double DistantScrollThresholdViewportMultiplier = 8.0;
 
-    // Tracks the active target offset across continuous key presses or section clicks
+    private const double FullRowCooldownMs = 500.0;
+
+    // Tracks the active target offset across discrete key steps or section clicks
     private ScrollDirection? _keyboardScrollDirection;
     private double _targetScrollOffset;
-
-    private bool _isKeyDown;
     private DateTimeOffset _lastScrollStepTime = DateTimeOffset.MinValue;
+    private TimeSpan _scrollStepCooldown = TimeSpan.Zero;
 
     private CompositeDisposable? _disposables;
     private CompositeDisposable? _sectionTrackingDisposables;
@@ -361,30 +362,17 @@ public sealed partial class BrowsePage : Page
             })
             .DisposeWith(_disposables!);
 
-        // 3. KeyDown Events for WASD Stepping
+        // 3. KeyDown Events for Discrete W/S Stepping (ignores OS key-repeat)
         Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
                 h => ModsScrollView.KeyDown += h,
                 h => ModsScrollView.KeyDown -= h)
             .Where(_ => FocusManager.GetFocusedElement(XamlRoot) is not (TextBox or AutoSuggestBox))
             .Where(e => e.EventArgs.Key is VirtualKey.W or VirtualKey.S)
-            .Select(e =>
-            {
-                e.EventArgs.Handled = true;
-                return e.EventArgs.Key == VirtualKey.W ? ScrollDirection.Up : ScrollDirection.Down;
-            })
+            .Do(e => e.EventArgs.Handled = true)
+            .Where(e => !e.EventArgs.KeyStatus.WasKeyDown)
+            .Select(e => e.EventArgs.Key == VirtualKey.W ? ScrollDirection.Up : ScrollDirection.Down)
             .ObserveOnWinUI()
             .Subscribe(ExecuteScrollStep)
-            .DisposeWith(_disposables!);
-
-        // 4. KeyUp Events (Flags physical key release)
-        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
-                h => ModsScrollView.KeyUp += h,
-                h => ModsScrollView.KeyUp -= h)
-            .Where(e => e.EventArgs.Key is VirtualKey.W or VirtualKey.S)
-            .Subscribe(_ =>
-            {
-                // _isKeyDown = false;
-            })
             .DisposeWith(_disposables!);
     }
 
@@ -631,54 +619,33 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     private void ExecuteScrollStep(ScrollDirection direction)
     {
-        _userScrolledSidebar = false;
-        double actualOffset = ModsScrollView.VerticalOffset;
-
         if (_isSectionNavigating)
         {
             return;
         }
 
-        double baseOffset;
-        if (_keyboardScrollDirection != direction)
-        {
-            _keyboardScrollDirection = direction;
-            baseOffset = actualOffset;
-        }
-        else
-        {
-            baseOffset = _targetScrollOffset;
-        }
-
-        // --- ACCELERATION LIMITER ---
-        double currentLeadDistance = Math.Abs(_targetScrollOffset - actualOffset);
-        double maxAllowedLead = _gridLayout.RowPitch * 1.2;
-
-        if (_keyboardScrollDirection == direction && currentLeadDistance >= maxAllowedLead)
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (now - _lastScrollStepTime < _scrollStepCooldown)
         {
             return;
         }
+
+        _userScrolledSidebar = false;
+        double actualOffset = ModsScrollView.VerticalOffset;
+        double baseOffset = _keyboardScrollDirection == direction
+            ? _targetScrollOffset
+            : actualOffset;
 
         double nextOffset = CalculateNextScrollOffset(direction, baseOffset);
-
-        if (nextOffset == _targetScrollOffset)
-        {
-            return;
-        }
-
         double distance = Math.Abs(nextOffset - baseOffset);
-        TimeSpan requiredCooldown = CalculateCooldownForDistance(distance);
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
-        if (_isKeyDown && (now - _lastScrollStepTime < requiredCooldown))
+        if (distance < 0.5)
         {
             return;
         }
 
-        _isKeyDown = true;
+        _keyboardScrollDirection = direction;
         _lastScrollStepTime = now;
-        _targetScrollOffset = nextOffset;
+        _scrollStepCooldown = CalculateCooldownForDistance(distance);
 
         ApplyScrollOffset(nextOffset, ScrollingAnimationMode.Enabled);
     }
@@ -700,8 +667,6 @@ public sealed partial class BrowsePage : Page
     {
         _keyboardScrollDirection = null;
         _targetScrollOffset = ModsScrollView.VerticalOffset;
-        _lastScrollStepTime = DateTimeOffset.MinValue;
-        _isKeyDown = false;
     }
 
     private double? CalculateScrollOffsetForMod(ModCardViewModel target)
@@ -727,14 +692,13 @@ public sealed partial class BrowsePage : Page
             ViewModel.Mods.Count);
     }
 
-    private static TimeSpan CalculateCooldownForDistance(double distance)
+    private TimeSpan CalculateCooldownForDistance(double distance)
     {
-        const double msPerPixel = 1.0;
-        const double minMs = 1.0;
-        const double maxMs = 500.0;
+        const double minMs = 50.0;
 
-        double totalMs = distance * msPerPixel;
-        double clampedMs = Math.Clamp(totalMs, minMs, maxMs);
+        double rowPitch = _gridLayout.RowPitch;
+        double ratio = rowPitch > 0 ? distance / rowPitch : 1.0;
+        double clampedMs = Math.Clamp(ratio * FullRowCooldownMs, minMs, FullRowCooldownMs);
 
         return TimeSpan.FromMilliseconds(clampedMs);
     }
