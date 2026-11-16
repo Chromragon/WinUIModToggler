@@ -171,6 +171,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         _currentNamespaceMods = [];
         _allSections.Clear();
         _allMods.Clear();
+        SectionSearchText = string.Empty;
         Filters.SyncDimensions(null, null, []);
         if (NamespaceSelection != null)
         {
@@ -185,6 +186,16 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         IReadOnlyCollection<ParsedMod> mods,
         GameProfile profile)
     {
+        bool isProfileChanged = !string.Equals(
+            _gameProfile?.Settings.ProfileId,
+            profile.Settings.ProfileId,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (isProfileChanged)
+        {
+            SectionSearchText = string.Empty;
+        }
+
         var previousSelection = NamespaceSelection.SelectedOption?.Value;
 
         CurrentCardTheme = ResolveCardTheme(
