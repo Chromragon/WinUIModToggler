@@ -1,0 +1,290 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Main.SelectionPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:modBrowsingControls="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods">
+
+    <Grid Background="Transparent">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="250" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Main Active Mods Grid -->
+        <Grid Grid.Column="0">
+            <ScrollView
+                x:Name="ModsScrollView"
+                HorizontalContentAlignment="Center"
+                IsTabStop="True">
+                <ItemsRepeater
+                    x:Name="ModsRepeater"
+                    Margin="16"
+                    VerticalCacheLength="4.0"
+                    ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            MinItemWidth="250"
+                            MinItemHeight="400"
+                            MinColumnSpacing="16"
+                            MinRowSpacing="16"
+                            Orientation="Horizontal"
+                            ItemsJustification="Center" />
+                    </ItemsRepeater.Layout>
+
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate>
+                            <modBrowsingControls:ModCard />
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollView>
+
+            <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="6"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{ThemeResource SubtitleTextBlockStyle}"
+                    Text="No active mods" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Enable mods in Browse or apply a preset from the sidebar." />
+            </StackPanel>
+        </Grid>
+
+        <!-- Mix & Presets Sidebar -->
+        <Grid
+            x:Name="Sidebar"
+            Grid.Column="1"
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1,0,0,0"
+            IsTabStop="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- 1. Current Mix Overview -->
+            <StackPanel Grid.Row="0">
+                <Grid Padding="12,12,12,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource BodyStrongTextBlockStyle}"
+                        Text="Current Mix" />
+
+                    <Button
+                        Grid.Column="1"
+                        Padding="8,4"
+                        Click="ClearMixButton_Click"
+                        IsEnabled="{x:Bind ViewModel.CanClearMix, Mode=OneWay}"
+                        ToolTipService.ToolTip="Disable all mods on disk and clear mix">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                            <TextBlock Text="Clear" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <ScrollViewer
+                    x:Name="MixLayersScrollViewer"
+                    MaxHeight="220"
+                    Margin="0,0,0,12"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="{x:Bind ViewModel.HasMixLayers, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid Padding="12,0,12,0">
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.MixLayers, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:SelectionMixLayerItemViewModel">
+                                    <Border
+                                        Padding="10,6"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6">
+                                        <Grid ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                <TextBlock
+                                                    Style="{ThemeResource BodyTextBlockStyle}"
+                                                    Text="{x:Bind Title}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Style="{ThemeResource CaptionTextBlockStyle}"
+                                                    Text="{x:Bind SummaryText}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
+                                            <Button
+                                                Grid.Column="1"
+                                                Width="24"
+                                                Height="24"
+                                                Padding="0"
+                                                VerticalAlignment="Center"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="RemoveMixLayerButton_Click"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="Remove preset from mix"
+                                                Visibility="{x:Bind IsRemovable, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <FontIcon FontSize="10" Glyph="&#xE8BB;" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+
+                <TextBlock
+                    Margin="12,0,12,12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="No active mods."
+                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            </StackPanel>
+
+            <!-- Divider -->
+            <Border
+                Grid.Row="1"
+                Height="1"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <!-- 2. Presets Header & Search -->
+            <StackPanel
+                Grid.Row="2"
+                Padding="12,12,12,8"
+                Spacing="8">
+                <TextBlock
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="Presets" />
+
+                <commmonControls:SearchTextBox
+                    x:Name="PresetSearchTextBox"
+                    PlaceholderText="Search presets..."
+                    Text="{x:Bind ViewModel.PresetSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+
+            <!-- Presets List -->
+            <ScrollViewer
+                Grid.Row="3"
+                VerticalScrollBarVisibility="Auto">
+                <Grid Padding="12,0,12,12">
+                    <ItemsControl
+                        ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasPresets, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:SelectionPresetItemViewModel">
+                                <Border
+                                    Padding="10,8"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                    <Grid ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel
+                                            Grid.Column="0"
+                                            VerticalAlignment="Center"
+                                            Spacing="1">
+                                            <TextBlock
+                                                Style="{ThemeResource BodyTextBlockStyle}"
+                                                Text="{x:Bind Name}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind Name}" />
+                                            <TextBlock
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                                Text="{x:Bind ModCountText}" />
+                                        </StackPanel>
+
+                                        <StackPanel
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="1">
+                                            <Button
+                                                Width="24"
+                                                Height="24"
+                                                Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="ReplaceWithPresetButton_Click"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="Replace selection with this preset">
+                                                <FontIcon FontSize="11" Glyph="&#xE8AB;" />
+                                            </Button>
+                                            <Button
+                                                Width="24"
+                                                Height="24"
+                                                Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="MergeOverridePresetButton_Click"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="Merge (replace conflicting mods)">
+                                                <FontIcon FontSize="11" Glyph="&#xE895;" />
+                                            </Button>
+                                            <Button
+                                                Width="24"
+                                                Height="24"
+                                                Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="MergeFillPresetButton_Click"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="Merge (keep existing mods)">
+                                                <FontIcon FontSize="11" Glyph="&#xE710;" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock
+                        Margin="4,8"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Text="No presets yet. Create one in Presets or right-click a mod card."
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.HasNoPresets, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

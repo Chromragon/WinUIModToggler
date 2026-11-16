@@ -21,7 +21,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 {
     private readonly AppRuntimeContext _runtime;
     private readonly IUiScheduler _uiScheduler;
-    private readonly SemaphoreSlim _toggleLock = new(1, 1);
 
     [ObservableProperty]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
@@ -103,6 +102,16 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         _runtime.CardThemes
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());
+
+        _runtime.ModStatesChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(_ =>
+            {
+                foreach (var modVm in _allMods)
+                {
+                    modVm.RefreshState();
+                }
+            });
 
         NamespaceSelection = new Selection<StringSelectionOption>(ChangeNamespace);
     }
@@ -273,47 +282,9 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         return _runtime.LoadDefaultCardTheme();
     }
 
-    private async Task ToggleModAsync(ModCardViewModel targetCard)
+    private Task ToggleModAsync(ModCardViewModel targetCard)
     {
-        await _toggleLock.WaitAsync();
-        try
-        {
-            bool turningOn = targetCard.IsDisabled;
-
-            if (turningOn)
-            {
-                var targetMod = targetCard.Model.Mod;
-
-                if (!string.IsNullOrWhiteSpace(targetMod.Target))
-                {
-                    var conflictingMods = _allMods
-                        .Where(vm => vm != targetCard
-                                     && vm.IsEnabled
-                                     && string.Equals(
-                                         vm.Model.Mod.Target,
-                                         targetMod.Target,
-                                         StringComparison.OrdinalIgnoreCase)
-                                     && string.Equals(
-                                         vm.Model.Mod.NamespaceRoutingKeyword,
-                                         targetMod.NamespaceRoutingKeyword,
-                                         StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    foreach (var sibling in conflictingMods)
-                    {
-                        await _runtime.ToggleModAsync(sibling.Model.Mod);
-                        sibling.RefreshState();
-                    }
-                }
-            }
-
-            await _runtime.ToggleModAsync(targetCard.Model.Mod);
-            targetCard.RefreshState();
-        }
-        finally
-        {
-            _toggleLock.Release();
-        }
+        return _runtime.ToggleModWithConflictsAsync(targetCard.Model.Mod);
     }
 
     private void RefreshSections(

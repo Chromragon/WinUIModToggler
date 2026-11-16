@@ -1,0 +1,214 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Main.PresetsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:modBrowsingControls="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods">
+
+    <Grid Background="Transparent">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="250" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Main Preset Content -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Missing Mods Passive InfoBar -->
+            <InfoBar
+                Grid.Row="0"
+                Margin="16,12,16,0"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasMissingMods, Mode=OneWay}"
+                Message="Some mods saved in this preset were not found in the Mods folder."
+                Severity="Warning"
+                Visibility="{x:Bind ViewModel.HasMissingMods, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <InfoBar.ActionButton>
+                    <Button
+                        Click="ReviewMissingModsButton_Click"
+                        Content="Review" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Mods Grid -->
+            <ScrollView
+                x:Name="ModsScrollView"
+                Grid.Row="1"
+                HorizontalContentAlignment="Center"
+                IsTabStop="True">
+                <ItemsRepeater
+                    x:Name="ModsRepeater"
+                    Margin="16"
+                    VerticalCacheLength="4.0"
+                    ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            MinItemWidth="250"
+                            MinItemHeight="400"
+                            MinColumnSpacing="16"
+                            MinRowSpacing="16"
+                            Orientation="Horizontal"
+                            ItemsJustification="Center" />
+                    </ItemsRepeater.Layout>
+
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate>
+                            <modBrowsingControls:ModCard />
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollView>
+
+            <!-- Empty State: No Presets -->
+            <StackPanel
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="6"
+                Visibility="{x:Bind ViewModel.HasNoPresets, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{ThemeResource SubtitleTextBlockStyle}"
+                    Text="No presets yet" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Create a preset from the sidebar or right-click any mod card." />
+            </StackPanel>
+
+            <!-- Empty State: Selected Preset Empty -->
+            <StackPanel
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="6"
+                Visibility="{x:Bind ViewModel.ShowEmptyModsMessage, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{ThemeResource SubtitleTextBlockStyle}"
+                    Text="This preset has no mods" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Right-click any mod card in Browse or Selection and add it under Presets." />
+            </StackPanel>
+        </Grid>
+
+        <!-- Sidebar -->
+        <Grid
+            x:Name="Sidebar"
+            Grid.Column="1"
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1,0,0,0"
+            IsTabStop="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Create Button -->
+            <Grid Grid.Row="0" Padding="12,12,12,0">
+                <Button
+                    HorizontalAlignment="Stretch"
+                    Click="NewPresetButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="13" Glyph="&#xE710;" />
+                        <TextBlock Text="Create Preset" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Search Field -->
+            <Grid Grid.Row="1" Padding="12,8,12,8">
+                <commmonControls:SearchTextBox
+                    x:Name="PresetSearchTextBox"
+                    PlaceholderText="Search presets..."
+                    Text="{x:Bind ViewModel.PresetSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
+
+            <!-- Presets List -->
+            <ListView
+                x:Name="PresetsList"
+                Grid.Row="2"
+                Background="Transparent"
+                BorderThickness="0"
+                ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}"
+                SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=OneWay}"
+                SelectionChanged="PresetsList_SelectionChanged"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:PresetListItemViewModel">
+                        <Grid Padding="2,8" ColumnSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock
+                                    Style="{ThemeResource BodyTextBlockStyle}"
+                                    Text="{x:Bind Name}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind Name}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse
+                                        Width="6"
+                                        Height="6"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource SystemFillColorCautionBrush}"
+                                        ToolTipService.ToolTip="Contains missing mods"
+                                        Visibility="{x:Bind HasMissingMods, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{ThemeResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind Subtitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="1">
+                                <Button
+                                    Width="26"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="RenamePresetButton_Click"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="Rename preset">
+                                    <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                                </Button>
+
+                                <Button
+                                    Width="26"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="DeletePresetButton_Click"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="Delete preset">
+                                    <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+    </Grid>
+</Page>

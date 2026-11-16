@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using WinUIModToggler.AppRuntime.Models;
@@ -14,6 +15,7 @@ public sealed class AppRuntimeContext
     // ===========================================================================
 
     private IDisposable? _watcherSubscription;
+    private readonly SemaphoreSlim _modOperationLock = new(1, 1);
 
     // ===========================================================================
     // 🧪 REACTIVE STATE (BehaviorSubjects cache latest state for sync checks)
@@ -26,6 +28,10 @@ public sealed class AppRuntimeContext
     private readonly IObservable<List<GameProfile>> _enabledGameProfiles;
     private readonly BehaviorSubject<ObservableCollection<ParsedMod>> _parsedMods = new([]);
     private readonly BehaviorSubject<ObservableCollection<UnresolvedMod>> _unresolvedMods = new([]);
+    private readonly BehaviorSubject<List<ModPreset>> _presets = new([]);
+    private readonly BehaviorSubject<SelectionMixSnapshot> _mixSnapshot = new(SelectionMixSnapshot.Empty);
+    private readonly Subject<Unit> _modStatesChanged = new();
+    private GameProfileMixState _mixState = new();
 
     private static readonly TimeSpan FileWatcherGracePeriod = TimeSpan.FromMilliseconds(250);
 
@@ -44,6 +50,11 @@ public sealed class AppRuntimeContext
     _enabledGameProfiles;
     public IObservable<ObservableCollection<ParsedMod>> ParsedMods => _parsedMods;
     public IObservable<ObservableCollection<UnresolvedMod>> UnresolvedMods => _unresolvedMods;
+    public IObservable<List<ModPreset>> Presets => _presets;
+    public List<ModPreset> CurrentPresets => _presets.Value;
+    public IObservable<SelectionMixSnapshot> MixSnapshot => _mixSnapshot;
+    public SelectionMixSnapshot CurrentMixSnapshot => _mixSnapshot.Value;
+    public IObservable<Unit> ModStatesChanged => _modStatesChanged;
 
     // ===========================================================================
     // 
@@ -832,22 +843,41 @@ public sealed class AppRuntimeContext
     // 📂 MOD PROCESSING & DISK WATCHERS
     // ===========================================================================
 
-    private void ReloadMods(GameProfile gameProfile)
+    private void ReloadMods(GameProfile? gameProfile)
     {
-        if (gameProfile is null)
+        _modOperationLock.Wait();
+        try
         {
-            _parsedMods.OnNext([]);
-            _unresolvedMods.OnNext([]);
-            return;
+            if (gameProfile is null)
+            {
+                _mixState = new GameProfileMixState();
+                _presets.OnNext([]);
+                _parsedMods.OnNext([]);
+                _unresolvedMods.OnNext([]);
+                _mixSnapshot.OnNext(SelectionMixSnapshot.Empty);
+                return;
+            }
+
+            var result = ModScanner.ScanMods(gameProfile);
+            var presets = UserWorkspaceStorage.LoadPresets(gameProfile.Settings.ProfileId);
+            var mixState = UserWorkspaceStorage.LoadMixState(gameProfile.Settings.ProfileId);
+            var resolvedMods = ModResolver.Resolve(result.ParsedMods, gameProfile);
+
+            var eval = ReconcileMixWithDisk(gameProfile, result.ParsedMods, resolvedMods, presets, mixState);
+
+            _presets.OnNext(presets);
+            _mixState = mixState;
+            _parsedMods.OnNext(result.ParsedMods);
+            _unresolvedMods.OnNext(result.UnresolvedMods);
+            _mixSnapshot.OnNext(eval.Snapshot);
         }
-
-        var result = ModScanner.ScanMods(gameProfile);
-
-        _parsedMods.OnNext(result.ParsedMods);
-        _unresolvedMods.OnNext(result.UnresolvedMods);
+        finally
+        {
+            _modOperationLock.Release();
+        }
     }
 
-    private void SetActiveWatcher(GameProfile gameProfile)
+    private void SetActiveWatcher(GameProfile? gameProfile)
     {
         _watcherSubscription?.Dispose();
 
@@ -871,8 +901,14 @@ public sealed class AppRuntimeContext
     }
 
     // ===========================================================================
-    // ⚡ MOD EXECUTION OPERATIONS (Gated to prevent watcher collision)
+    // ⚡ MOD EXECUTION & MIX OPERATIONS (Gated to prevent watcher collision)
     // ===========================================================================
+
+    public string GetNormalizedFolderName(ParsedMod mod)
+    {
+        string prefix = CurrentGameProfile?.Settings.DisabledFolderPrefix ?? "DISABLED ";
+        return SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
+    }
 
     public async Task ExecuteFileOperationAsync(Func<Task> fileAction)
     {
@@ -895,6 +931,517 @@ public sealed class AppRuntimeContext
             ModActivation.ToggleMod(mod, _selectedGameProfile.Value!.Settings);
             return Task.CompletedTask;
         });
+    }
+
+    public async Task ToggleModWithConflictsAsync(ParsedMod targetMod)
+    {
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            string disabledPrefix = profile.Settings.DisabledFolderPrefix;
+            var allMods = _parsedMods.Value;
+            var resolvedMods = ModResolver.Resolve(allMods, profile);
+            var targetResolved = resolvedMods.FirstOrDefault(x => x.Mod == targetMod)
+                ?? ModResolver.Resolve(targetMod, profile);
+
+            var added = new List<string>();
+            var removed = new List<string>();
+
+            await ExecuteFileOperationAsync(() =>
+            {
+                bool turningOn = targetMod.IsDisabled;
+
+                if (turningOn && targetResolved is not null)
+                {
+                    var conflictKey = SelectionMixEngine.GetConflictKey(targetResolved);
+                    if (conflictKey is not null)
+                    {
+                        var siblings = resolvedMods
+                            .Where(x => x.Mod != targetMod
+                                        && !x.Mod.IsDisabled
+                                        && Equals(SelectionMixEngine.GetConflictKey(x), conflictKey))
+                            .ToList();
+
+                        foreach (var sibling in siblings)
+                        {
+                            if (ModActivation.SetModEnabled(sibling.Mod, profile.Settings, enabled: false))
+                            {
+                                removed.Add(SelectionMixEngine.GetNormalizedFolderName(sibling.Mod, disabledPrefix));
+                            }
+                        }
+                    }
+                }
+
+                if (ModActivation.SetModEnabled(targetMod, profile.Settings, enabled: turningOn))
+                {
+                    string norm = SelectionMixEngine.GetNormalizedFolderName(targetMod, disabledPrefix);
+                    if (turningOn)
+                        added.Add(norm);
+                    else
+                        removed.Add(norm);
+                }
+
+                return Task.CompletedTask;
+            });
+
+            if (SelectionMixEngine.RecordManualDelta(_mixState.Layers, added, removed) ||
+                added.Count > 0 || removed.Count > 0)
+            {
+                var eval = EvaluateCurrentMix(profile, resolvedMods);
+                SaveMixState(profile.Settings.ProfileId, eval.ExpectedEnabledMods);
+                _mixSnapshot.OnNext(eval.Snapshot);
+            }
+
+            _modStatesChanged.OnNext(Unit.Default);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public async Task ApplyPresetToMixAsync(string presetId, PresetMixMode mode)
+    {
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            var preset = _presets.Value.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (profile is null || preset is null)
+                return;
+
+            SelectionMixEngine.ApplyPresetLayer(_mixState.Layers, preset, mode);
+
+            var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+            var eval = EvaluateCurrentMix(profile, resolvedMods);
+            await ApplyExpectedModsToDiskAsync(profile, eval);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public async Task RemoveMixLayerAsync(int layerIndex)
+    {
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            if (!SelectionMixEngine.RemoveLayerAt(_mixState.Layers, layerIndex))
+                return;
+
+            var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+            var eval = EvaluateCurrentMix(profile, resolvedMods);
+            await ApplyExpectedModsToDiskAsync(profile, eval);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public async Task ClearMixAndDisableAllAsync()
+    {
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            _mixState.Layers.Clear();
+            var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+            var eval = EvaluateCurrentMix(profile, resolvedMods);
+            await ApplyExpectedModsToDiskAsync(profile, eval);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public ModPreset CreatePreset(string name, IEnumerable<string>? initialNormalizedFolderNames = null)
+    {
+        _modOperationLock.Wait();
+        try
+        {
+            var profile = _selectedGameProfile.Value
+                ?? throw new InvalidOperationException("No active game profile is selected.");
+
+            string cleanedName = name.Trim();
+            if (string.IsNullOrWhiteSpace(cleanedName))
+                throw new ArgumentException("Preset name cannot be empty.", nameof(name));
+
+            var presets = _presets.Value.ToList();
+            var existingIds = presets.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string id = SlugHelper.GenerateSlug(cleanedName, proposed => !existingIds.Contains(proposed));
+
+            var normalizedList = (initialNormalizedFolderNames ?? [])
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var preset = new ModPreset
+            {
+                Id = id,
+                Name = cleanedName,
+                ModNormalizedFolderNames = normalizedList
+            };
+
+            presets.Add(preset);
+            UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
+            _presets.OnNext(presets);
+            return preset;
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public void RenamePreset(string presetId, string newName)
+    {
+        _modOperationLock.Wait();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            string cleanedName = newName.Trim();
+            if (string.IsNullOrWhiteSpace(cleanedName))
+                return;
+
+            var presets = _presets.Value.ToList();
+            var preset = presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is null)
+                return;
+
+            preset.Name = cleanedName;
+            UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
+            _presets.OnNext(presets);
+
+            bool mixUpdated = false;
+            foreach (var layer in _mixState.Layers)
+            {
+                if (layer.Kind == MixLayerKind.Preset &&
+                    string.Equals(layer.PresetId, presetId, StringComparison.OrdinalIgnoreCase))
+                {
+                    layer.PresetName = cleanedName;
+                    mixUpdated = true;
+                }
+            }
+
+            if (mixUpdated)
+            {
+                var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+                var eval = EvaluateCurrentMix(profile, resolvedMods);
+                SaveMixState(profile.Settings.ProfileId, eval.ExpectedEnabledMods);
+                _mixSnapshot.OnNext(eval.Snapshot);
+            }
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public void DeletePreset(string presetId)
+    {
+        _modOperationLock.Wait();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            var presets = _presets.Value.ToList();
+            int removedCount = presets.RemoveAll(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (removedCount == 0)
+                return;
+
+            UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
+            _presets.OnNext(presets);
+
+            if (_mixState.Layers.Any(l =>
+                    l.Kind == MixLayerKind.Preset &&
+                    string.Equals(l.PresetId, presetId, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Preserve currently enabled mods on disk as a clean manual baseline when deleting a referenced preset.
+                string prefix = profile.Settings.DisabledFolderPrefix;
+                var currentlyEnabled = _parsedMods.Value
+                    .Where(m => !m.IsDisabled)
+                    .Select(m => SelectionMixEngine.GetNormalizedFolderName(m, prefix))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                _mixState.Layers.Clear();
+                SelectionMixEngine.RecordManualDelta(_mixState.Layers, currentlyEnabled, []);
+
+                var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+                var eval = EvaluateCurrentMix(profile, resolvedMods);
+                SaveMixState(profile.Settings.ProfileId, eval.ExpectedEnabledMods);
+                _mixSnapshot.OnNext(eval.Snapshot);
+            }
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public void AddModToPreset(string presetId, string normalizedFolderName)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedFolderName))
+            return;
+
+        UpdatePresetMods(presetId, list =>
+        {
+            if (list.Any(x => string.Equals(x, normalizedFolderName, StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            list.Add(normalizedFolderName);
+            list.Sort(StringComparer.OrdinalIgnoreCase);
+            return true;
+        });
+    }
+
+    public void RemoveModFromPreset(string presetId, string normalizedFolderName)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedFolderName))
+            return;
+
+        UpdatePresetMods(presetId, list =>
+            list.RemoveAll(x => string.Equals(x, normalizedFolderName, StringComparison.OrdinalIgnoreCase)) > 0);
+    }
+
+    public void RemoveModsFromPreset(string presetId, IEnumerable<string> normalizedFolderNames)
+    {
+        var removeSet = normalizedFolderNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (removeSet.Count == 0)
+            return;
+
+        UpdatePresetMods(presetId, list =>
+            list.RemoveAll(x => removeSet.Contains(x)) > 0);
+    }
+
+    public IReadOnlyList<ResolvedMod> FindPresetConflicts(string presetId, ResolvedMod targetMod)
+    {
+        var profile = _selectedGameProfile.Value;
+        var preset = _presets.Value.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+        if (profile is null || preset is null)
+            return [];
+
+        return FindConflictingMods(profile, preset.ModNormalizedFolderNames, targetMod);
+    }
+
+    public void ReplaceConflictingModsInPreset(string presetId, ResolvedMod targetMod)
+    {
+        UpdatePresetMods(presetId, (profile, list) =>
+        {
+            string prefix = profile.Settings.DisabledFolderPrefix;
+            string targetNorm = SelectionMixEngine.GetNormalizedFolderName(targetMod.Mod, prefix);
+            var conflicts = FindConflictingMods(profile, list, targetMod);
+
+            if (conflicts.Count > 0)
+            {
+                var conflictingNorms = conflicts
+                    .Select(c => SelectionMixEngine.GetNormalizedFolderName(c.Mod, prefix))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                list.RemoveAll(norm => conflictingNorms.Contains(norm));
+            }
+
+            if (!list.Any(x => string.Equals(x, targetNorm, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(targetNorm);
+                list.Sort(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return true;
+        });
+    }
+
+    private void UpdatePresetMods(string presetId, Func<List<string>, bool> mutate) =>
+        UpdatePresetMods(presetId, (_, list) => mutate(list));
+
+    private void UpdatePresetMods(string presetId, Func<GameProfile, List<string>, bool> mutate)
+    {
+        _modOperationLock.Wait();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            if (profile is null)
+                return;
+
+            var presets = _presets.Value.ToList();
+            var preset = presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is null)
+                return;
+
+            if (!mutate(profile, preset.ModNormalizedFolderNames))
+                return;
+
+            UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
+            _presets.OnNext(presets);
+
+            if (_mixState.Layers.Any(l =>
+                    l.Kind == MixLayerKind.Preset &&
+                    string.Equals(l.PresetId, presetId, StringComparison.OrdinalIgnoreCase)))
+            {
+                var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+                var eval = EvaluateCurrentMix(profile, resolvedMods);
+                _mixSnapshot.OnNext(eval.Snapshot);
+            }
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    private List<ResolvedMod> FindConflictingMods(
+        GameProfile profile,
+        IEnumerable<string> presetNormalizedFolderNames,
+        ResolvedMod targetMod)
+    {
+        var conflictKey = SelectionMixEngine.GetConflictKey(targetMod);
+        if (conflictKey is null)
+            return [];
+
+        string prefix = profile.Settings.DisabledFolderPrefix;
+        string targetNorm = SelectionMixEngine.GetNormalizedFolderName(targetMod.Mod, prefix);
+        var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+
+        var byNorm = new Dictionary<string, ResolvedMod>(StringComparer.OrdinalIgnoreCase);
+        foreach (var mod in resolvedMods)
+        {
+            byNorm.TryAdd(SelectionMixEngine.GetNormalizedFolderName(mod.Mod, prefix), mod);
+        }
+
+        var conflicts = new List<ResolvedMod>();
+        foreach (string norm in presetNormalizedFolderNames)
+        {
+            if (string.Equals(norm, targetNorm, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (byNorm.TryGetValue(norm, out var existing) &&
+                Equals(SelectionMixEngine.GetConflictKey(existing), conflictKey))
+            {
+                conflicts.Add(existing);
+            }
+        }
+
+        return conflicts;
+    }
+
+    private SelectionMixEvaluationResult ReconcileMixWithDisk(
+        GameProfile profile,
+        IReadOnlyList<ParsedMod> parsedMods,
+        IReadOnlyList<ResolvedMod> resolvedMods,
+        List<ModPreset> presets,
+        GameProfileMixState mixState)
+    {
+        string prefix = profile.Settings.DisabledFolderPrefix;
+        var existingNorms = resolvedMods
+            .Select(x => SelectionMixEngine.GetNormalizedFolderName(x.Mod, prefix))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var actualEnabledSet = parsedMods
+            .Where(m => !m.IsDisabled)
+            .Select(m => SelectionMixEngine.GetNormalizedFolderName(m, prefix))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        int layerCountBefore = mixState.Layers.Count;
+        SelectionMixEngine.PruneMissingFromManualLayers(mixState.Layers, existingNorms);
+
+        var presetsById = presets.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+        var eval = SelectionMixEngine.Evaluate(mixState.Layers, resolvedMods, presetsById, prefix);
+
+        var addedOnDisk = actualEnabledSet.Where(x => !eval.ExpectedEnabledMods.Contains(x)).ToList();
+        var removedOnDisk = eval.ExpectedEnabledMods.Where(x => !actualEnabledSet.Contains(x)).ToList();
+
+        bool mutated = mixState.Layers.Count != layerCountBefore;
+        if (addedOnDisk.Count > 0 || removedOnDisk.Count > 0)
+        {
+            mutated |= SelectionMixEngine.RecordManualDelta(mixState.Layers, addedOnDisk, removedOnDisk);
+            eval = SelectionMixEngine.Evaluate(mixState.Layers, resolvedMods, presetsById, prefix);
+        }
+
+        if (mutated)
+        {
+            mixState.LastExpectedEnabledMods = eval.ExpectedEnabledMods.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+            UserWorkspaceStorage.SaveMixState(profile.Settings.ProfileId, mixState);
+        }
+
+        return eval;
+    }
+
+    private SelectionMixEvaluationResult EvaluateCurrentMix(
+        GameProfile profile,
+        IReadOnlyList<ResolvedMod> resolvedMods)
+    {
+        var presetsById = _presets.Value.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+        return SelectionMixEngine.Evaluate(
+            _mixState.Layers,
+            resolvedMods,
+            presetsById,
+            profile.Settings.DisabledFolderPrefix);
+    }
+
+    private async Task ApplyExpectedModsToDiskAsync(
+        GameProfile profile,
+        SelectionMixEvaluationResult eval)
+    {
+        var settings = profile.Settings;
+        string prefix = settings.DisabledFolderPrefix;
+        var parsedMods = _parsedMods.Value;
+
+        await ExecuteFileOperationAsync(() =>
+        {
+            foreach (var mod in parsedMods.Where(m => !m.IsDisabled))
+            {
+                string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
+                if (!eval.ExpectedEnabledMods.Contains(norm))
+                {
+                    ModActivation.SetModEnabled(mod, settings, enabled: false);
+                }
+            }
+
+            foreach (var mod in parsedMods.Where(m => m.IsDisabled))
+            {
+                string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
+                if (eval.ExpectedEnabledMods.Contains(norm))
+                {
+                    ModActivation.SetModEnabled(mod, settings, enabled: true);
+                }
+            }
+
+            return Task.CompletedTask;
+        });
+
+        SaveMixState(settings.ProfileId, eval.ExpectedEnabledMods);
+        _mixSnapshot.OnNext(eval.Snapshot);
+        _modStatesChanged.OnNext(Unit.Default);
+    }
+
+    private void SaveMixState(string profileId, IEnumerable<string> expectedEnabledMods)
+    {
+        _mixState.LastExpectedEnabledMods = expectedEnabledMods
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        UserWorkspaceStorage.SaveMixState(profileId, _mixState);
     }
 
     public async Task<string> RenameModAsync(ParsedMod mod, string modName)

@@ -215,8 +215,8 @@ public sealed class AppNavigationService
     private void RegisterDefaultPresentation()
     {
         SetInitialPresentation(AppRoute.Browse, "Browse");
-        SetInitialPresentation(AppRoute.Enabled, "Enabled");
-        SetInitialPresentation(AppRoute.Loadouts, "Loadouts");
+        SetInitialPresentation(AppRoute.Selection, "Selection");
+        SetInitialPresentation(AppRoute.Presets, "Presets");
         SetInitialPresentation(AppRoute.SettingsCoordinator, "Settings");
         SetInitialPresentation(AppRoute.AppSettings, "App Settings");
         SetInitialPresentation(AppRoute.CardThemes, "Card Themes");
@@ -256,8 +256,8 @@ public sealed class AppNavigationService
     {
         // Main coordinator
         Browse,
-        Enabled,
-        Loadouts,
+        Selection,
+        Presets,
 
         // Settings coordinator
         SettingsCoordinator,
@@ -320,12 +320,12 @@ public sealed class NavigationGraph
             typeof(BrowsePage)),
 
         new NavigationNode(
-            AppRoute.Enabled,
-            typeof(EnabledPage)),
+            AppRoute.Selection,
+            typeof(SelectionPage)),
 
-        //new NavigationNode(
-        //    AppRoute.Loadouts,
-        //    typeof(LoadoutsPage)),
+        new NavigationNode(
+            AppRoute.Presets,
+            typeof(PresetsPage)),
 
         new NavigationNode(
             AppRoute.SettingsCoordinator,

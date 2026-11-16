@@ -43,15 +43,14 @@
                         Tag="Browse" />
 
                     <NavigationViewItem
-                        Content="Enabled"
+                        Content="Selection"
                         Icon="Accept"
-                        Tag="Enabled" />
+                        Tag="Selection" />
 
                     <NavigationViewItem
-                        Content="Loadouts"
+                        Content="Presets"
                         Icon="Library"
-                        Tag="Loadouts"
-                        IsEnabled="False" />
+                        Tag="Presets" />
                 </NavigationView.MenuItems>
 
                 <NavigationView.FooterMenuItems>

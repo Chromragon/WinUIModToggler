@@ -1220,7 +1220,7 @@ public sealed partial class ModCard : UserControl
     private async void CardRoot_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var vm = ViewModel;
-        if (vm is null) return;
+        if (vm is null || !vm.CanToggle) return;
 
         // If pointer press originated from an interactive button (e.g. Prev/Next button), don't toggle mod
         if (e.OriginalSource is DependencyObject dep)
@@ -1263,7 +1263,117 @@ public sealed partial class ModCard : UserControl
     {
         MenuFlyout menu = new();
         menu.Items.Add(BuildPreviewMenu());
+
+        var vm = ViewModel;
+        if (vm is not null && vm.ShowAddToPresetMenu)
+        {
+            menu.Items.Add(BuildPresetsMenu(vm));
+        }
+
+        if (vm is not null && vm.CanRemoveFromPreset)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+
+            var removeItem = new MenuFlyoutItem
+            {
+                Text = "Remove from Preset",
+                Icon = new FontIcon { Glyph = "\uE74D" }
+            };
+            removeItem.Click += async (_, _) => await vm.RemoveFromPresetAsync();
+            menu.Items.Add(removeItem);
+        }
+
         return menu;
+    }
+
+    private MenuFlyoutSubItem BuildPresetsMenu(ModCardViewModel vm)
+    {
+        MenuFlyoutSubItem presetsMenu = new()
+        {
+            Text = "Presets",
+            Icon = new FontIcon { Glyph = "\uE8F1" }
+        };
+
+        var presets = vm.GetAvailablePresets();
+        foreach (var preset in presets)
+        {
+            bool isInPreset = vm.IsInPreset(preset);
+            var conflicts = isInPreset ? [] : vm.GetPresetConflicts(preset);
+
+            if (conflicts.Count == 0)
+            {
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = preset.Name,
+                    IsChecked = isInPreset
+                };
+
+                var capturedPreset = preset;
+                item.Click += (_, _) => vm.TogglePresetMembership(capturedPreset);
+                presetsMenu.Items.Add(item);
+            }
+            else
+            {
+                string conflictingName = conflicts.Count == 1
+                    ? conflicts[0].Mod.ModName
+                    : $"{conflicts.Count} mods";
+
+                var item = new MenuFlyoutItem
+                {
+                    Text = $"{preset.Name} (replaces {conflictingName})",
+                    Icon = new FontIcon { Glyph = "\uE8AB" }
+                };
+
+                var capturedPreset = preset;
+                var capturedConflicts = conflicts;
+                item.Click += (_, _) => ShowReplacePresetConflictModal(vm, capturedPreset, capturedConflicts);
+                presetsMenu.Items.Add(item);
+            }
+        }
+
+        if (presets.Count > 0)
+        {
+            presetsMenu.Items.Add(new MenuFlyoutSeparator());
+        }
+
+        var createNewItem = new MenuFlyoutItem
+        {
+            Text = "New Preset...",
+            Icon = new FontIcon { Glyph = "\uE710" }
+        };
+        createNewItem.Click += (_, _) =>
+        {
+            var modalService = App.Services.GetRequiredService<ModalService>();
+            _ = modalService.ShowAsync(
+                new PresetNameModalContent(
+                    title: "New Preset",
+                    confirmText: "Create",
+                    initialValue: string.Empty,
+                    onConfirm: name => vm.CreatePresetWithMod(name),
+                    closeModal: () => modalService.Close()));
+        };
+        presetsMenu.Items.Add(createNewItem);
+
+        return presetsMenu;
+    }
+
+    private static void ShowReplacePresetConflictModal(
+        ModCardViewModel vm,
+        ModPreset preset,
+        IReadOnlyList<ResolvedMod> conflicts)
+    {
+        string message = conflicts.Count == 1
+            ? $"\"{preset.Name}\" already contains \"{conflicts[0].Mod.ModName}\" for {vm.TargetDisplayName}. Replace it with \"{vm.ModName}\"?"
+            : $"\"{preset.Name}\" already contains {conflicts.Count} conflicting mods for {vm.TargetDisplayName}. Replace them with \"{vm.ModName}\"?";
+
+        var modalService = App.Services.GetRequiredService<ModalService>();
+        _ = modalService.ShowAsync(
+            new ConfirmModalContent(
+                title: "Replace Conflict in Preset",
+                message: message,
+                confirmText: "Replace",
+                onConfirm: () => vm.ReplaceConflictingModsInPreset(preset),
+                closeModal: () => modalService.Close()));
     }
 
     private MenuFlyoutSubItem BuildPreviewMenu()

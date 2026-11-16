@@ -10,6 +10,7 @@ public sealed partial class ModCardViewModel : ObservableObject
 {
     private readonly AppRuntimeContext _runtime;
     private readonly Func<ModCardViewModel, Task>? _onToggleRequested;
+    private readonly Func<ModCardViewModel, Task>? _onRemoveFromPresetRequested;
 
     public ResolvedMod Model { get; }
 
@@ -20,15 +21,23 @@ public sealed partial class ModCardViewModel : ObservableObject
         ResolvedMod model,
         AppRuntimeContext runtime,
         Func<ModCardViewModel, Task>? onToggleRequested = null,
-        CardTheme? cardTheme = null)
+        CardTheme? cardTheme = null,
+        bool canToggle = true,
+        bool showActivationState = true,
+        bool showAddToPresetMenu = true,
+        Func<ModCardViewModel, Task>? onRemoveFromPresetRequested = null)
     {
         Model = model;
         _runtime = runtime;
         CardTheme = cardTheme;
         _onToggleRequested = onToggleRequested;
+        _onRemoveFromPresetRequested = onRemoveFromPresetRequested;
+        CanToggle = canToggle;
+        ShowActivationState = showActivationState;
+        ShowAddToPresetMenu = showAddToPresetMenu;
 
-        IsDisabled = model.Mod.IsDisabled;
-        IsEnabled = !model.Mod.IsDisabled;
+        IsEnabled = ShowActivationState && !model.Mod.IsDisabled;
+        IsDisabled = !IsEnabled;
 
         PreviewImagePaths = _runtime.FindPreviewImages(model.Mod);
         ModNameTruncated = Truncate(model.Mod.ModName, 36);
@@ -68,8 +77,54 @@ public sealed partial class ModCardViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsPreviewSample { get; set; }
 
+    public bool CanToggle { get; }
+    public bool ShowActivationState { get; }
+    public bool ShowAddToPresetMenu { get; }
+    public bool CanRemoveFromPreset => _onRemoveFromPresetRequested is not null;
+    public string NormalizedFolderName => _runtime.GetNormalizedFolderName(Model.Mod);
+
+    public IReadOnlyList<ModPreset> GetAvailablePresets() => _runtime.CurrentPresets;
+
+    public bool IsInPreset(ModPreset preset)
+    {
+        string normalized = NormalizedFolderName;
+        return preset.ModNormalizedFolderNames.Any(
+            x => string.Equals(x, normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void TogglePresetMembership(ModPreset preset)
+    {
+        string normalized = NormalizedFolderName;
+        if (IsInPreset(preset))
+            _runtime.RemoveModFromPreset(preset.Id, normalized);
+        else
+            _runtime.AddModToPreset(preset.Id, normalized);
+    }
+
+    public void CreatePresetWithMod(string presetName)
+    {
+        _runtime.CreatePreset(presetName, [NormalizedFolderName]);
+    }
+
+    public IReadOnlyList<ResolvedMod> GetPresetConflicts(ModPreset preset) =>
+        _runtime.FindPresetConflicts(preset.Id, Model);
+
+    public void ReplaceConflictingModsInPreset(ModPreset preset) =>
+        _runtime.ReplaceConflictingModsInPreset(preset.Id, Model);
+
+    public async Task RemoveFromPresetAsync()
+    {
+        if (_onRemoveFromPresetRequested is not null)
+        {
+            await _onRemoveFromPresetRequested(this);
+        }
+    }
+
     public async Task ToggleModStateAsync()
     {
+        if (!CanToggle)
+            return;
+
         if (_onToggleRequested is not null)
         {
             await _onToggleRequested(this);
@@ -78,8 +133,8 @@ public sealed partial class ModCardViewModel : ObservableObject
 
     public void RefreshState()
     {
-        IsDisabled = Model.Mod.IsDisabled;
-        IsEnabled = !Model.Mod.IsDisabled;
+        IsEnabled = ShowActivationState && !Model.Mod.IsDisabled;
+        IsDisabled = !IsEnabled;
         PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
 
         OnPropertyChanged(nameof(PreviewImagePaths));
@@ -157,7 +212,9 @@ public sealed partial class ModCardViewModel : ObservableObject
             resolvedMod,
             runtime,
             onToggleRequested: null,
-            cardTheme: cardTheme
+            cardTheme: cardTheme,
+            canToggle: false,
+            showAddToPresetMenu: false
         )
         {
             IsPreviewSample = true

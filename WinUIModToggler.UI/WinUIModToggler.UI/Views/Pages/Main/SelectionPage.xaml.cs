@@ -1,0 +1,284 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Navigation;
+using System;
+using System.Reactive;
+using System.Reactive.Disposables;
+using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
+using Windows.Foundation;
+using Windows.System;
+using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.UI.Extensions;
+using WinUIModToggler.UI.Models.Scrolling;
+using WinUIModToggler.UIPrimitives.Extensions;
+using WinUIModToggler.ViewModels.Mods;
+
+namespace WinUIModToggler.UI.Views.Pages.Main;
+
+public sealed partial class SelectionPage : Page
+{
+    private BrowseGridLayout _gridLayout = new(
+        ItemWidth: 250,
+        ItemHeight: 400,
+        HorizontalSpacing: 16,
+        VerticalSpacing: 16,
+        TopMargin: 16);
+
+    private const double FullRowCooldownMs = 500.0;
+
+    private ScrollDirection? _keyboardScrollDirection;
+    private double _targetScrollOffset;
+    private DateTimeOffset _lastScrollStepTime = DateTimeOffset.MinValue;
+    private TimeSpan _scrollStepCooldown = TimeSpan.Zero;
+
+    private CompositeDisposable? _disposables;
+
+    public SelectionPageViewModel ViewModel { get; }
+
+    public SelectionPage()
+    {
+        ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
+        InitializeComponent();
+
+        Loaded += OnPageLoaded;
+        Unloaded += OnPageUnloaded;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ViewModel.OnPageEntered();
+    }
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        _disposables = new CompositeDisposable();
+        ModsScrollView.Focus(FocusState.Pointer);
+
+        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
+                h => PresetSearchTextBox.AddHandler(UIElement.KeyDownEvent, h, handledEventsToo: true),
+                h => PresetSearchTextBox.RemoveHandler(UIElement.KeyDownEvent, h))
+            .Where(x => x.EventArgs.Key is VirtualKey.Enter or VirtualKey.Escape)
+            .Subscribe(x =>
+            {
+                ModsScrollView.Focus(FocusState.Pointer);
+                x.EventArgs.Handled = true;
+            })
+            .DisposeWith(_disposables);
+
+        ViewModel
+            .ObserveProperty(x => x.CurrentCardTheme)
+            .Where(theme => theme is not null)
+            .Subscribe(ApplyCardThemeToLayout)
+            .DisposeWith(_disposables);
+
+        ViewModel.ContentRefreshed
+            .ObserveOnWinUI()
+            .Subscribe(_ => ResetModsScrollPosition())
+            .DisposeWith(_disposables);
+
+        ViewModel.MixLayerAdded
+            .ObserveOnWinUI()
+            .Subscribe(_ => ScrollMixLayersToBottom())
+            .DisposeWith(_disposables);
+
+        SetupKeyboardScrollObservable();
+    }
+
+    private void ScrollMixLayersToBottom()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            MixLayersScrollViewer.UpdateLayout();
+            MixLayersScrollViewer.ChangeView(
+                horizontalOffset: null,
+                verticalOffset: MixLayersScrollViewer.ScrollableHeight,
+                zoomFactor: null,
+                disableAnimation: false);
+        });
+    }
+
+    private void OnPageUnloaded(object sender, RoutedEventArgs e)
+    {
+        ModsRepeater.ItemsSource = null;
+        _disposables?.Dispose();
+    }
+
+    private void SetupKeyboardScrollObservable()
+    {
+        Observable.FromEventPattern<PointerEventHandler, PointerRoutedEventArgs>(
+                h => ModsScrollView.PointerMoved += h,
+                h => ModsScrollView.PointerMoved -= h)
+            .WithLatestFrom(App.MainWindow.IsActive, (_, isWindowActive) => isWindowActive)
+            .Where(isWindowActive => isWindowActive)
+            .Where(_ => FocusManager.GetFocusedElement(XamlRoot) is not (TextBox or AutoSuggestBox))
+            .Where(_ => ModsScrollView.FocusState == FocusState.Unfocused)
+            .Subscribe(_ => ModsScrollView.Focus(FocusState.Pointer))
+            .DisposeWith(_disposables!);
+
+        Observable.FromEventPattern<TypedEventHandler<ScrollView, object>, object>(
+                h => ModsScrollView.ViewChanged += h,
+                h => ModsScrollView.ViewChanged -= h)
+            .ObserveOnWinUI()
+            .Subscribe(_ =>
+            {
+                if (ModsScrollView.State is ScrollingInteractionState.Interaction or ScrollingInteractionState.Inertia or ScrollingInteractionState.Idle)
+                {
+                    ResetKeyboardScrollState();
+                }
+            })
+            .DisposeWith(_disposables!);
+
+        Observable.FromEventPattern<KeyEventHandler, KeyRoutedEventArgs>(
+                h => ModsScrollView.KeyDown += h,
+                h => ModsScrollView.KeyDown -= h)
+            .Where(_ => FocusManager.GetFocusedElement(XamlRoot) is not (TextBox or AutoSuggestBox))
+            .Where(e => e.EventArgs.Key is VirtualKey.W or VirtualKey.S)
+            .Do(e => e.EventArgs.Handled = true)
+            .Where(e => !e.EventArgs.KeyStatus.WasKeyDown)
+            .Select(e => e.EventArgs.Key == VirtualKey.W ? ScrollDirection.Up : ScrollDirection.Down)
+            .ObserveOnWinUI()
+            .Subscribe(ExecuteScrollStep)
+            .DisposeWith(_disposables!);
+    }
+
+    private async void ClearMixButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.ClearMixAndDisableAllAsync();
+    }
+
+    private async void RemoveMixLayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SelectionMixLayerItemViewModel layer })
+        {
+            await ViewModel.RemoveMixLayerAsync(layer.LayerIndex);
+        }
+    }
+
+    private async void ReplaceWithPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SelectionPresetItemViewModel preset })
+        {
+            await ViewModel.ApplyPresetAsync(preset.Id, PresetMixMode.Replace);
+        }
+    }
+
+    private async void MergeOverridePresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SelectionPresetItemViewModel preset })
+        {
+            await ViewModel.ApplyPresetAsync(preset.Id, PresetMixMode.MergeOverride);
+        }
+    }
+
+    private async void MergeFillPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SelectionPresetItemViewModel preset })
+        {
+            await ViewModel.ApplyPresetAsync(preset.Id, PresetMixMode.MergeFill);
+        }
+    }
+
+    private void ApplyCardThemeToLayout(CardTheme style)
+    {
+        var root = style.Root;
+        var margin = root.GridMargin ?? new CardSpacingThickness(16);
+        double leftMargin = Math.Max(0, margin.Left);
+        double topMargin = Math.Max(0, margin.Top);
+        double rightMargin = Math.Max(0, margin.Right);
+        double bottomMargin = Math.Max(0, margin.Bottom);
+
+        double width = root.Width ?? 250;
+        double height = root.Height ?? 400;
+        double colSpacing = Math.Max(0, root.GridColumnSpacing);
+        double rowSpacing = Math.Max(0, root.GridRowSpacing);
+
+        _gridLayout = new BrowseGridLayout(
+            ItemWidth: width,
+            ItemHeight: height,
+            HorizontalSpacing: colSpacing,
+            VerticalSpacing: rowSpacing,
+            TopMargin: topMargin,
+            HorizontalMargin: leftMargin + rightMargin);
+
+        ModsRepeater.Margin = new Thickness(leftMargin, topMargin, rightMargin, bottomMargin);
+
+        if (ModsRepeater.Layout is UniformGridLayout gridLayout)
+        {
+            gridLayout.MinItemWidth = width;
+            gridLayout.MinItemHeight = height;
+            gridLayout.MinColumnSpacing = colSpacing;
+            gridLayout.MinRowSpacing = rowSpacing;
+            gridLayout.ItemsJustification = root.GridItemsJustification switch
+            {
+                CardGridItemsJustification.Start => UniformGridLayoutItemsJustification.Start,
+                CardGridItemsJustification.End => UniformGridLayoutItemsJustification.End,
+                CardGridItemsJustification.SpaceAround => UniformGridLayoutItemsJustification.SpaceAround,
+                CardGridItemsJustification.SpaceBetween => UniformGridLayoutItemsJustification.SpaceBetween,
+                CardGridItemsJustification.SpaceEvenly => UniformGridLayoutItemsJustification.SpaceEvenly,
+                _ => UniformGridLayoutItemsJustification.Center
+            };
+        }
+    }
+
+    private void ResetModsScrollPosition()
+    {
+        ResetKeyboardScrollState();
+        ModsScrollView.ScrollTo(
+            horizontalOffset: 0,
+            verticalOffset: 0,
+            options: new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+    }
+
+    private void ExecuteScrollStep(ScrollDirection direction)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (now - _lastScrollStepTime < _scrollStepCooldown)
+            return;
+
+        double actualOffset = ModsScrollView.VerticalOffset;
+        double baseOffset = _keyboardScrollDirection == direction
+            ? _targetScrollOffset
+            : actualOffset;
+
+        double nextOffset = _gridLayout.CalculateNextScrollOffset(
+            direction,
+            baseOffset,
+            ModsScrollView.ActualWidth,
+            ModsScrollView.ActualHeight,
+            ModsScrollView.ScrollableHeight,
+            ViewModel.Mods.Count);
+
+        double distance = Math.Abs(nextOffset - baseOffset);
+        if (distance < 0.5)
+            return;
+
+        _keyboardScrollDirection = direction;
+        _lastScrollStepTime = now;
+        _scrollStepCooldown = CalculateCooldownForDistance(distance);
+        _targetScrollOffset = nextOffset;
+
+        ModsScrollView.ScrollTo(
+            0,
+            nextOffset,
+            new ScrollingScrollOptions(ScrollingAnimationMode.Enabled, ScrollingSnapPointsMode.Ignore));
+    }
+
+    private void ResetKeyboardScrollState()
+    {
+        _keyboardScrollDirection = null;
+        _targetScrollOffset = ModsScrollView.VerticalOffset;
+    }
+
+    private TimeSpan CalculateCooldownForDistance(double distance)
+    {
+        const double minMs = 50.0;
+        double rowPitch = _gridLayout.RowPitch;
+        double ratio = rowPitch > 0 ? distance / rowPitch : 1.0;
+        double clampedMs = Math.Clamp(ratio * FullRowCooldownMs, minMs, FullRowCooldownMs);
+        return TimeSpan.FromMilliseconds(clampedMs);
+    }
+}

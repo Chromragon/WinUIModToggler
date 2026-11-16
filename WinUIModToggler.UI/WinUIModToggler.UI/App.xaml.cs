@@ -50,6 +50,8 @@ namespace WinUIModToggler.UI
             services.AddSingleton<AppRuntimeContext>();
             services.AddSingleton<MainPageViewModel>();
             services.AddSingleton<BrowsePageViewModel>();
+            services.AddSingleton<SelectionPageViewModel>();
+            services.AddSingleton<PresetsPageViewModel>();
             services.AddSingleton<AppNavigationService>();
             services.AddSingleton<GameProfilesPageViewModel>();
             services.AddSingleton<CardThemesPageViewModel>();

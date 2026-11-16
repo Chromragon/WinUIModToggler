@@ -7,48 +7,50 @@ public static class ModActivation
     public static void ToggleMod(ParsedMod mod, GameProfileSettings config)
     {
         string disabledPrefix = config.DisabledFolderPrefix;
-        string? parentFolder = Path.GetDirectoryName(mod.FolderPath);
-        if (parentFolder is null) return;
-
-        // 1. Check reality: Does the actual folder name currently start with the prefix?
         string currentActualName = Path.GetFileName(mod.FolderPath);
-        bool isActuallyDisabled = currentActualName.StartsWith(disabledPrefix, StringComparison.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(currentActualName))
+            return;
 
-        // 2. Determine the target folder name based on reality, not just memory state
-        string newFolderName;
-        if (isActuallyDisabled)
+        bool isActuallyDisabled = ModFolderParser.IsDisabled(currentActualName, disabledPrefix);
+        SetModEnabled(mod, config, enabled: isActuallyDisabled);
+    }
+
+    public static bool SetModEnabled(ParsedMod mod, GameProfileSettings config, bool enabled)
+    {
+        string disabledPrefix = config.DisabledFolderPrefix;
+        string? parentFolder = Path.GetDirectoryName(mod.FolderPath);
+        if (parentFolder is null)
+            return false;
+
+        string currentActualName = Path.GetFileName(mod.FolderPath);
+        if (string.IsNullOrWhiteSpace(currentActualName))
+            return false;
+
+        bool isActuallyDisabled = ModFolderParser.IsDisabled(currentActualName, disabledPrefix);
+        bool isCurrentlyEnabled = !isActuallyDisabled;
+        if (isCurrentlyEnabled == enabled)
         {
-            // It's already disabled on disk, so our target is to strip it
-            newFolderName = ModFolderParser.StripDisabledPrefix(currentActualName, disabledPrefix);
+            mod.FolderName = currentActualName;
+            mod.IsDisabled = isActuallyDisabled;
+            return false;
         }
-        else
-        {
-            // It's clean on disk, so our target is to prepend it
-            newFolderName = disabledPrefix + currentActualName;
-        }
+
+        string newFolderName = enabled
+            ? ModFolderParser.StripDisabledPrefix(currentActualName, disabledPrefix)
+            : disabledPrefix + currentActualName;
 
         string newPath = Path.Combine(parentFolder, newFolderName);
 
-        // 3. Guard against physical conflicts
-        if (!Directory.Exists(mod.FolderPath))
+        if (!Directory.Exists(mod.FolderPath) || Directory.Exists(newPath))
         {
-            // Source folder vanished or was moved by something else
-            return;
+            return false;
         }
 
-        if (Directory.Exists(newPath))
-        {
-            // Target folder already exists! (e.g., someone manually made it)
-            // Abort to prevent overwriting or crashing
-            return;
-        }
-
-        // 4. Perform the physical move
         Directory.Move(mod.FolderPath, newPath);
 
-        // 5. Update the memory model to match the new reality
         mod.FolderName = newFolderName;
         mod.FolderPath = newPath;
-        mod.IsDisabled = !isActuallyDisabled; // Sync back correctly
+        mod.IsDisabled = !enabled;
+        return true;
     }
 }

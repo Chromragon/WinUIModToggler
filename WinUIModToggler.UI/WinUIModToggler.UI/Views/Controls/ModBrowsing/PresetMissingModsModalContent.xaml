@@ -1,0 +1,109 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.ModBrowsing.PresetMissingModsModalContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Width="480">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border
+            Grid.Row="0"
+            Padding="24"
+            Background="{ThemeResource ContentDialogTopOverlay}"
+            BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
+            BorderThickness="{ThemeResource ContentDialogSeparatorThickness}"
+            CornerRadius="7,7,0,0">
+            <Grid RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                        Text="Missing Mods" />
+
+                    <Button
+                        Grid.Column="1"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="CloseButton_Click"
+                        ToolTipService.ToolTip="Close">
+                        <FontIcon FontSize="12" Glyph="&#xE8BB;" />
+                    </Button>
+                </Grid>
+
+                <TextBlock
+                    Grid.Row="1"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="These folders are listed in the preset but weren't found in your Mods directory:"
+                    TextWrapping="Wrap" />
+
+                <ScrollViewer
+                    Grid.Row="2"
+                    MaxHeight="300"
+                    VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="MissingList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border
+                                    Padding="10,8"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                    <TextBlock
+                                        Text="{x:Bind}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <Grid
+            Grid.Row="1"
+            Padding="24"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                Click="RemoveButton_Click"
+                Content="Remove Missing"
+                Style="{ThemeResource AccentButtonStyle}" />
+
+            <Button
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                Click="CloseButton_Click"
+                Content="Keep" />
+        </Grid>
+    </Grid>
+</UserControl>

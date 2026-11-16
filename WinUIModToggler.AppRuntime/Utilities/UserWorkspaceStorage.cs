@@ -15,6 +15,8 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 [JsonSerializable(typeof(List<DimensionDefinition>))]
 [JsonSerializable(typeof(List<SectionDefinition>))]
 [JsonSerializable(typeof(CardTheme))]
+[JsonSerializable(typeof(List<ModPreset>))]
+[JsonSerializable(typeof(GameProfileMixState))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }
@@ -192,6 +194,53 @@ internal static class UserWorkspaceStorage
             JsonOptions);
 
         File.WriteAllText(path, json);
+    }
+
+    public static string GetProfilePresetsDirectory(string profileId) =>
+        Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Presets", profileId);
+
+    public static List<ModPreset> LoadPresets(string profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+            return [];
+
+        string path = Path.Combine(GetProfilePresetsDirectory(profileId), "Presets.json");
+        if (!File.Exists(path))
+            return [];
+
+        return LoadJson<List<ModPreset>>(path);
+    }
+
+    public static void SavePresets(string profileId, List<ModPreset> presets)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+            return;
+
+        string dir = GetProfilePresetsDirectory(profileId);
+        Directory.CreateDirectory(dir);
+        SaveJson(Path.Combine(dir, "Presets.json"), presets);
+    }
+
+    public static GameProfileMixState LoadMixState(string profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+            return new GameProfileMixState();
+
+        string path = Path.Combine(GetProfilePresetsDirectory(profileId), "MixState.json");
+        if (!File.Exists(path))
+            return new GameProfileMixState();
+
+        return LoadJson<GameProfileMixState>(path);
+    }
+
+    public static void SaveMixState(string profileId, GameProfileMixState mixState)
+    {
+        if (string.IsNullOrWhiteSpace(profileId))
+            return;
+
+        string dir = GetProfilePresetsDirectory(profileId);
+        Directory.CreateDirectory(dir);
+        SaveJson(Path.Combine(dir, "MixState.json"), mixState);
     }
 
     private static void EnsureGamesFolderExists()

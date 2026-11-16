@@ -24,8 +24,8 @@ public sealed partial class MainCoordinatorPage : Page
         new Dictionary<AppRoute, string>
         {
             [AppRoute.Browse] = "Browse",
-            [AppRoute.Enabled] = "Enabled",
-            [AppRoute.Loadouts] = "Loadouts",
+            [AppRoute.Selection] = "Selection",
+            [AppRoute.Presets] = "Presets",
             [AppRoute.SettingsCoordinator] = "Settings"
         });
 
