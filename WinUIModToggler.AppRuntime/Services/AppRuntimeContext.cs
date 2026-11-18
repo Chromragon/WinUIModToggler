@@ -963,7 +963,7 @@ public sealed class AppRuntimeContext
                         var siblings = resolvedMods
                             .Where(x => x.Mod != targetMod
                                         && !x.Mod.IsDisabled
-                                        && Equals(SelectionMixEngine.GetConflictKey(x), conflictKey))
+                                        && SelectionMixEngine.TargetConflictKeyComparer.Instance.Equals(SelectionMixEngine.GetConflictKey(x), conflictKey))
                             .ToList();
 
                         foreach (var sibling in siblings)
@@ -988,10 +988,12 @@ public sealed class AppRuntimeContext
                 return Task.CompletedTask;
             });
 
-            if (SelectionMixEngine.RecordManualDelta(_mixState.Layers, added, removed) ||
-                added.Count > 0 || removed.Count > 0)
+            if (added.Count > 0 || removed.Count > 0)
             {
-                var eval = EvaluateCurrentMix(profile, resolvedMods);
+                var presetsById = _presets.Value.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+                SelectionMixEngine.RecordManualDelta(
+                    _mixState.Layers, added, removed, resolvedMods, presetsById, disabledPrefix);
+                var eval = SelectionMixEngine.Evaluate(_mixState.Layers, resolvedMods, presetsById, disabledPrefix);
                 SaveMixState(profile.Settings.ProfileId, eval.ExpectedEnabledMods);
                 _mixSnapshot.OnNext(eval.Snapshot);
             }
@@ -1026,7 +1028,7 @@ public sealed class AppRuntimeContext
         }
     }
 
-    public async Task RemoveMixLayerAsync(int layerIndex)
+    public async Task RemoveMixLayerAsync(Guid layerId)
     {
         await _modOperationLock.WaitAsync();
         try
@@ -1035,6 +1037,7 @@ public sealed class AppRuntimeContext
             if (profile is null)
                 return;
 
+            int layerIndex = _mixState.Layers.FindIndex(layer => layer.Id == layerId);
             if (!SelectionMixEngine.RemoveLayerAt(_mixState.Layers, layerIndex))
                 return;
 
@@ -1186,7 +1189,8 @@ public sealed class AppRuntimeContext
                     .ToList();
 
                 _mixState.Layers.Clear();
-                SelectionMixEngine.RecordManualDelta(_mixState.Layers, currentlyEnabled, []);
+                if (currentlyEnabled.Count > 0)
+                    _mixState.Layers.Add(new SelectionMixLayer { AddedMods = currentlyEnabled });
 
                 var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
                 var eval = EvaluateCurrentMix(profile, resolvedMods);
@@ -1362,6 +1366,14 @@ public sealed class AppRuntimeContext
             .Select(m => SelectionMixEngine.GetNormalizedFolderName(m, prefix))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        // Older mix files lack layer IDs. Assign them once so reloads preserve row identity.
+        bool mutated = false;
+        foreach (var layer in mixState.Layers.Where(layer => layer.Id == Guid.Empty))
+        {
+            layer.Id = Guid.NewGuid();
+            mutated = true;
+        }
+
         int layerCountBefore = mixState.Layers.Count;
         SelectionMixEngine.PruneMissingFromManualLayers(mixState.Layers, existingNorms);
 
@@ -1371,10 +1383,11 @@ public sealed class AppRuntimeContext
         var addedOnDisk = actualEnabledSet.Where(x => !eval.ExpectedEnabledMods.Contains(x)).ToList();
         var removedOnDisk = eval.ExpectedEnabledMods.Where(x => !actualEnabledSet.Contains(x)).ToList();
 
-        bool mutated = mixState.Layers.Count != layerCountBefore;
+        mutated |= mixState.Layers.Count != layerCountBefore;
         if (addedOnDisk.Count > 0 || removedOnDisk.Count > 0)
         {
-            mutated |= SelectionMixEngine.RecordManualDelta(mixState.Layers, addedOnDisk, removedOnDisk);
+            mutated |= SelectionMixEngine.RecordManualDelta(
+                mixState.Layers, addedOnDisk, removedOnDisk, resolvedMods, presetsById, prefix);
             eval = SelectionMixEngine.Evaluate(mixState.Layers, resolvedMods, presetsById, prefix);
         }
 

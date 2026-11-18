@@ -228,17 +228,32 @@ public sealed partial class PresetsPageViewModel : ObservableObject
     private void ApplyPresetFilter()
     {
         string query = PresetSearchText.Trim();
-        Presets.Clear();
+        var matches = _allPresets
+            .Where(preset => query.Length == 0 || preset.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var visiblePresets = matches.ToHashSet();
 
-        foreach (var preset in _allPresets)
+        for (int i = Presets.Count - 1; i >= 0; i--)
         {
-            if (query.Length == 0 || preset.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            if (!visiblePresets.Contains(Presets[i]))
             {
-                Presets.Add(preset);
+                Presets.RemoveAt(i);
             }
         }
 
-        if (SelectedPreset is not null)
+        // Both lists follow _allPresets order, so retained rows can stay in place.
+        bool restoreSelection = false;
+        for (int i = 0; i < matches.Count; i++)
+        {
+            var preset = matches[i];
+            if (i < Presets.Count && ReferenceEquals(Presets[i], preset))
+                continue;
+
+            Presets.Insert(i, preset);
+            restoreSelection |= ReferenceEquals(SelectedPreset, preset);
+        }
+
+        if (restoreSelection)
         {
             OnPropertyChanged(nameof(SelectedPreset));
         }

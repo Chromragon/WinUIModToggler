@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WinUIModToggler.AppRuntime.Models;
 
 public sealed class ModPreset
@@ -22,12 +24,23 @@ public enum MixLayerKind
 
 public sealed class SelectionMixLayer
 {
+    public Guid Id { get; set; }
     public MixLayerKind Kind { get; set; } = MixLayerKind.Manual;
     public string PresetId { get; set; } = string.Empty;
     public string PresetName { get; set; } = string.Empty;
     public PresetMixMode MixMode { get; set; } = PresetMixMode.MergeOverride;
     public List<string> AddedMods { get; set; } = [];
     public List<string> RemovedMods { get; set; } = [];
+
+    public SelectionMixLayer() : this(Guid.NewGuid())
+    {
+    }
+
+    [JsonConstructor]
+    public SelectionMixLayer(Guid id)
+    {
+        Id = id;
+    }
 }
 
 public sealed class GameProfileMixState
@@ -37,6 +50,7 @@ public sealed class GameProfileMixState
 }
 
 public sealed record SelectionMixLayerSummary(
+    Guid LayerId,
     int LayerIndex,
     MixLayerKind Kind,
     string PresetId,

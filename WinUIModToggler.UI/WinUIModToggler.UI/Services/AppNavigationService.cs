@@ -29,7 +29,7 @@ public sealed class AppNavigationService
     public IObservable<NavigationPresentationUpdate> PresentationChanged =>
         _presentationChanged.AsObservable();
 
-    public AppRoute CurrentView => _actionStream.Value?.Target ?? AppRoute.Browse;
+    public AppRoute CurrentView => _actionStream.Value?.Target ?? _graph.InitialTarget;
 
     public NavigationGraph Graph => _graph;
 
@@ -308,7 +308,7 @@ public sealed class NavigationAction
 public sealed class NavigationGraph
 {
     // 🎯 Define the explicit app startup landing target
-    public AppRoute InitialTarget => AppRoute.Browse;
+    public AppRoute InitialTarget => AppRoute.Selection;
 
     // Defines the navigation topology used to calculate paths between routes.
     // This represents how navigation flows through the application, not which
@@ -316,12 +316,12 @@ public sealed class NavigationGraph
     private static readonly NavigationNode[] RootRoutes =
     [
         new NavigationNode(
-            AppRoute.Browse,
-            typeof(BrowsePage)),
-
-        new NavigationNode(
             AppRoute.Selection,
             typeof(SelectionPage)),
+
+        new NavigationNode(
+            AppRoute.Browse,
+            typeof(BrowsePage)),
 
         new NavigationNode(
             AppRoute.Presets,

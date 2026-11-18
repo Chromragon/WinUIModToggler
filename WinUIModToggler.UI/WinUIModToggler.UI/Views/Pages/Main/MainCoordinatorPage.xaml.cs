@@ -80,8 +80,9 @@ public sealed partial class MainCoordinatorPage : Page
 
         storyboard.Begin();
 
-        ContentFrame.Navigate(NavService.GetPageType(AppRoute.Browse));
-        SyncNavigationSelection(AppRoute.Browse);
+        var initialRoute = NavService.Graph.InitialTarget;
+        ContentFrame.Navigate(NavService.GetPageType(initialRoute));
+        SyncNavigationSelection(initialRoute);
 
         SubscribeToNavigation();
     }

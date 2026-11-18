@@ -42,28 +42,51 @@ public static class SelectionMixEngine
     public static bool RecordManualDelta(
         List<SelectionMixLayer> layers,
         IEnumerable<string> addedMods,
-        IEnumerable<string> removedMods)
+        IEnumerable<string> removedMods,
+        IReadOnlyList<ResolvedMod> resolvedMods,
+        IReadOnlyDictionary<string, ModPreset> presetsById,
+        string disabledPrefix)
     {
-        var addedList = addedMods
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var removedList = removedMods
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (addedList.Count == 0 && removedList.Count == 0)
+        var added = addedMods.Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+        var removed = removedMods.Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+        if (added.Count == 0 && removed.Count == 0)
             return false;
 
-        if (layers.Count == 0 || layers[^1].Kind != MixLayerKind.Manual)
+        bool hasManualTail = layers.Count > 0 && layers[^1].Kind == MixLayerKind.Manual;
+        int baselineLayerCount = hasManualTail ? layers.Count - 1 : layers.Count;
+        var baseline = baselineLayerCount == 0
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : Evaluate(layers.GetRange(0, baselineLayerCount), resolvedMods, presetsById, disabledPrefix)
+                .ExpectedEnabledMods;
+
+        var layer = hasManualTail ? layers[^1] : new SelectionMixLayer();
+        var addedSet = layer.AddedMods.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var removedSet = layer.RemovedMods.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // A toggle that restores the state from earlier layers cancels the manual edit.
+        foreach (string name in removed)
         {
-            layers.Add(new SelectionMixLayer { Kind = MixLayerKind.Manual });
+            addedSet.Remove(name);
+            if (baseline.Contains(name))
+                removedSet.Add(name);
+            else
+                removedSet.Remove(name);
         }
 
-        int layerIndex = layers.Count - 1;
-        ApplyDeltaToManualLayer(layers[layerIndex], isBaseLayer: layerIndex == 0, addedList, removedList);
+        foreach (string name in added)
+        {
+            removedSet.Remove(name);
+            if (baseline.Contains(name))
+                addedSet.Remove(name);
+            else
+                addedSet.Add(name);
+        }
+
+        layer.AddedMods = addedSet.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
+        layer.RemovedMods = removedSet.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
+        if (!hasManualTail)
+            layers.Add(layer);
+
         CleanupEmptyManualLayers(layers);
         return true;
     }
@@ -132,21 +155,19 @@ public static class SelectionMixEngine
         var activeByConflictKey = new Dictionary<TargetConflictKey, string>(TargetConflictKeyComparer.Instance);
         var layerSummaries = new List<SelectionMixLayerSummary>(layers.Count);
 
-        bool TryEnable(ResolvedMod mod, bool allowOverride, out bool replaced)
+        void TryEnable(ResolvedMod mod, bool allowOverride)
         {
-            replaced = false;
             string norm = GetNormalizedFolderName(mod.Mod, disabledPrefix);
             if (activeByNorm.ContainsKey(norm))
-                return false;
+                return;
 
             var conflictKey = GetConflictKey(mod);
             if (conflictKey is { } key && activeByConflictKey.TryGetValue(key, out string? existingNorm))
             {
                 if (!allowOverride)
-                    return false;
+                    return;
 
                 TryDisable(existingNorm);
-                replaced = true;
             }
 
             activeByNorm[norm] = mod;
@@ -154,8 +175,6 @@ public static class SelectionMixEngine
             {
                 activeByConflictKey[assignedKey] = norm;
             }
-
-            return true;
         }
 
         bool TryDisable(string normalizedName)
@@ -176,123 +195,96 @@ public static class SelectionMixEngine
             return true;
         }
 
+        int CountReplacements(KeyValuePair<string, ResolvedMod>[] enabledBefore) =>
+            enabledBefore.Count(entry =>
+                !activeByNorm.ContainsKey(entry.Key) &&
+                GetConflictKey(entry.Value) is { } key &&
+                activeByConflictKey.ContainsKey(key));
+
         for (int i = 0; i < layers.Count; i++)
         {
             var layer = layers[i];
+            var enabledBefore = activeByNorm.ToArray();
 
             if (layer.Kind == MixLayerKind.Manual)
             {
-                int addedCount = 0;
-                int removedCount = 0;
-
                 foreach (string removed in layer.RemovedMods)
                 {
-                    if (TryDisable(removed))
-                        removedCount++;
+                    TryDisable(removed);
                 }
 
                 foreach (string added in layer.AddedMods)
                 {
-                    if (resolvedByNorm.TryGetValue(added, out var mod) &&
-                        TryEnable(mod, allowOverride: true, out _))
+                    if (resolvedByNorm.TryGetValue(added, out var mod))
                     {
-                        addedCount++;
+                        TryEnable(mod, allowOverride: true);
                     }
                 }
+
+                int netChange = activeByNorm.Count - enabledBefore.Length;
+                int removedCount = enabledBefore.Count(entry => !activeByNorm.ContainsKey(entry.Key));
+                if (netChange == 0 && removedCount == 0)
+                    continue;
 
                 string title = i == 0 ? "Manual selection" : "Manual changes";
                 string summary = i == 0
                     ? FormatCount(activeByNorm.Count, "mod")
-                    : FormatManualDeltaSummary(addedCount, removedCount);
+                    : FormatLayerDelta(CountReplacements(enabledBefore), netChange)
+                        ?? $"{removedCount} added, {removedCount} removed";
 
                 layerSummaries.Add(new SelectionMixLayerSummary(
+                    LayerId: layer.Id,
                     LayerIndex: i,
                     Kind: MixLayerKind.Manual,
                     PresetId: string.Empty,
                     MixMode: null,
                     Title: title,
                     SummaryText: summary,
-                    IsRemovable: false));
+                    IsRemovable: true));
 
                 continue;
             }
 
             presetsById.TryGetValue(layer.PresetId, out var preset);
             string presetTitle = preset?.Name ?? layer.PresetName;
-            string modeLabel = layer.MixMode switch
-            {
-                PresetMixMode.Replace => "Replace",
-                PresetMixMode.MergeOverride => "Override",
-                PresetMixMode.MergeFill => "Fill",
-                _ => "Preset"
-            };
-
-            int presetAdded = 0;
-            int presetReplaced = 0;
-            int presetMissing = 0;
-
-            if (layer.MixMode == PresetMixMode.Replace)
+            bool isReplace = layer.MixMode == PresetMixMode.Replace;
+            bool allowOverride = isReplace || layer.MixMode == PresetMixMode.MergeOverride;
+            if (isReplace)
             {
                 activeByNorm.Clear();
                 activeByConflictKey.Clear();
-
-                if (preset is not null)
-                {
-                    foreach (string norm in preset.ModNormalizedFolderNames)
-                    {
-                        if (!resolvedByNorm.TryGetValue(norm, out var mod))
-                        {
-                            presetMissing++;
-                            continue;
-                        }
-
-                        if (TryEnable(mod, allowOverride: true, out _))
-                            presetAdded++;
-                    }
-                }
-
-                layerSummaries.Add(new SelectionMixLayerSummary(
-                    LayerIndex: i,
-                    Kind: MixLayerKind.Preset,
-                    PresetId: layer.PresetId,
-                    MixMode: layer.MixMode,
-                    Title: $"{presetTitle} · {modeLabel}",
-                    SummaryText: FormatReplaceSummary(activeByNorm.Count, presetMissing),
-                    IsRemovable: true));
             }
-            else
+
+            int missingCount = 0;
+            if (preset is not null)
             {
-                bool allowOverride = layer.MixMode == PresetMixMode.MergeOverride;
-
-                if (preset is not null)
+                foreach (string norm in preset.ModNormalizedFolderNames)
                 {
-                    foreach (string norm in preset.ModNormalizedFolderNames)
-                    {
-                        if (!resolvedByNorm.TryGetValue(norm, out var mod))
-                        {
-                            presetMissing++;
-                            continue;
-                        }
-
-                        if (TryEnable(mod, allowOverride, out bool didReplace))
-                        {
-                            if (didReplace)
-                                presetReplaced++;
-                            else
-                                presetAdded++;
-                        }
-                    }
+                    if (resolvedByNorm.TryGetValue(norm, out var mod))
+                        TryEnable(mod, allowOverride);
+                    else
+                        missingCount++;
                 }
-
-                layerSummaries.Add(new SelectionMixLayerSummary(
-                    LayerIndex: i,
-                    Kind: MixLayerKind.Preset,
-                    PresetId: layer.PresetId,
-                    MixMode: layer.MixMode,
-                    Title: $"{presetTitle} · {modeLabel}",
-                    SummaryText: FormatMergeSummary(presetAdded, presetReplaced, presetMissing),
-                    IsRemovable: true));
             }
+
+            string? presetSummary = isReplace
+                ? FormatCount(activeByNorm.Count, "mod")
+                : FormatLayerDelta(CountReplacements(enabledBefore), activeByNorm.Count - enabledBefore.Length);
+            if (missingCount > 0)
+            {
+                string missing = $"{missingCount} missing";
+                presetSummary = presetSummary is null ? missing : $"{presetSummary}, {missing}";
+            }
+
+            layerSummaries.Add(new SelectionMixLayerSummary(
+                LayerId: layer.Id,
+                LayerIndex: i,
+                Kind: MixLayerKind.Preset,
+                PresetId: layer.PresetId,
+                MixMode: layer.MixMode,
+                Title: presetTitle,
+                SummaryText: presetSummary ?? "No changes",
+                IsRemovable: true));
         }
 
         var expectedSet = activeByNorm.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -367,30 +359,20 @@ public static class SelectionMixEngine
     private static string FormatCount(int count, string singular) =>
         count == 1 ? $"1 {singular}" : $"{count} {singular}s";
 
-    private static string FormatManualDeltaSummary(int added, int removed)
+    private static string? FormatLayerDelta(int replaced, int netChange)
     {
         var parts = new List<string>(2);
-        if (added > 0) parts.Add($"+{added}");
-        if (removed > 0) parts.Add($"-{removed}");
-        return parts.Count > 0 ? string.Join(", ", parts) : "No changes";
+        if (replaced > 0)
+            parts.Add($"⇄ {replaced}");
+        if (netChange > 0)
+            parts.Add($"+{netChange}");
+        else if (netChange < 0)
+            parts.Add($"−{-netChange}");
+
+        return parts.Count > 0 ? string.Join(", ", parts) : null;
     }
 
-    private static string FormatReplaceSummary(int enabledCount, int missingCount)
-    {
-        string baseText = FormatCount(enabledCount, "mod");
-        return missingCount > 0 ? $"{baseText} · {missingCount} missing" : baseText;
-    }
-
-    private static string FormatMergeSummary(int added, int replaced, int missing)
-    {
-        var parts = new List<string>(3);
-        if (added > 0) parts.Add($"+{added}");
-        if (replaced > 0) parts.Add($"{replaced} replaced");
-        if (missing > 0) parts.Add($"{missing} missing");
-        return parts.Count > 0 ? string.Join(" · ", parts) : "No changes";
-    }
-
-    private sealed class TargetConflictKeyComparer : IEqualityComparer<TargetConflictKey>
+    internal sealed class TargetConflictKeyComparer : IEqualityComparer<TargetConflictKey>
     {
         public static readonly TargetConflictKeyComparer Instance = new();
 

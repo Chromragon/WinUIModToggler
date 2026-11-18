@@ -15,21 +15,50 @@ namespace WinUIModToggler.ViewModels.Mods;
 [GeneratedBindableCustomProperty]
 public sealed partial class SelectionMixLayerItemViewModel : ObservableObject
 {
-    public int LayerIndex { get; }
     public MixLayerKind Kind { get; }
-    public string PresetId { get; }
+    public Guid LayerId { get; }
     public PresetMixMode? MixMode { get; }
-    public string Title { get; }
-    public string SummaryText { get; }
-    public bool IsRemovable { get; }
-    public bool IsPresetLayer => Kind == MixLayerKind.Preset;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemoveLayerLabel))]
+    public partial int LayerIndex { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleWithMode))]
+    public partial string Title { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SummaryText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsRemovable { get; private set; }
+
+    public string RemoveLayerLabel => Kind == MixLayerKind.Preset
+        ? "Remove preset layer"
+        : LayerIndex == 0 ? "Remove manual selection" : "Remove manual changes";
+    public bool IsFill => MixMode == PresetMixMode.MergeFill;
+    public bool IsOverride => MixMode == PresetMixMode.MergeOverride;
+    public string TitleWithMode => MixMode switch
+    {
+        PresetMixMode.MergeFill => $"{Title} (Fill)",
+        PresetMixMode.MergeOverride => $"{Title} (Override)",
+        PresetMixMode.Replace => $"{Title} (Replace)",
+        _ => Title
+    };
 
     public SelectionMixLayerItemViewModel(SelectionMixLayerSummary model)
     {
-        LayerIndex = model.LayerIndex;
         Kind = model.Kind;
-        PresetId = model.PresetId;
+        LayerId = model.LayerId;
         MixMode = model.MixMode;
+        Update(model);
+    }
+
+    internal bool Matches(SelectionMixLayerSummary layer) => LayerId == layer.LayerId;
+
+    internal void Update(SelectionMixLayerSummary model)
+    {
+        LayerIndex = model.LayerIndex;
         Title = model.Title;
         SummaryText = model.SummaryText;
         IsRemovable = model.IsRemovable;
@@ -68,9 +97,6 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private readonly Subject<Unit> _contentRefreshed = new();
     public IObservable<Unit> ContentRefreshed => _contentRefreshed.AsObservable();
 
-    private readonly Subject<Unit> _mixLayerAdded = new();
-    public IObservable<Unit> MixLayerAdded => _mixLayerAdded.AsObservable();
-
     [ObservableProperty]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
@@ -88,7 +114,9 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanClearMix))]
     public partial bool HasPresetLayers { get; private set; }
 
-    public bool HasMixLayers => MixLayers.Count > 0;
+    [ObservableProperty]
+    public partial bool HasNoMixLayers { get; private set; } = true;
+
     public bool CanClearMix => TotalEnabledCount > 0 || HasPresetLayers;
     public bool HasMods => Mods.Count > 0;
     public bool IsEmpty => Mods.Count == 0;
@@ -203,9 +231,9 @@ public sealed partial class SelectionPageViewModel : ObservableObject
         RefreshSelectionSnapshot();
     }
 
-    public async Task RemoveMixLayerAsync(int layerIndex)
+    public async Task RemoveMixLayerAsync(Guid layerId)
     {
-        await _runtime.RemoveMixLayerAsync(layerIndex);
+        await _runtime.RemoveMixLayerAsync(layerId);
         RefreshSelectionSnapshot();
     }
 
@@ -248,36 +276,62 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private void ApplyPresetFilter()
     {
         string query = PresetSearchText.Trim();
-        Presets.Clear();
+        var matches = _allPresets
+            .Where(preset => query.Length == 0 || preset.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var visiblePresets = matches.ToHashSet();
 
-        foreach (var preset in _allPresets)
+        for (int i = Presets.Count - 1; i >= 0; i--)
         {
-            if (query.Length == 0 || preset.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            if (!visiblePresets.Contains(Presets[i]))
             {
-                Presets.Add(preset);
+                Presets.RemoveAt(i);
+            }
+        }
+
+        // Both lists follow _allPresets order, so retained rows can stay in place.
+        for (int i = 0; i < matches.Count; i++)
+        {
+            if (i >= Presets.Count || !ReferenceEquals(Presets[i], matches[i]))
+            {
+                Presets.Insert(i, matches[i]);
             }
         }
     }
 
     private void SyncMixSnapshot(SelectionMixSnapshot snapshot)
     {
-        int previousCount = MixLayers.Count;
-
-        MixLayers.Clear();
-        foreach (var layer in snapshot.Layers)
+        var layers = snapshot.Layers;
+        int prefix = 0;
+        while (prefix < MixLayers.Count && prefix < layers.Count && MixLayers[prefix].Matches(layers[prefix]))
         {
-            MixLayers.Add(new SelectionMixLayerItemViewModel(layer));
+            MixLayers[prefix].Update(layers[prefix]);
+            prefix++;
+        }
+
+        // Keep the rows on either side of a changed span, including their updated removal indices.
+        int oldEnd = MixLayers.Count;
+        int newEnd = layers.Count;
+        while (oldEnd > prefix && newEnd > prefix && MixLayers[oldEnd - 1].Matches(layers[newEnd - 1]))
+        {
+            oldEnd--;
+            newEnd--;
+            MixLayers[oldEnd].Update(layers[newEnd]);
+        }
+
+        for (int i = oldEnd - 1; i >= prefix; i--)
+        {
+            MixLayers.RemoveAt(i);
+        }
+
+        for (int i = prefix; i < newEnd; i++)
+        {
+            MixLayers.Insert(i, new SelectionMixLayerItemViewModel(layers[i]));
         }
 
         TotalEnabledCount = snapshot.TotalEnabledCount;
         HasPresetLayers = snapshot.HasPresetLayers;
-        OnPropertyChanged(nameof(HasMixLayers));
-        OnPropertyChanged(nameof(CanClearMix));
-
-        if (snapshot.Layers.Count > previousCount && snapshot.Layers.Count > 0)
-        {
-            _mixLayerAdded.OnNext(Unit.Default);
-        }
+        HasNoMixLayers = layers.Count == 0;
     }
 
     private void RefreshActiveCardTheme()

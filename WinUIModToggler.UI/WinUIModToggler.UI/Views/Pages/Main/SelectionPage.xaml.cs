@@ -80,25 +80,7 @@ public sealed partial class SelectionPage : Page
             .Subscribe(_ => ResetModsScrollPosition())
             .DisposeWith(_disposables);
 
-        ViewModel.MixLayerAdded
-            .ObserveOnWinUI()
-            .Subscribe(_ => ScrollMixLayersToBottom())
-            .DisposeWith(_disposables);
-
         SetupKeyboardScrollObservable();
-    }
-
-    private void ScrollMixLayersToBottom()
-    {
-        DispatcherQueue?.TryEnqueue(() =>
-        {
-            MixLayersScrollViewer.UpdateLayout();
-            MixLayersScrollViewer.ChangeView(
-                horizontalOffset: null,
-                verticalOffset: MixLayersScrollViewer.ScrollableHeight,
-                zoomFactor: null,
-                disableAnimation: false);
-        });
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
@@ -154,15 +136,7 @@ public sealed partial class SelectionPage : Page
     {
         if (sender is FrameworkElement { Tag: SelectionMixLayerItemViewModel layer })
         {
-            await ViewModel.RemoveMixLayerAsync(layer.LayerIndex);
-        }
-    }
-
-    private async void ReplaceWithPresetButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: SelectionPresetItemViewModel preset })
-        {
-            await ViewModel.ApplyPresetAsync(preset.Id, PresetMixMode.Replace);
+            await ViewModel.RemoveMixLayerAsync(layer.LayerId);
         }
     }
 

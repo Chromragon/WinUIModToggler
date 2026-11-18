@@ -38,14 +38,14 @@
                 SelectionChanged="AppNavigationView_SelectionChanged">
                 <NavigationView.MenuItems>
                     <NavigationViewItem
-                        Content="Browse"
-                        Icon="AllApps"
-                        Tag="Browse" />
-
-                    <NavigationViewItem
                         Content="Selection"
                         Icon="Accept"
                         Tag="Selection" />
+
+                    <NavigationViewItem
+                        Content="Browse"
+                        Icon="AllApps"
+                        Tag="Browse" />
 
                     <NavigationViewItem
                         Content="Presets"
