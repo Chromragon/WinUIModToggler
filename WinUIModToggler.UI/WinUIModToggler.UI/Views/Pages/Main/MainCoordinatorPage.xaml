@@ -39,37 +39,28 @@
                 <NavigationView.MenuItems>
                     <NavigationViewItem Content="Selection" Tag="Selection">
                         <NavigationViewItem.Icon>
-                            <PathIcon
+                            <ImageIcon
                                 Width="16"
                                 Height="16"
-                                Data="F0 M 5.4,1 H 12.5 Q 14.5,1 14.5,3 V 11 A .625,.625 0 0 1 13.25,11 V 3 Q 13.25,2.25 12.5,2.25 H 5.4 A .625,.625 0 0 1 5.4,1 Z
-                                      M 3.25,3.75 H 10.25 Q 12,3.75 12,5.5 V 13.25 Q 12,15 10.25,15 H 3.25 Q 1.5,15 1.5,13.25 V 5.5 Q 1.5,3.75 3.25,3.75 Z
-                                      M 3.25,5 H 10.25 Q 10.75,5 10.75,5.5 V 13.25 Q 10.75,13.75 10.25,13.75 H 3.25 Q 2.75,13.75 2.75,13.25 V 5.5 Q 2.75,5 3.25,5 Z
-                                      M 4.36,9.12 Q 4.79,8.69 5.22,9.12 L 6.15,10.05 L 8.44,7.76 Q 8.87,7.33 9.3,7.76 Q 9.73,8.19 9.3,8.62 L 6.58,11.35 Q 6.15,11.78 5.72,11.35 L 4.36,9.99 Q 3.93,9.56 4.36,9.12 Z" />
+                                Source="ms-appx:///Assets/Navigation/selection.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
 
                     <NavigationViewItem Content="Browse" Tag="Browse">
                         <NavigationViewItem.Icon>
-                            <PathIcon
+                            <ImageIcon
                                 Width="16"
                                 Height="16"
-                                Data="F0 M 2.35,1 H 5.65 Q 7,1 7,2.35 V 5.65 Q 7,7 5.65,7 H 2.35 Q 1,7 1,5.65 V 2.35 Q 1,1 2.35,1 Z M 2.25,2.25 H 5.75 V 5.75 H 2.25 Z
-                                      M 10.35,1 H 13.65 Q 15,1 15,2.35 V 5.65 Q 15,7 13.65,7 H 10.35 Q 9,7 9,5.65 V 2.35 Q 9,1 10.35,1 Z M 10.25,2.25 H 13.75 V 5.75 H 10.25 Z
-                                      M 2.35,9 H 5.65 Q 7,9 7,10.35 V 13.65 Q 7,15 5.65,15 H 2.35 Q 1,15 1,13.65 V 10.35 Q 1,9 2.35,9 Z M 2.25,10.25 H 5.75 V 13.75 H 2.25 Z
-                                      M 10.35,9 H 13.65 Q 15,9 15,10.35 V 13.65 Q 15,15 13.65,15 H 10.35 Q 9,15 9,13.65 V 10.35 Q 9,9 10.35,9 Z M 10.25,10.25 H 13.75 V 13.75 H 10.25 Z" />
+                                Source="ms-appx:///Assets/Navigation/browse.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
 
                     <NavigationViewItem Content="Presets" Tag="Presets">
                         <NavigationViewItem.Icon>
-                            <PathIcon
+                            <ImageIcon
                                 Width="16"
                                 Height="16"
-                                Data="F0 M 5.4,1 H 12.5 Q 14.5,1 14.5,3 V 11 A .625,.625 0 0 1 13.25,11 V 3 Q 13.25,2.25 12.5,2.25 H 5.4 A .625,.625 0 0 1 5.4,1 Z
-                                      M 3.25,3.75 H 10.25 Q 12,3.75 12,5.5 V 13.25 Q 12,15 10.25,15 H 3.25 Q 1.5,15 1.5,13.25 V 5.5 Q 1.5,3.75 3.25,3.75 Z
-                                      M 3.25,5 H 10.25 Q 10.75,5 10.75,5.5 V 13.25 Q 10.75,13.75 10.25,13.75 H 3.25 Q 2.75,13.75 2.75,13.25 V 5.5 Q 2.75,5 3.25,5 Z
-                                      M 4.5,5 H 5.75 V 8.9 L 6.37,8.39 Q 6.75,8.08 7.13,8.39 L 7.75,8.9 V 5 H 9 V 10.2 Q 9,10.65 8.6,10.78 Q 8.24,10.9 7.97,10.69 L 6.75,9.68 L 5.53,10.69 Q 5.26,10.9 4.9,10.78 Q 4.5,10.65 4.5,10.2 Z" />
+                                Source="ms-appx:///Assets/Navigation/presets.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
                 </NavigationView.MenuItems>
