@@ -23,6 +23,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private readonly IUiScheduler _uiScheduler;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSectionPickerPrompt))]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
     [ObservableProperty]
@@ -55,7 +56,14 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private IReadOnlyList<ResolvedMod> _currentNamespaceMods = [];
 
+    private string? _currentNamespaceKeyword;
     private string? _focusedSectionKey;
+
+    public bool ShowSectionPickerPrompt =>
+        BrowseMode == BrowseMode.Focused &&
+        _currentNamespaceKeyword is not null &&
+        _focusedSectionKey is null &&
+        LoadingState == LoadingState.Success;
 
     public BrowsePageViewModel(AppRuntimeContext runtime, IUiScheduler uiScheduler)
     {
@@ -134,6 +142,13 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private void ChangeNamespace(SelectionOption<string>? option)
     {
+        string? namespaceKeyword = option?.Value;
+        if (!string.Equals(_currentNamespaceKeyword, namespaceKeyword, StringComparison.OrdinalIgnoreCase))
+        {
+            _focusedSectionKey = null;
+            _currentNamespaceKeyword = namespaceKeyword;
+        }
+
         if (option is null || _gameProfile is null)
         {
             _currentNamespaceMods = [];
@@ -203,6 +218,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         if (isProfileChanged)
         {
             SectionSearchText = string.Empty;
+            _focusedSectionKey = null;
         }
 
         var previousSelection = NamespaceSelection.SelectedOption?.Value;
@@ -220,9 +236,8 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        // Clear the current selection so the new selection triggers
-        // the namespace-change callback, even when its keyword is unchanged.
-        NamespaceSelection.SelectedOption = null;
+        // Rebuild the options without treating the temporary null as a namespace change.
+        NamespaceSelection.SetSelectedOption(null);
         NamespaceSelection.Options.Clear();
 
         foreach (var keyword in namespaceKeywords)
@@ -242,8 +257,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
         if (selectedOption is null)
         {
-            _allMods.Clear();
-            _allSections.Clear();
+            ChangeNamespace(null);
             LoadingState = LoadingState.Error;
             return;
         }
@@ -454,6 +468,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             RefreshModCards(focusedMods);
         }
 
+        OnPropertyChanged(nameof(ShowSectionPickerPrompt));
         _browseContentRefreshed.OnNext(Unit.Default);
     }
 

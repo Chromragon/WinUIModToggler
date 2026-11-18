@@ -117,10 +117,20 @@
             <Grid Grid.Row="0" Padding="12,12,12,0">
                 <Button
                     HorizontalAlignment="Stretch"
+                    VerticalContentAlignment="Center"
                     Click="NewPresetButton_Click">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="13" Glyph="&#xE710;" />
-                        <TextBlock Text="Create Preset" />
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Glyph="&#xE710;">
+                            <FontIcon.RenderTransform>
+                                <TranslateTransform Y="1" />
+                            </FontIcon.RenderTransform>
+                        </FontIcon>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="Create Preset" />
                     </StackPanel>
                 </Button>
             </Grid>
@@ -139,7 +149,7 @@
                 Grid.Row="2"
                 Background="Transparent"
                 BorderThickness="0"
-                ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}"
+                ItemsSource="{x:Bind ViewModel.Presets}"
                 SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=OneWay}"
                 SelectionChanged="PresetsList_SelectionChanged"
                 SelectionMode="Single">
@@ -157,9 +167,9 @@
                                 Spacing="2">
                                 <TextBlock
                                     Style="{ThemeResource BodyTextBlockStyle}"
-                                    Text="{x:Bind Name}"
+                                    Text="{x:Bind Name, Mode=OneWay}"
                                     TextTrimming="CharacterEllipsis"
-                                    ToolTipService.ToolTip="{x:Bind Name}" />
+                                    ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Ellipse
                                         Width="6"
@@ -190,7 +200,7 @@
                                     Click="RenamePresetButton_Click"
                                     Tag="{x:Bind}"
                                     ToolTipService.ToolTip="Rename preset">
-                                    <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                                    <FontIcon FontSize="14" Glyph="&#xE8AC;" />
                                 </Button>
 
                                 <Button
@@ -202,7 +212,7 @@
                                     Click="DeletePresetButton_Click"
                                     Tag="{x:Bind}"
                                     ToolTipService.ToolTip="Delete preset">
-                                    <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                    <FontIcon FontSize="14" Glyph="&#xE74D;" />
                                 </Button>
                             </StackPanel>
                         </Grid>

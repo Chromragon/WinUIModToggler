@@ -15,10 +15,15 @@ namespace WinUIModToggler.ViewModels.Mods;
 [GeneratedBindableCustomProperty]
 public sealed partial class PresetListItemViewModel : ObservableObject
 {
-    public ModPreset Model { get; }
-    public string Id => Model.Id;
-    public string Name => Model.Name;
-    public int ModCount => Model.ModNormalizedFolderNames.Count;
+    public string Id { get; }
+    private string _name = string.Empty;
+    public string Name
+    {
+        get => _name;
+        internal set => SetProperty(ref _name, value);
+    }
+    internal IReadOnlyList<string> ModNames { get; }
+    public int ModCount => ModNames.Count;
     public int MissingCount { get; }
     public bool HasMissingMods => MissingCount > 0;
     public string Subtitle
@@ -32,9 +37,15 @@ public sealed partial class PresetListItemViewModel : ObservableObject
 
     public PresetListItemViewModel(ModPreset model, int missingCount)
     {
-        Model = model;
+        Id = model.Id;
+        Name = model.Name;
+        ModNames = model.ModNormalizedFolderNames.ToArray();
         MissingCount = missingCount;
     }
+
+    internal bool Matches(ModPreset preset, int missingCount) =>
+        MissingCount == missingCount &&
+        ModNames.SequenceEqual(preset.ModNormalizedFolderNames, StringComparer.Ordinal);
 }
 
 public sealed partial class PresetsPageViewModel : ObservableObject
@@ -111,7 +122,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
                 if (x.Profile is not null)
                 {
                     CurrentCardTheme = ResolveCardTheme(x.Profile.Settings.SelectedCardThemeId);
-                    RebuildPresetList();
+                    SyncPresets(refreshSelectedMods: true);
                     LoadingState = LoadingState.Success;
                 }
                 else
@@ -125,7 +136,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             .Subscribe(presets =>
             {
                 _rawPresets = presets;
-                RebuildPresetList();
+                SyncPresets();
             });
 
         _runtime.CardThemes
@@ -183,15 +194,18 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         ApplyPresetFilter();
     }
 
-    private void RebuildPresetList()
+    private void SyncPresets(bool refreshSelectedMods = false)
     {
         string? previousSelectedId = _pendingSelectPresetId ?? SelectedPreset?.Id;
+        string? previousSelectedName = SelectedPreset?.Name;
         _pendingSelectPresetId = null;
         string disabledPrefix = _currentProfile?.Settings.DisabledFolderPrefix ?? "DISABLED ";
         var existingNorms = _currentMods
             .Select(m => SelectionMixEngine.GetNormalizedFolderName(m, disabledPrefix))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        bool hadPresets = HasPresets;
+        var existingById = _allPresets.ToDictionary(preset => preset.Id, StringComparer.OrdinalIgnoreCase);
         _allPresets = _rawPresets
             .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(preset =>
@@ -200,13 +214,22 @@ public sealed partial class PresetsPageViewModel : ObservableObject
                     ? 0
                     : preset.ModNormalizedFolderNames.Count(name => !existingNorms.Contains(name));
 
+                if (existingById.TryGetValue(preset.Id, out var existing) && existing.Matches(preset, missing))
+                {
+                    existing.Name = preset.Name;
+                    return existing;
+                }
+
                 return new PresetListItemViewModel(preset, missing);
             })
             .ToList();
 
         ApplyPresetFilter();
-        OnPropertyChanged(nameof(HasPresets));
-        OnPropertyChanged(nameof(HasNoPresets));
+        if (hadPresets != HasPresets)
+        {
+            OnPropertyChanged(nameof(HasPresets));
+            OnPropertyChanged(nameof(HasNoPresets));
+        }
 
         var nextSelection =
             (!string.IsNullOrWhiteSpace(previousSelectedId)
@@ -219,9 +242,13 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         {
             SelectedPreset = nextSelection;
         }
-        else
+        else if (refreshSelectedMods)
         {
             RefreshSelectedPresetMods();
+        }
+        else if (previousSelectedName != SelectedPreset?.Name)
+        {
+            OnPropertyChanged(nameof(SelectedPresetName));
         }
     }
 
@@ -241,7 +268,6 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             }
         }
 
-        // Both lists follow _allPresets order, so retained rows can stay in place.
         bool restoreSelection = false;
         for (int i = 0; i < matches.Count; i++)
         {
@@ -249,7 +275,11 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             if (i < Presets.Count && ReferenceEquals(Presets[i], preset))
                 continue;
 
-            Presets.Insert(i, preset);
+            int currentIndex = Presets.IndexOf(preset);
+            if (currentIndex >= 0)
+                Presets.Move(currentIndex, i);
+            else
+                Presets.Insert(i, preset);
             restoreSelection |= ReferenceEquals(SelectedPreset, preset);
         }
 
@@ -287,7 +317,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         }
 
         var matched = new List<ResolvedMod>();
-        foreach (string norm in SelectedPreset.Model.ModNormalizedFolderNames)
+        foreach (string norm in SelectedPreset.ModNames)
         {
             if (byNormalized.TryGetValue(norm, out var resolved))
                 matched.Add(resolved);

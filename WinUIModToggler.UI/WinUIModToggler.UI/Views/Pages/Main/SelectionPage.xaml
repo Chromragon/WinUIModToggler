@@ -113,13 +113,12 @@
                         IsEnabled="{x:Bind ViewModel.CanClearMix, Mode=OneWay}"
                         ToolTipService.ToolTip="Clear layers and disable all mods">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE74D;" />
                             <TextBlock Text="Clear" />
                         </StackPanel>
                     </Button>
                 </Grid>
 
-                <Grid Height="220" Margin="12,0,12,12">
+                <Grid Height="220" Margin="0,0,0,12">
                     <ListView
                         x:Name="MixLayersList"
                         Background="Transparent"
@@ -129,7 +128,7 @@
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Margin" Value="0,0,0,4" />
+                                <Setter Property="Margin" Value="12,0,12,4" />
                                 <Setter Property="Padding" Value="0" />
                             </Style>
                         </ListView.ItemContainerStyle>
@@ -200,22 +199,6 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        IsHitTestVisible="False"
-                        Style="{ThemeResource CaptionTextBlockStyle}"
-                        Text="No layers"
-                        Visibility="{x:Bind ViewModel.HasNoMixLayers, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <animations:Implicit.ShowAnimations>
-                            <animations:OpacityAnimation From="0" To="1" Duration="0:0:0.18" />
-                        </animations:Implicit.ShowAnimations>
-                        <animations:Implicit.HideAnimations>
-                            <animations:OpacityAnimation To="0" Duration="0:0:0.18" />
-                        </animations:Implicit.HideAnimations>
-                    </TextBlock>
                 </Grid>
             </StackPanel>
 
@@ -241,17 +224,17 @@
             </StackPanel>
 
             <!-- Presets List -->
-            <Grid Grid.Row="3" Padding="12,0,12,12">
+            <Grid Grid.Row="3" Padding="0,0,0,12">
                 <ListView
                     Background="Transparent"
-                    ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}"
+                    ItemsSource="{x:Bind ViewModel.Presets}"
                     ScrollViewer.VerticalScrollBarVisibility="Auto"
                     SelectionMode="None"
                     Visibility="{x:Bind ViewModel.HasPresets, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Margin" Value="0,0,0,4" />
+                            <Setter Property="Margin" Value="12,0,12,4" />
                             <Setter Property="Padding" Value="0" />
                         </Style>
                     </ListView.ItemContainerStyle>
@@ -285,9 +268,9 @@
                                         Spacing="1">
                                         <TextBlock
                                             Style="{ThemeResource BodyTextBlockStyle}"
-                                            Text="{x:Bind Name}"
+                                            Text="{x:Bind Name, Mode=OneWay}"
                                             TextTrimming="CharacterEllipsis"
-                                            ToolTipService.ToolTip="{x:Bind Name}" />
+                                            ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
                                         <TextBlock
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                             Style="{ThemeResource CaptionTextBlockStyle}"
@@ -309,7 +292,12 @@
                                             Click="MergeFillPresetButton_Click"
                                             Tag="{x:Bind}"
                                             ToolTipService.ToolTip="Fill (skip conflicting mods)">
-                                            <FontIcon FontSize="11" Glyph="&#xE710;" />
+                                            <PathIcon
+                                                Width="16"
+                                                Height="16"
+                                                Data="F0 M 8,1 A 7,7 0 0 1 8,15 A 7,7 0 0 1 8,1 Z
+                                                      M 8,2.5 A 5.5,5.5 0 0 1 8,13.5 A 5.5,5.5 0 0 1 8,2.5 Z
+                                                      M 7.3,5.55 A .7,.7 0 0 1 8.7,5.55 V 7.3 H 10.45 A .7,.7 0 0 1 10.45,8.7 H 8.7 V 10.45 A .7,.7 0 0 1 7.3,10.45 V 8.7 H 5.55 A .7,.7 0 0 1 5.55,7.3 H 7.3 Z" />
                                         </Button>
                                         <Button
                                             Width="24"
@@ -321,7 +309,12 @@
                                             Click="MergeOverridePresetButton_Click"
                                             Tag="{x:Bind}"
                                             ToolTipService.ToolTip="Override (replace conflicting mods)">
-                                            <FontIcon FontSize="11" Glyph="&#xE895;" />
+                                            <PathIcon
+                                                Width="16"
+                                                Height="16"
+                                                Data="M 1.05,7.8 V 4.15 Q 1.05,2.6 2.6,2.6 H 11.7 L 10.7,1.58 Q 10.17,1.05 10.7,.52 Q 11.23,-.01 11.76,.52 L 14.05,2.82 Q 14.58,3.35 14.05,3.88 L 11.76,6.18 Q 11.23,6.71 10.7,6.18 Q 10.17,5.65 10.7,5.12 L 11.7,4.1 H 2.7 Q 2.55,4.1 2.55,4.25 V 7.8 A .75,.75 0 0 1 1.05,7.8 Z
+                                                      M 14.95,8.2 V 11.85 Q 14.95,13.4 13.4,13.4 H 4.3 L 5.3,14.42 Q 5.83,14.95 5.3,15.48 Q 4.77,16.01 4.24,15.48 L 1.95,13.18 Q 1.42,12.65 1.95,12.12 L 4.24,9.82 Q 4.77,9.29 5.3,9.82 Q 5.83,10.35 5.3,10.88 L 4.3,11.9 H 13.3 Q 13.45,11.9 13.45,11.75 V 8.2 A .75,.75 0 0 1 14.95,8.2 Z
+                                                      M 7.3,5.55 A .7,.7 0 0 1 8.7,5.55 V 7.3 H 10.45 A .7,.7 0 0 1 10.45,8.7 H 8.7 V 10.45 A .7,.7 0 0 1 7.3,10.45 V 8.7 H 5.55 A .7,.7 0 0 1 5.55,7.3 H 7.3 Z" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
@@ -331,7 +324,7 @@
                 </ListView>
 
                 <TextBlock
-                    Margin="4,8"
+                    Margin="16,8,12,8"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{ThemeResource CaptionTextBlockStyle}"
                     Text="No presets yet. Create one in Presets or right-click a mod card."

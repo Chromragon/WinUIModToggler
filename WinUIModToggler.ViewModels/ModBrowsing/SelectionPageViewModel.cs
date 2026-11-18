@@ -69,7 +69,12 @@ public sealed partial class SelectionMixLayerItemViewModel : ObservableObject
 public sealed partial class SelectionPresetItemViewModel : ObservableObject
 {
     public string Id { get; }
-    public string Name { get; }
+    private string _name = string.Empty;
+    public string Name
+    {
+        get => _name;
+        internal set => SetProperty(ref _name, value);
+    }
     public int ModCount { get; }
     public string ModCountText => ModCount == 1 ? "1 mod" : $"{ModCount} mods";
 
@@ -263,14 +268,29 @@ public sealed partial class SelectionPageViewModel : ObservableObject
 
     private void SyncPresets(List<ModPreset> presets)
     {
+        bool hadPresets = HasPresets;
+        var existingById = _allPresets.ToDictionary(preset => preset.Id, StringComparer.OrdinalIgnoreCase);
         _allPresets = presets
-            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(p => new SelectionPresetItemViewModel(p))
+            .OrderBy(preset => preset.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(preset =>
+            {
+                if (existingById.TryGetValue(preset.Id, out var existing) &&
+                    existing.ModCount == preset.ModNormalizedFolderNames.Count)
+                {
+                    existing.Name = preset.Name;
+                    return existing;
+                }
+
+                return new SelectionPresetItemViewModel(preset);
+            })
             .ToList();
 
         ApplyPresetFilter();
-        OnPropertyChanged(nameof(HasPresets));
-        OnPropertyChanged(nameof(HasNoPresets));
+        if (hadPresets != HasPresets)
+        {
+            OnPropertyChanged(nameof(HasPresets));
+            OnPropertyChanged(nameof(HasNoPresets));
+        }
     }
 
     private void ApplyPresetFilter()
@@ -289,13 +309,17 @@ public sealed partial class SelectionPageViewModel : ObservableObject
             }
         }
 
-        // Both lists follow _allPresets order, so retained rows can stay in place.
         for (int i = 0; i < matches.Count; i++)
         {
-            if (i >= Presets.Count || !ReferenceEquals(Presets[i], matches[i]))
-            {
-                Presets.Insert(i, matches[i]);
-            }
+            var preset = matches[i];
+            if (i < Presets.Count && ReferenceEquals(Presets[i], preset))
+                continue;
+
+            int currentIndex = Presets.IndexOf(preset);
+            if (currentIndex >= 0)
+                Presets.Move(currentIndex, i);
+            else
+                Presets.Insert(i, preset);
         }
     }
 
