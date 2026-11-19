@@ -79,6 +79,7 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
+        ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }

@@ -3,7 +3,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
-    xmlns:modBrowsingControls="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods">
 
     <Grid Background="Transparent">
@@ -45,6 +44,7 @@
                     x:Name="ModsRepeater"
                     Margin="16"
                     VerticalCacheLength="4.0"
+                    ItemTemplate="{StaticResource ModCardItemTemplate}"
                     ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
@@ -55,12 +55,9 @@
                             Orientation="Horizontal"
                             ItemsJustification="Center" />
                     </ItemsRepeater.Layout>
-
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate>
-                            <modBrowsingControls:ModCard />
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
+                    <ItemsRepeater.ItemTransitionProvider>
+                        <LinedFlowLayoutItemCollectionTransitionProvider />
+                    </ItemsRepeater.ItemTransitionProvider>
                 </ItemsRepeater>
             </ScrollView>
 

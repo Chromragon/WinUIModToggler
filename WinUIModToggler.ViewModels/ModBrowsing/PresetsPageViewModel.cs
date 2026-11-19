@@ -298,11 +298,11 @@ public sealed partial class PresetsPageViewModel : ObservableObject
 
         _lastLoadedPresetId = SelectedPreset?.Id;
 
-        Mods.Clear();
         MissingModNames.Clear();
 
         if (_currentProfile is null || SelectedPreset is null)
         {
+            Mods.Clear();
             NotifySelectedPresetDetailsChanged();
             return;
         }
@@ -325,24 +325,13 @@ public sealed partial class PresetsPageViewModel : ObservableObject
                 MissingModNames.Add(norm);
         }
 
-        foreach (var mod in matched
-            .OrderBy(x => x.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.TargetDisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.Mod.ModName, StringComparer.OrdinalIgnoreCase))
-        {
-            Mods.Add(new ModCardViewModel(
-                mod,
-                _runtime,
-                onToggleRequested: null,
-                cardTheme: CurrentCardTheme,
-                canToggle: false,
-                showActivationState: false,
-                showAddToPresetMenu: true,
-                onRemoveFromPresetRequested: RemoveModFromSelectedPresetAsync)
-            {
-                IsInBrowsePage = false
-            });
-        }
+        ModCardCollection.Sync(Mods, matched, CurrentCardTheme, mod => new ModCardViewModel(
+            mod,
+            _runtime,
+            cardTheme: CurrentCardTheme,
+            canToggle: false,
+            showActivationState: false,
+            onRemoveFromPresetRequested: RemoveModFromSelectedPresetAsync));
 
         NotifySelectedPresetDetailsChanged();
 

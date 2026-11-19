@@ -54,25 +54,9 @@ public sealed partial class SectionCard : SettingsCard
         DisplayNameText.Text = vm.DisplayName;
         SummaryText.Text = vm.Summary;
 
-        if (!string.IsNullOrEmpty(vm.IconPath))
-        {
-            var imageResource = _sectionIconCacheService.Get(vm.IconPath);
-            if (imageResource?.Image is not null)
-            {
-                SectionIcon.Source = imageResource.Image;
-                SectionIconBorder.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                SectionIcon.Source = null;
-                SectionIconBorder.Visibility = Visibility.Collapsed;
-            }
-        }
-        else
-        {
-            SectionIcon.Source = null;
-            SectionIconBorder.Visibility = Visibility.Collapsed;
-        }
+        var icon = _sectionIconCacheService.Get(vm.IconPath);
+        SectionIcon.Source = icon;
+        SectionIconBorder.Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void DeleteSection_Click(object sender, RoutedEventArgs e)

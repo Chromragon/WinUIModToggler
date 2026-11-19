@@ -16,14 +16,7 @@ public sealed partial class GameIconConverter : IValueConverter
         var iconService =
             App.Services.GetRequiredService<GameIconCacheService>();
 
-        var imageResource = iconService.Get(value as string, GameIconSize.Selector);
-
-        if (imageResource is not null)
-        {
-            return imageResource.Image;
-        }
-
-        return null;
+        return iconService.Get(value as string, GameIconSize.Selector);
     }
 
     public object ConvertBack(

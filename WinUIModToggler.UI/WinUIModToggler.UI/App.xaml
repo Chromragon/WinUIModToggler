@@ -6,6 +6,7 @@
     xmlns:converters="using:WinUIModToggler.UI.Converters"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
+    xmlns:modBrowsing="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
     xmlns:media="using:CommunityToolkit.WinUI.Media">
     
     <Application.Resources>
@@ -15,6 +16,10 @@
                 <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
             <!-- Other app resources here -->
+
+            <DataTemplate x:Key="ModCardItemTemplate">
+                <modBrowsing:ModCard />
+            </DataTemplate>
 
             <converters:GameIconConverter x:Key="GameIconConverter" />
             <converters:BoolToEnabledTextConverter x:Key="BoolToEnabledTextConverter" />

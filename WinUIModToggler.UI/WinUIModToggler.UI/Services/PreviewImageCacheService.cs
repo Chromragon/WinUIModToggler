@@ -1,10 +1,10 @@
-﻿using System;
+﻿using Microsoft.UI.Xaml.Media.Imaging;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
-using WinUIModToggler.UI.Models;
 using WinUIModToggler.UI.Utilities;
 
 namespace WinUIModToggler.UI.Services;
@@ -12,14 +12,14 @@ namespace WinUIModToggler.UI.Services;
 public sealed class PreviewImageCacheService
 {
     private readonly AppRuntimeContext _runtime;
-    private readonly Dictionary<PreviewCacheKey, ImageResource> _cache = [];
+    private readonly Dictionary<PreviewCacheKey, BitmapImage> _cache = [];
 
     public PreviewImageCacheService(AppRuntimeContext runtime)
     {
         _runtime = runtime;
     }
 
-    public ImageResource? Get(
+    public BitmapImage? Get(
         string? imagePath,
         double? viewportWidth = null,
         double? viewportHeight = null)
@@ -31,14 +31,22 @@ public sealed class PreviewImageCacheService
         string normalizedPath = NormalizeKey(imagePath);
         var key = new PreviewCacheKey(normalizedPath, targetWidth, targetHeight);
 
-        if (_cache.TryGetValue(key, out var resource))
-            return resource;
+        if (_cache.TryGetValue(key, out var image))
+            return image;
 
-        ImageDecodeOptions? decodeOptions = ResolveDecodeOptions(imagePath, targetWidth, targetHeight);
-        resource = new ImageResource(new Uri(imagePath), decodeOptions);
-        _cache[key] = resource;
+        var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, targetWidth, targetHeight);
+        image = new BitmapImage();
 
-        return resource;
+        if (decodeWidth is int width)
+            image.DecodePixelWidth = width;
+
+        if (decodeHeight is int height)
+            image.DecodePixelHeight = height;
+
+        image.UriSource = new Uri(imagePath);
+        _cache[key] = image;
+
+        return image;
     }
 
     /// <summary>
@@ -89,7 +97,7 @@ public sealed class PreviewImageCacheService
             Math.Max(1, (int)Math.Ceiling(resolvedHeight)));
     }
 
-    private static ImageDecodeOptions? ResolveDecodeOptions(
+    private static (int? Width, int? Height) ResolveDecodeDimensions(
         string imagePath,
         int targetWidth,
         int targetHeight)
@@ -99,19 +107,19 @@ public sealed class PreviewImageCacheService
             srcHeight > 0)
         {
             if (srcWidth <= targetWidth && srcHeight <= targetHeight)
-                return null;
+                return (null, null);
 
             // Decode along the axis constraining Stretch.UniformToFill so the other
             // decoded axis still meets or exceeds target bounds without upscaling.
             if (srcWidth * (long)targetHeight >= targetWidth * (long)srcHeight)
-                return srcHeight > targetHeight ? new ImageDecodeOptions { Height = targetHeight } : null;
+                return srcHeight > targetHeight ? (null, targetHeight) : (null, null);
 
-            return srcWidth > targetWidth ? new ImageDecodeOptions { Width = targetWidth } : null;
+            return srcWidth > targetWidth ? (targetWidth, null) : (null, null);
         }
 
         return targetHeight >= targetWidth
-            ? new ImageDecodeOptions { Height = targetHeight }
-            : new ImageDecodeOptions { Width = targetWidth };
+            ? (null, targetHeight)
+            : (targetWidth, null);
     }
 
     private static bool IsValidDimension(double? value) =>

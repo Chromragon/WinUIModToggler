@@ -55,29 +55,7 @@ public sealed partial class GameProfileCard : SettingsCard
     private void BindViewModel(GameProfileListItemViewModel viewModel)
     {
         DisplayName.Text = viewModel.DisplayName;
-
-        if (string.IsNullOrEmpty(viewModel.IconPath))
-        {
-            GameIcon.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        var imageResource =
-           _gameIconCacheService.Get(viewModel.IconPath, GameIconSize.ProfileCard);
-
-        if (imageResource is not null)
-        {
-            GameIcon.Source = imageResource.Image;
-
-            imageResource.InvokeWhenLoaded(() =>
-            {
-                GameIcon.Visibility = Visibility.Visible;
-            });
-        }
-        else
-        {
-            GameIcon.Visibility = Visibility.Collapsed;
-        }
+        SetGameIcon(viewModel.IconPath);
     }
 
     public void UpdateProperties(GameProfileListItemViewModel viewModel, uint phase)
@@ -86,7 +64,7 @@ public sealed partial class GameProfileCard : SettingsCard
         {
             case 0:
                 DisplayName.Text = string.Empty;
-                GameIcon.Visibility = Visibility.Collapsed;
+                SetGameIcon(null);
                 break;
 
             case 1:
@@ -94,23 +72,16 @@ public sealed partial class GameProfileCard : SettingsCard
                 break;
 
             case 2:
-                if (!string.IsNullOrEmpty(viewModel.IconPath))
-                {
-                    var imageResource =
-                       _gameIconCacheService.Get(viewModel.IconPath, GameIconSize.ProfileCard);
-
-                    if (imageResource is not null)
-                    {
-                        GameIcon.Source = imageResource.Image;
-
-                        imageResource.InvokeWhenLoaded(() =>
-                        {
-                            GameIcon.Visibility = Visibility.Visible;
-                        });
-                    }
-                }
+                SetGameIcon(viewModel.IconPath);
                 break;
         }
+    }
+
+    private void SetGameIcon(string? iconPath)
+    {
+        var icon = _gameIconCacheService.Get(iconPath, GameIconSize.ProfileCard);
+        GameIcon.Source = icon;
+        GameIcon.Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ExportProfile_Click(object sender, RoutedEventArgs e)

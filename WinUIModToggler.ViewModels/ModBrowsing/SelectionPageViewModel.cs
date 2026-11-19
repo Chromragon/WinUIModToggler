@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.WinUI.Collections;
 using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -91,11 +92,11 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private readonly AppRuntimeContext _runtime;
     private readonly IUiScheduler _uiScheduler;
 
-    private IReadOnlyCollection<ParsedMod> _currentMods = [];
+    private List<ModCardViewModel> _allMods = [];
     private GameProfile? _currentProfile;
     private List<SelectionPresetItemViewModel> _allPresets = [];
 
-    public ObservableCollection<ModCardViewModel> Mods { get; } = [];
+    public AdvancedCollectionView Mods { get; }
     public ObservableCollection<SelectionPresetItemViewModel> Presets { get; } = [];
     public ObservableCollection<SelectionMixLayerItemViewModel> MixLayers { get; } = [];
 
@@ -133,6 +134,11 @@ public sealed partial class SelectionPageViewModel : ObservableObject
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
+        Mods = new AdvancedCollectionView(_allMods)
+        {
+            Filter = static item => item is ModCardViewModel card && !card.Model.Mod.IsDisabled
+        };
+
         _runtime.ParsedMods
             .CombineLatest(
                 _runtime.SelectedGameProfile,
@@ -145,7 +151,6 @@ public sealed partial class SelectionPageViewModel : ObservableObject
                     x.Profile?.Settings.ProfileId,
                     StringComparison.OrdinalIgnoreCase);
 
-                _currentMods = x.Mods;
                 _currentProfile = x.Profile;
 
                 if (isProfileChanged)
@@ -156,7 +161,7 @@ public sealed partial class SelectionPageViewModel : ObservableObject
                 if (x.Profile is not null)
                 {
                     CurrentCardTheme = ResolveCardTheme(x.Profile.Settings.SelectedCardThemeId);
-                    RefreshSelectionSnapshot();
+                    RebuildModCards(x.Mods, x.Profile);
                     LoadingState = LoadingState.Success;
                 }
                 else
@@ -181,9 +186,11 @@ public sealed partial class SelectionPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ =>
             {
-                foreach (var modVm in Mods)
+                foreach (var card in Mods.Cast<ModCardViewModel>())
                 {
-                    modVm.RefreshState();
+                    bool isEnabled = !card.Model.Mod.IsDisabled;
+                    if (card.IsEnabled != isEnabled)
+                        card.RefreshState();
                 }
             });
     }
@@ -193,39 +200,38 @@ public sealed partial class SelectionPageViewModel : ObservableObject
         if (_currentProfile is not null)
         {
             RefreshSelectionSnapshot();
+            _contentRefreshed.OnNext(Unit.Default);
         }
     }
 
     public void RefreshSelectionSnapshot()
     {
-        Mods.Clear();
-
-        if (_currentProfile is null)
+        var visibleCards = Mods.Cast<ModCardViewModel>().ToHashSet();
+        foreach (var card in _allMods)
         {
-            NotifyModCountProperties();
-            _contentRefreshed.OnNext(Unit.Default);
-            return;
+            if (!card.Model.Mod.IsDisabled && !visibleCards.Contains(card))
+                card.RefreshState();
         }
 
-        var enabledMods = _runtime.ResolveMods(
-                _currentMods.Where(m => !m.IsDisabled),
-                _currentProfile)
-            .OrderBy(x => x.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.TargetDisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.Mod.ModName, StringComparer.OrdinalIgnoreCase);
+        Mods.RefreshFilter();
+        NotifyModCountProperties();
+    }
 
-        foreach (var mod in enabledMods)
-        {
-            Mods.Add(new ModCardViewModel(
+    private void RebuildModCards(IReadOnlyCollection<ParsedMod> mods, GameProfile profile)
+    {
+        _allMods = _runtime.ResolveMods(mods, profile)
+            .OrderBy(mod => mod.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(mod => mod.TargetDisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(mod => mod.Mod.ModName, StringComparer.OrdinalIgnoreCase)
+            .Select(mod => new ModCardViewModel(
                 mod,
                 _runtime,
                 onToggleRequested: ToggleModAsync,
-                cardTheme: CurrentCardTheme)
-            {
-                IsInBrowsePage = false
-            });
-        }
+                cardTheme: CurrentCardTheme,
+                loadPreviewImages: !mod.Mod.IsDisabled))
+            .ToList();
 
+        Mods.Source = _allMods;
         NotifyModCountProperties();
         _contentRefreshed.OnNext(Unit.Default);
     }
@@ -260,7 +266,8 @@ public sealed partial class SelectionPageViewModel : ObservableObject
 
     private void ClearSelection()
     {
-        Mods.Clear();
+        _allMods = [];
+        Mods.Source = _allMods;
         CurrentCardTheme = null!;
         NotifyModCountProperties();
         LoadingState = LoadingState.Error;
@@ -368,7 +375,7 @@ public sealed partial class SelectionPageViewModel : ObservableObject
             return;
 
         CurrentCardTheme = resolved;
-        foreach (var modVm in Mods)
+        foreach (var modVm in _allMods)
         {
             modVm.CardTheme = resolved;
         }

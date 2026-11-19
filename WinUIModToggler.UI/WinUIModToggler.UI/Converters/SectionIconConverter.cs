@@ -16,9 +16,7 @@ public sealed partial class SectionIconConverter : IValueConverter
         var iconService =
             App.Services.GetRequiredService<SectionIconCacheService>();
 
-        var imageResource = iconService.Get(value as string);
-
-        return imageResource?.Image;
+        return iconService.Get(value as string);
     }
 
     public object ConvertBack(

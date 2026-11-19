@@ -80,11 +80,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Views\Pages\Mods\" />
-    <Folder Include="Views\Pages\Namespaces\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Page Update="Views\Controls\GameProfiles\GameProfileCard.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -14,6 +14,7 @@ using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
 using WinUIModToggler.UIPrimitives.Extensions;
+using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Pages.Main;
@@ -43,6 +44,7 @@ public sealed partial class SelectionPage : Page
         ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
         InitializeComponent();
 
+        ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }

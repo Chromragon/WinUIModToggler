@@ -55,6 +55,7 @@ public sealed partial class ModCard : UserControl
     private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
     private bool _isPerformingPreviewOperation;
+    private bool _resetCollectionTransitionOnRebind;
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
 
     public ModCard()
@@ -163,6 +164,9 @@ public sealed partial class ModCard : UserControl
         if (vm == null)
             return;
 
+        if (_resetCollectionTransitionOnRebind)
+            ResetCollectionTransition();
+
         _subscribedVm = vm;
         _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
 
@@ -186,10 +190,37 @@ public sealed partial class ModCard : UserControl
         }
     }
 
+    internal static void OnRepeaterElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
+    {
+        if (args.Element is ModCard card)
+            card._resetCollectionTransitionOnRebind = true;
+    }
+
+    private void ResetCollectionTransition()
+    {
+        // Reset the root visual after it returns from an animated grid's recycle pool.
+        var visual = ElementCompositionPreview.GetElementVisual(this);
+        visual.StopAnimation(nameof(Visual.Opacity));
+        visual.StopAnimation(nameof(Visual.Scale));
+        visual.StopAnimation("TransformMatrix._41_42");
+        visual.Opacity = 1;
+        visual.Scale = Vector3.One;
+        visual.CenterPoint = Vector3.Zero;
+        visual.TransformMatrix = Matrix4x4.Identity;
+        _resetCollectionTransitionOnRebind = false;
+    }
+
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (_currentStyle == null || !_isVisualTreeBuilt)
             return;
+
+        if (e.PropertyName == nameof(ModCardViewModel.CardTheme) &&
+            _subscribedVm?.CardTheme is { } theme && !ReferenceEquals(_currentStyle, theme))
+        {
+            ApplyStyle(theme);
+            return;
+        }
 
         if (e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) && _isPerformingPreviewOperation)
             return;

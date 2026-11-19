@@ -48,6 +48,7 @@ public sealed partial class PresetsPage : Page
         _modalService = App.Services.GetRequiredService<ModalService>();
         InitializeComponent();
 
+        ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }

@@ -1,32 +1,34 @@
-﻿using System;
+﻿using Microsoft.UI.Xaml.Media.Imaging;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WinUIModToggler.UI.Models;
 
 namespace WinUIModToggler.UI.Services;
 
 public sealed class SectionIconCacheService
 {
-    private readonly Dictionary<string, ImageResource> _cache = [];
+    private readonly Dictionary<string, BitmapImage> _cache = [];
 
-    public ImageResource? Get(string? imagePath)
+    public BitmapImage? Get(string? imagePath)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
             return null;
 
         var key = NormalizeKey(imagePath);
 
-        if (_cache.TryGetValue(key, out var resource))
-            return resource;
+        if (_cache.TryGetValue(key, out var image))
+            return image;
 
-        resource = new ImageResource(
-            new Uri(key),
-            new ImageDecodeOptions { Height = 40 });
+        image = new BitmapImage
+        {
+            DecodePixelHeight = 40,
+            UriSource = new Uri(key)
+        };
 
-        _cache[key] = resource;
+        _cache[key] = image;
 
-        return resource;
+        return image;
     }
 
     /// <summary>

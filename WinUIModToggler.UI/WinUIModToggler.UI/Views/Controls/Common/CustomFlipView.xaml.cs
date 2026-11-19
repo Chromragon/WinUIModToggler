@@ -75,11 +75,6 @@ public sealed partial class CustomFlipView : UserControl
     private static bool IsPositive(double value) =>
         !double.IsNaN(value) && !double.IsInfinity(value) && value > 0;
 
-    public void ClearImages()
-    {
-        ItemsHost.Children.Clear();
-    }
-
     public void AddImage(string imagePath)
     {
         ItemsHost.Children.Add(CreateImage(imagePath));
@@ -88,18 +83,21 @@ public sealed partial class CustomFlipView : UserControl
 
     public void SetImages(IReadOnlyList<string> imagePaths)
     {
-        if (_imagePaths.SequenceEqual(imagePaths) && ItemsHost.Children.Count == imagePaths.Count)
-        {
-            return;
-        }
-
         _imagePaths = imagePaths.ToList();
 
-        ItemsHost.Children.Clear();
+        List<BitmapImage> images = [];
 
         foreach (string path in _imagePaths)
         {
-            ItemsHost.Children.Add(CreateImage(path));
+            if (GetCachedImage(path) is BitmapImage image)
+                images.Add(image);
+        }
+
+        ItemsHost.Children.Clear();
+
+        foreach (BitmapImage image in images)
+        {
+            ItemsHost.Children.Add(CreateImage(image));
         }
 
         if (Count == 0)
@@ -216,14 +214,16 @@ public sealed partial class CustomFlipView : UserControl
         });
     }
 
-    private Image CreateImage(string imagePath)
+    private Image CreateImage(string imagePath) => CreateImage(GetCachedImage(imagePath));
+
+    private Image CreateImage(BitmapImage? image)
     {
         return new Image
         {
             Width = _itemWidth,
             Height = _itemHeight,
             Stretch = Stretch.UniformToFill,
-            Source = GetCachedImage(imagePath)
+            Source = image
         };
     }
 
@@ -231,7 +231,7 @@ public sealed partial class CustomFlipView : UserControl
     {
         return App.Services
             .GetRequiredService<PreviewImageCacheService>()
-            .Get(imagePath, _itemWidth, _itemHeight)?.Image;
+            .Get(imagePath, _itemWidth, _itemHeight);
     }
 
     public async void InsertBeforeCurrent(string imagePath)

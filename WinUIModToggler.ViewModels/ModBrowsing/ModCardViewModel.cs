@@ -12,7 +12,7 @@ public sealed partial class ModCardViewModel : ObservableObject
     private readonly Func<ModCardViewModel, Task>? _onToggleRequested;
     private readonly Func<ModCardViewModel, Task>? _onRemoveFromPresetRequested;
 
-    public ResolvedMod Model { get; }
+    public ResolvedMod Model { get; private set; }
 
     [ObservableProperty]
     public partial CardTheme? CardTheme { get; set; }
@@ -25,7 +25,8 @@ public sealed partial class ModCardViewModel : ObservableObject
         bool canToggle = true,
         bool showActivationState = true,
         bool showAddToPresetMenu = true,
-        Func<ModCardViewModel, Task>? onRemoveFromPresetRequested = null)
+        Func<ModCardViewModel, Task>? onRemoveFromPresetRequested = null,
+        bool loadPreviewImages = true)
     {
         Model = model;
         _runtime = runtime;
@@ -39,16 +40,11 @@ public sealed partial class ModCardViewModel : ObservableObject
         IsEnabled = ShowActivationState && !model.Mod.IsDisabled;
         IsDisabled = !IsEnabled;
 
-        PreviewImagePaths = _runtime.FindPreviewImages(model.Mod);
-        ModNameTruncated = Truncate(model.Mod.ModName, 36);
-
-        HasTarget = !string.IsNullOrWhiteSpace(model.TargetDisplayName);
-        HasAuthor = !string.IsNullOrWhiteSpace(model.Mod.Author) &&
-                    !string.Equals(model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
-        HasVersion = !string.IsNullOrWhiteSpace(model.Mod.Version);
+        if (loadPreviewImages)
+            PreviewImagePaths = _runtime.FindPreviewImages(model.Mod);
     }
 
-    public string ModNameTruncated { get; }
+    public string ModNameTruncated => Truncate(Model.Mod.ModName, 36);
     public string FolderName => Model.Mod.FolderName;
     public string ModName => Model.Mod.ModName ?? Model.Mod.FolderName;
     public string Author => Model.Mod.Author ?? "Unknown";
@@ -61,9 +57,10 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
     public List<string> PreviewImagePaths { get; set; } = [];
     public bool HasPreviews => PreviewImagePaths.Count > 0;
-    public bool HasTarget { get; }
-    public bool HasAuthor { get; }
-    public bool HasVersion { get; }
+    public bool HasTarget => !string.IsNullOrWhiteSpace(Model.TargetDisplayName);
+    public bool HasAuthor => !string.IsNullOrWhiteSpace(Model.Mod.Author) &&
+                             !string.Equals(Model.Mod.Author.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
+    public bool HasVersion => !string.IsNullOrWhiteSpace(Model.Mod.Version);
 
     [ObservableProperty]
     public partial bool IsDisabled { get; private set; }
@@ -129,6 +126,12 @@ public sealed partial class ModCardViewModel : ObservableObject
         {
             await _onToggleRequested(this);
         }
+    }
+
+    internal void RefreshModel(ResolvedMod model)
+    {
+        Model = model;
+        RefreshState();
     }
 
     public void RefreshState()

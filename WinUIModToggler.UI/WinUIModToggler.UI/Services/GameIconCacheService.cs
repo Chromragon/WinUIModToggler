@@ -1,8 +1,8 @@
-﻿using System;
+﻿using Microsoft.UI.Xaml.Media.Imaging;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WinUIModToggler.UI.Models;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -14,9 +14,9 @@ public enum GameIconSize
 
 public sealed class GameIconCacheService
 {
-    private readonly Dictionary<(string Path, GameIconSize Size), ImageResource> _cache = [];
+    private readonly Dictionary<(string Path, GameIconSize Size), BitmapImage> _cache = [];
 
-    public ImageResource? Get(
+    public BitmapImage? Get(
         string? imagePath,
         GameIconSize size)
     {
@@ -27,19 +27,18 @@ public sealed class GameIconCacheService
             Path: NormalizeKey(imagePath),
             Size: size);
 
-        if (_cache.TryGetValue(cacheKey, out var resource))
-            return resource;
+        if (_cache.TryGetValue(cacheKey, out var image))
+            return image;
 
-        resource = new ImageResource(
-            new Uri(cacheKey.Path),
-            new ImageDecodeOptions
-            {
-                Width = (int)size
-            });
+        image = new BitmapImage
+        {
+            DecodePixelWidth = (int)size,
+            UriSource = new Uri(cacheKey.Path)
+        };
 
-        _cache[cacheKey] = resource;
+        _cache[cacheKey] = image;
 
-        return resource;
+        return image;
     }
 
     public void InvalidateGameProfile(string? profileFolderPath)
