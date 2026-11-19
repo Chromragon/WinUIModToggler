@@ -26,8 +26,8 @@ public sealed partial class CustomFlipView : UserControl
     public bool HasImages => ItemsHost.Children.Count > 0;
 
     private readonly List<string> _imagePaths = [];
-    private Storyboard? _slideStoryboard;
-    private TaskCompletionSource? _slideCompletion;
+    private Storyboard? _transitionStoryboard;
+    private TaskCompletionSource? _transitionCompletion;
     private readonly PreviewImageCacheService _imageCache = App.Services.GetRequiredService<PreviewImageCacheService>();
 
     public CustomFlipView()
@@ -106,6 +106,25 @@ public sealed partial class CustomFlipView : UserControl
         int targetIndex = Count == 0 ? -1 : Math.Clamp(selectedIndex ?? _selectedIndex, 0, Count - 1);
         ItemsTransform.X = -Math.Max(0, targetIndex) * _itemWidth;
         SetCurrentIndex(targetIndex);
+    }
+
+    public async Task<bool> PreloadPreviewAsync(string path) =>
+        await _imageCache.GetLoadedAsync(path, _itemWidth, _itemHeight) is not null;
+
+    public Task FadeInFirstPreviewAsync()
+    {
+        if (Count != 1)
+            return Task.CompletedTask;
+
+        Visibility = Visibility.Visible;
+        var animation = new DoubleAnimation
+        {
+            From = 0,
+            To = 1,
+            Duration = TimeSpan.FromMilliseconds(200)
+        };
+
+        return StartTransitionAsync(ItemsHost.Children[0], nameof(Opacity), animation);
     }
 
     public async Task InsertImageAndSlideAsync(IReadOnlyList<string> imagePaths, int insertIndex)
@@ -194,16 +213,10 @@ public sealed partial class CustomFlipView : UserControl
     private Task SlideToIndexAsync(int index)
     {
         double start = ItemsTransform.X;
-        CancelTransition();
         double target = -(index * _itemWidth);
         ItemsTransform.X = target;
 
-        var storyboard = new Storyboard { FillBehavior = FillBehavior.Stop };
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _slideStoryboard = storyboard;
-        _slideCompletion = completion;
-
-        DoubleAnimation animation = new()
+        var animation = new DoubleAnimation
         {
             From = start,
             To = target,
@@ -211,18 +224,29 @@ public sealed partial class CustomFlipView : UserControl
             EnableDependentAnimation = true
         };
 
+        return StartTransitionAsync(ItemsTransform, nameof(TranslateTransform.X), animation);
+    }
+
+    private Task StartTransitionAsync(DependencyObject target, string propertyName, DoubleAnimation animation)
+    {
+        CancelTransition();
+        var storyboard = new Storyboard { FillBehavior = FillBehavior.Stop };
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _transitionStoryboard = storyboard;
+        _transitionCompletion = completion;
+
         storyboard.Completed += (_, _) =>
         {
-            if (!ReferenceEquals(_slideStoryboard, storyboard))
+            if (!ReferenceEquals(_transitionStoryboard, storyboard))
                 return;
 
-            _slideStoryboard = null;
-            _slideCompletion = null;
+            _transitionStoryboard = null;
+            _transitionCompletion = null;
             completion.TrySetResult();
         };
 
-        Storyboard.SetTarget(animation, ItemsTransform);
-        Storyboard.SetTargetProperty(animation, nameof(TranslateTransform.X));
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, propertyName);
 
         storyboard.Children.Add(animation);
         storyboard.Begin();
@@ -231,12 +255,35 @@ public sealed partial class CustomFlipView : UserControl
 
     private void CancelTransition()
     {
-        var storyboard = _slideStoryboard;
-        var completion = _slideCompletion;
-        _slideStoryboard = null;
-        _slideCompletion = null;
+        var storyboard = _transitionStoryboard;
+        var completion = _transitionCompletion;
+        _transitionStoryboard = null;
+        _transitionCompletion = null;
         storyboard?.Stop();
         completion?.TrySetResult();
+    }
+
+    public async Task ReplaceImageAsync(
+        IReadOnlyList<string> previousPaths,
+        IReadOnlyList<string> imagePaths,
+        int index)
+    {
+        if (index < 0 || index >= Count || imagePaths.Count != Count ||
+            !_imagePaths.SequenceEqual(previousPaths, StringComparer.Ordinal) ||
+            ItemsHost.Children[index] is not Image currentImage)
+        {
+            SetImages(imagePaths, index);
+            return;
+        }
+
+        var replacement = await _imageCache.GetLoadedAsync(imagePaths[index], _itemWidth, _itemHeight);
+        if (index >= Count || !ReferenceEquals(ItemsHost.Children[index], currentImage))
+            return;
+
+        // Saving can renumber other files. Their stream-backed sources still contain the same images.
+        _imagePaths.Clear();
+        _imagePaths.AddRange(imagePaths);
+        currentImage.Source = replacement;
     }
 
     public void MoveImage(

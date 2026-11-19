@@ -1484,8 +1484,95 @@ public sealed partial class ModCard : UserControl
         {
             await ExecutePreviewOperationAsync(
                 (card, _) => card.InsertPreviewImageAsync(card.PreviewImagePaths.Count, imagePath),
+                (flipView, previousPaths, paths, _) => FadeInFirstPreviewAsync(flipView, previousPaths, paths),
                 allowEmpty: true);
         }
+    }
+
+    private async Task FadeInFirstPreviewAsync(
+        CustomFlipView flipView,
+        IReadOnlyList<string> previousPaths,
+        IReadOnlyList<string> imagePaths)
+    {
+        if (previousPaths.Count != 0 || imagePaths.Count != 1 || !IsLoaded || _flipViewDef?.IsVisible == false)
+        {
+            flipView.SetImages(imagePaths);
+            return;
+        }
+
+        var vm = ViewModel;
+        bool isReady = await flipView.PreloadPreviewAsync(imagePaths[0]);
+        if (!ReferenceEquals(ViewModel, vm) || !ReferenceEquals(_flipView, flipView) || flipView.HasImages)
+            return;
+
+        flipView.SetImages(imagePaths);
+        if (!isReady || !IsLoaded)
+            return;
+
+        var movedLayers = RaisePreviewAbovePlaceholders(flipView);
+        try
+        {
+            await flipView.FadeInFirstPreviewAsync();
+        }
+        finally
+        {
+            // Collapse the empty-state layers before restoring the theme's drawing order.
+            if (ReferenceEquals(ViewModel, vm) && ReferenceEquals(_flipView, flipView))
+                UpdateConditionalElementsAndLabels(vm);
+
+            foreach (var (grid, layer, index) in movedLayers)
+            {
+                int currentIndex = grid.Children.IndexOf(layer);
+                if (currentIndex >= 0 && currentIndex != index)
+                    grid.Children.Move((uint)currentIndex, (uint)index);
+            }
+        }
+    }
+
+    private List<(Grid Grid, UIElement Layer, int Index)> RaisePreviewAbovePlaceholders(CustomFlipView flipView)
+    {
+        List<(Grid Grid, UIElement Layer, int Index)> movedLayers = [];
+        UIElement previewLayer = flipView;
+        while (!ReferenceEquals(previewLayer, ContentRootGrid) &&
+               VisualTreeHelper.GetParent(previewLayer) is UIElement parent)
+        {
+            if (parent is Grid grid)
+            {
+                int index = grid.Children.IndexOf(previewLayer);
+                int top = index;
+                foreach (var (element, def) in _conditionalElements)
+                {
+                    if (def.VisibilityCondition == CardVisibilityCondition.NoCardPreview &&
+                        element.Visibility == Visibility.Visible)
+                    {
+                        top = Math.Max(top, FindGridLayerIndex(grid, element));
+                    }
+                }
+
+                if (index >= 0 && top > index)
+                {
+                    grid.Children.Move((uint)index, (uint)top);
+                    movedLayers.Add((grid, previewLayer, index));
+                }
+            }
+
+            previewLayer = parent;
+        }
+
+        return movedLayers;
+    }
+
+    private static int FindGridLayerIndex(Grid grid, UIElement layer)
+    {
+        while (VisualTreeHelper.GetParent(layer) is UIElement parent)
+        {
+            if (ReferenceEquals(parent, grid))
+                return grid.Children.IndexOf(layer);
+
+            layer = parent;
+        }
+
+        return -1;
     }
 
     private async void DeleteCurrentPreview_Click(object sender, RoutedEventArgs e) =>
@@ -1517,7 +1604,8 @@ public sealed partial class ModCard : UserControl
         if (imagePath is not null && ReferenceEquals(ViewModel, vm))
         {
             await ExecutePreviewOperationAsync(
-                (card, index) => card.ReplacePreviewImageAsync(index, imagePath));
+                (card, index) => card.ReplacePreviewImageAsync(index, imagePath),
+                (flipView, previousPaths, paths, index) => flipView.ReplaceImageAsync(previousPaths, paths, index));
         }
     }
 
