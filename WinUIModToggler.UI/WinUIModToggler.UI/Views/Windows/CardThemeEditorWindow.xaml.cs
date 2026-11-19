@@ -13,9 +13,9 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Controls.ModBrowsing;
-using WinUIModToggler.UI.Views.Pages.Main.CardStyleVisualEditor;
-using WinUIModToggler.ViewModels.CardStyleEditor;
-using WinUIModToggler.ViewModels.CardStyleEditor.Pages;
+using WinUIModToggler.UI.Views.Pages.Main.CardThemeVisualEditor;
+using WinUIModToggler.ViewModels.CardThemeEditor;
+using WinUIModToggler.ViewModels.CardThemeEditor.Pages;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Windows;
@@ -23,7 +23,7 @@ namespace WinUIModToggler.UI.Views.Windows;
 public sealed partial class CardThemeEditorWindow : Window
 {
     public string ThemeId { get; }
-    public CardStyleEditorViewModel ViewModel { get; }
+    public CardThemeEditorViewModel ViewModel { get; }
 
     private CardElementDefinition? _currentEditingElement;
     private ModCardViewModel? _previewViewModel;
@@ -33,7 +33,7 @@ public sealed partial class CardThemeEditorWindow : Window
     public CardThemeEditorWindow(string themeId)
     {
         var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
-        ViewModel = new CardStyleEditorViewModel(runtime, themeId);
+        ViewModel = new CardThemeEditorViewModel(runtime, themeId);
         ThemeId = ViewModel.CurrentStyle.Id;
 
         InitializeComponent();
@@ -60,7 +60,7 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(CardStyleEditorViewModel.WindowTitle))
+        if (e.PropertyName == nameof(CardThemeEditorViewModel.WindowTitle))
         {
             Title = ViewModel.WindowTitle;
         }

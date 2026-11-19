@@ -233,10 +233,4 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         // if (_profileId == null || IsProfileEnabled == isEnabled) return;
         // _runtime.UpdateProfileSetting(_profileId, p => p.Settings.IsProfileEnabled = isEnabled);
     }
-
-    public void ChangeCardStyle(string cardStyleId)
-    {
-        // if (_profileId == null || SelectedCardStyleIndex == styleIndex) return;
-        // _runtime.UpdateProfileSetting(_profileId, p => p.Settings.SelectedCardStyleIndex = styleIndex);
-    }
 }

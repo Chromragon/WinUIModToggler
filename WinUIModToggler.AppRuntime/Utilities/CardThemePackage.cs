@@ -66,12 +66,12 @@ public static partial class CardThemePackage
             throw new DirectoryNotFoundException("The selected card theme folder does not exist.");
         }
 
-        var manifestPath = Path.Combine(themeFolderPath, CardThemeStorage.ManifestFileName);
-        if (!File.Exists(manifestPath))
+        var manifestPath = CardThemeStorage.FindManifestPath(themeFolderPath);
+        if (manifestPath is null)
         {
             throw new FileNotFoundException(
                 $"The selected card theme is missing {CardThemeStorage.ManifestFileName}.",
-                manifestPath);
+                Path.Combine(themeFolderPath, CardThemeStorage.ManifestFileName));
         }
 
         var tempZipPath = Path.Combine(Path.GetTempPath(), $"cardtheme_export_{Guid.NewGuid():N}{PackageExtension}");
@@ -82,8 +82,11 @@ public static partial class CardThemePackage
                 foreach (var filePath in Directory.EnumerateFiles(themeFolderPath, "*", SearchOption.AllDirectories))
                 {
                     var relativePath = Path.GetRelativePath(themeFolderPath, filePath).Replace('\\', '/');
-                    archive.CreateEntryFromFile(filePath, relativePath, CompressionLevel.Optimal);
+                    if (!CardThemeStorage.IsManifestFileName(relativePath))
+                        archive.CreateEntryFromFile(filePath, relativePath, CompressionLevel.Optimal);
                 }
+
+                archive.CreateEntryFromFile(manifestPath, CardThemeStorage.ManifestFileName, CompressionLevel.Optimal);
             }
 
             var destinationDir = Path.GetDirectoryName(destinationFilePath);
@@ -154,7 +157,7 @@ public static partial class CardThemePackage
                     normalizedFullName = normalizedFullName[rootPrefix.Length..];
                 }
 
-                if (string.IsNullOrWhiteSpace(normalizedFullName))
+                if (string.IsNullOrWhiteSpace(normalizedFullName) || CardThemeStorage.IsManifestFileName(normalizedFullName))
                 {
                     continue;
                 }
@@ -197,6 +200,7 @@ public static partial class CardThemePackage
 
     private static (ZipArchiveEntry ManifestEntry, string RootPrefix) FindManifestEntry(ZipArchive archive)
     {
+        (ZipArchiveEntry ManifestEntry, string RootPrefix)? legacyManifest = null;
         foreach (var entry in archive.Entries)
         {
             if (string.IsNullOrEmpty(entry.Name))
@@ -210,21 +214,17 @@ public static partial class CardThemePackage
                 continue;
             }
 
-            if (string.Equals(normalized, CardThemeStorage.ManifestFileName, StringComparison.OrdinalIgnoreCase))
-            {
-                return (entry, string.Empty);
-            }
+            int nameStart = normalized.IndexOf('/') + 1;
+            string name = normalized[nameStart..];
+            if (string.Equals(name, CardThemeStorage.ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                return (entry, normalized[..nameStart]);
 
-            var slashIndex = normalized.IndexOf('/');
-            if (slashIndex > 0)
-            {
-                var remainder = normalized[(slashIndex + 1)..];
-                if (string.Equals(remainder, CardThemeStorage.ManifestFileName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return (entry, normalized[..(slashIndex + 1)]);
-                }
-            }
+            if (CardThemeStorage.IsManifestFileName(name))
+                legacyManifest ??= (entry, normalized[..nameStart]);
         }
+
+        if (legacyManifest is { } manifest)
+            return manifest;
 
         throw new InvalidDataException(
             $"The selected archive does not contain a valid {CardThemeStorage.ManifestFileName} file.");

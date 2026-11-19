@@ -18,9 +18,9 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Views\Controls\GameProfiles\GameProfileCard.xaml" />
-    <None Remove="Views\Pages\CardStyleVisualEditor\LabelPropertiesPage.xaml" />
-    <None Remove="Views\Pages\CardStyleVisualEditor\RootPropertiesPage.xaml" />
-    <None Remove="Views\Pages\CardStyleVisualEditor\StackPropertiesPage.xaml" />
+    <None Remove="Views\Pages\CardThemeVisualEditor\LabelPropertiesPage.xaml" />
+    <None Remove="Views\Pages\CardThemeVisualEditor\RootPropertiesPage.xaml" />
+    <None Remove="Views\Pages\CardThemeVisualEditor\StackPropertiesPage.xaml" />
   </ItemGroup>
  
   <ItemGroup>
@@ -62,19 +62,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Page Update="Views\Pages\CardStyleVisualEditor\RootPropertiesPage.xaml">
+    <Page Update="Views\Pages\CardThemeVisualEditor\RootPropertiesPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>
 
   <ItemGroup>
-    <Page Update="Views\Pages\CardStyleVisualEditor\LabelPropertiesPage.xaml">
+    <Page Update="Views\Pages\CardThemeVisualEditor\LabelPropertiesPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>
 
   <ItemGroup>
-    <Page Update="Views\Pages\CardStyleVisualEditor\StackPropertiesPage.xaml">
+    <Page Update="Views\Pages\CardThemeVisualEditor\StackPropertiesPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>

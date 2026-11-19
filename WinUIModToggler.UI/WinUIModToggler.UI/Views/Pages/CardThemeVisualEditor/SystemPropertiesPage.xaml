@@ -1,0 +1,24 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Main.CardThemeVisualEditor.SystemPropertiesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
+    mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,16">
+        <StackPanel Spacing="0">
+            <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
+            <editorControls:SystemElementSectionControl
+                Visibility="{x:Bind ViewModel.ShowActiveBorderSection, Mode=OneWay}"
+                ViewModel="{x:Bind ViewModel.SystemSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl
+                Visibility="{x:Bind ViewModel.ShowAlignmentSection, Mode=OneWay}"
+                ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
+            <editorControls:MarginSectionControl
+                Visibility="{x:Bind ViewModel.ShowMarginSection, Mode=OneWay}"
+                ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

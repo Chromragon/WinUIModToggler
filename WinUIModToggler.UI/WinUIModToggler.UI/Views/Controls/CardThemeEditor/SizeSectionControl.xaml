@@ -1,0 +1,74 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.SizeSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="0">
+        <Border
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,1"
+            Padding="14,6">
+            <TextBlock
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                FontSize="11"
+                FontWeight="SemiBold"
+                CharacterSpacing="60"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                VerticalAlignment="Center" />
+        </Border>
+
+        <StackPanel Padding="14,12,14,16" Spacing="10">
+            <Grid
+                ColumnSpacing="8"
+                Visibility="{x:Bind ViewModel.IsAutoAllowed, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <CheckBox
+                    Grid.Column="0"
+                    Content="Fixed Width"
+                    IsChecked="{x:Bind ViewModel.IsFixedWidth, Mode=TwoWay}"
+                    MinWidth="0" />
+
+                <CheckBox
+                    Grid.Column="1"
+                    Content="Fixed Height"
+                    IsChecked="{x:Bind ViewModel.IsFixedHeight, Mode=TwoWay}"
+                    MinWidth="0" />
+            </Grid>
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <NumberBox
+                    Grid.Column="0"
+                    Header="W"
+                    IsEnabled="{x:Bind ViewModel.IsFixedWidth, Mode=OneWay}"
+                    Value="{x:Bind ViewModel.WidthValue, Mode=TwoWay}"
+                    Minimum="0"
+                    Maximum="1200"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact" />
+
+                <NumberBox
+                    Grid.Column="1"
+                    Header="H"
+                    IsEnabled="{x:Bind ViewModel.IsFixedHeight, Mode=OneWay}"
+                    Value="{x:Bind ViewModel.HeightValue, Mode=TwoWay}"
+                    Minimum="0"
+                    Maximum="1200"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact" />
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

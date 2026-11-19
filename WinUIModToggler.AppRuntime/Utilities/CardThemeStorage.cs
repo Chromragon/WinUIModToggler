@@ -5,7 +5,22 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 
 internal static class CardThemeStorage
 {
-    public const string ManifestFileName = "CardStyle.json";
+    public const string ManifestFileName = "CardTheme.json";
+    private const string LegacyManifestFileName = "CardStyle.json";
+
+    public static bool IsManifestFileName(string name) =>
+        string.Equals(name, ManifestFileName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name, LegacyManifestFileName, StringComparison.OrdinalIgnoreCase);
+
+    public static string? FindManifestPath(string directoryPath)
+    {
+        string path = Path.Combine(directoryPath, ManifestFileName);
+        if (File.Exists(path))
+            return path;
+
+        string legacyPath = Path.Combine(directoryPath, LegacyManifestFileName);
+        return File.Exists(legacyPath) ? legacyPath : null;
+    }
 
     public static IReadOnlyDictionary<string, CardTheme> LoadAll()
     {
@@ -46,8 +61,8 @@ internal static class CardThemeStorage
 
     public static CardTheme LoadFromDirectory(string directoryPath)
     {
-        string jsonPath = Path.Combine(directoryPath, ManifestFileName);
-        CardTheme theme = File.Exists(jsonPath)
+        string? jsonPath = FindManifestPath(directoryPath);
+        CardTheme theme = jsonPath is not null
             ? UserWorkspaceStorage.LoadJson<CardTheme>(jsonPath)
             : CreateDefaultTheme(directoryPath);
 
@@ -134,7 +149,7 @@ internal static class CardThemeStorage
         Directory.CreateDirectory(defaultFolder);
         EnsureDefaultAssets(defaultFolder);
 
-        if (!File.Exists(defaultJsonPath))
+        if (FindManifestPath(defaultFolder) is null)
         {
             var defaultTheme = CreateDefaultTheme(defaultFolder);
             UserWorkspaceStorage.SaveJson(defaultJsonPath, defaultTheme);

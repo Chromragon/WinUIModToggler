@@ -1,0 +1,22 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Main.CardThemeVisualEditor.RootPropertiesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
+    mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,16">
+        <StackPanel Spacing="0">
+            <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
+            <editorControls:GridLayoutSectionControl ViewModel="{x:Bind ViewModel.GridLayoutSection, Mode=OneWay}" />
+            <editorControls:PaddingSectionControl ViewModel="{x:Bind ViewModel.GridMarginSection, Mode=OneWay}" />
+            <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.ContentAlignmentSection, Mode=OneWay}" />
+            <editorControls:PaddingSectionControl ViewModel="{x:Bind ViewModel.PaddingSection, Mode=OneWay}" />
+            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.FillSection, Mode=OneWay}" />
+            <editorControls:StrokeSectionControl ViewModel="{x:Bind ViewModel.StrokeSection, Mode=OneWay}" />
+            <editorControls:EffectsSectionControl ViewModel="{x:Bind ViewModel.EffectsSection, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

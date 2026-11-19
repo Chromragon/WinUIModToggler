@@ -104,14 +104,6 @@ public sealed partial class GameProfileDetailsPage : Page
         }
     }
 
-    private void CardStyleComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (sender is ComboBox comboBox)
-        {
-            //ViewModel.ChangeCardStyle(comboBox.SelectedIndex);
-        }
-    }
-
     private void CharacterMods_Click(object sender, RoutedEventArgs e)
     {
         ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);

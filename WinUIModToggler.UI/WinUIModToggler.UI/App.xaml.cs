@@ -6,7 +6,7 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.ViewModels;
-using WinUIModToggler.ViewModels.CardStyleEditor;
+using WinUIModToggler.ViewModels.CardThemeEditor;
 using WinUIModToggler.ViewModels.CardThemes;
 using WinUIModToggler.ViewModels.GameProfiles;
 using WinUIModToggler.ViewModels.Mods;
