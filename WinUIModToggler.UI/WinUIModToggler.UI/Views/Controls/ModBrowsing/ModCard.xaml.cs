@@ -138,6 +138,11 @@ public sealed partial class ModCard : UserControl
 
     private void ModCard_Unloaded(object sender, RoutedEventArgs e)
     {
+        // WinUI can deliver a queued Unloaded after the repeater has reused the card on another page.
+        // Keep the border and view-model subscription for the card's current attachment.
+        if (IsLoaded)
+            return;
+
         if (_isLayoutHooked)
         {
             CardRoot.LayoutUpdated -= CardRoot_LayoutUpdated;
