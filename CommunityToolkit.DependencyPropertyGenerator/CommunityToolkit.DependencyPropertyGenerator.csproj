@@ -2,6 +2,8 @@
   <PropertyGroup>
 	 <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <AssemblyName>CommunityToolkit.DependencyPropertyGenerator.SourceGenerators</AssemblyName>
+    <RootNamespace>CommunityToolkit.DependencyPropertyGenerator.SourceGenerators</RootNamespace>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 

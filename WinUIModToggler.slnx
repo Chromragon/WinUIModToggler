@@ -4,7 +4,7 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="CommunityToolkit.DependencyPropertyGenerator.SourceGenerators/CommunityToolkit.DependencyPropertyGenerator.SourceGenerators.csproj" />
+  <Project Path="CommunityToolkit.DependencyPropertyGenerator/CommunityToolkit.DependencyPropertyGenerator.csproj" />
   <Project Path="CommunityToolkit.TokenView/CommunityToolkit.TokenView.csproj" Id="87ddbf76-8aa7-42bb-a4e1-39ce6775fab4" />
   <Project Path="WinUIModToggler.AppRuntime/WinUIModToggler.AppRuntime.csproj" />
   <Project Path="WinUIModToggler.UI/WinUIModToggler.UI (Package)/WinUIModToggler.UI (Package).wapproj" Type="c7167f0d-bc9f-4e6e-afe1-012c56b48db5">

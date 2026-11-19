@@ -55,7 +55,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\CommunityToolkit.DependencyPropertyGenerator.SourceGenerators\CommunityToolkit.DependencyPropertyGenerator.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <ProjectReference Include="..\..\CommunityToolkit.DependencyPropertyGenerator\CommunityToolkit.DependencyPropertyGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <ProjectReference Include="..\..\CommunityToolkit.TokenView\CommunityToolkit.TokenView.csproj" />
     <ProjectReference Include="..\..\WinUIModToggler.AppRuntime\WinUIModToggler.AppRuntime.csproj" />
     <ProjectReference Include="..\..\WinUIModToggler.ViewModels\WinUIModToggler.ViewModels.csproj" />
