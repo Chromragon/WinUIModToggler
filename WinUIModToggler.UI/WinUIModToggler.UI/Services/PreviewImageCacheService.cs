@@ -1,8 +1,10 @@
 ﻿using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Utilities;
@@ -12,7 +14,7 @@ namespace WinUIModToggler.UI.Services;
 public sealed class PreviewImageCacheService
 {
     private readonly AppRuntimeContext _runtime;
-    private readonly Dictionary<PreviewCacheKey, BitmapImage> _cache = [];
+    private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<bool> Load)> _cache = [];
 
     public PreviewImageCacheService(AppRuntimeContext runtime)
     {
@@ -22,7 +24,19 @@ public sealed class PreviewImageCacheService
     public BitmapImage? Get(
         string? imagePath,
         double? viewportWidth = null,
-        double? viewportHeight = null)
+        double? viewportHeight = null) =>
+        GetEntry(imagePath, viewportWidth, viewportHeight)?.Image;
+
+    public async Task<BitmapImage?> GetLoadedAsync(string imagePath, double viewportWidth, double viewportHeight)
+    {
+        var entry = GetEntry(imagePath, viewportWidth, viewportHeight);
+        return entry is { } preview && await preview.Load ? preview.Image : null;
+    }
+
+    private (BitmapImage Image, Task<bool> Load)? GetEntry(
+        string? imagePath,
+        double? viewportWidth,
+        double? viewportHeight)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
             return null;
@@ -31,11 +45,11 @@ public sealed class PreviewImageCacheService
         string normalizedPath = NormalizeKey(imagePath);
         var key = new PreviewCacheKey(normalizedPath, targetWidth, targetHeight);
 
-        if (_cache.TryGetValue(key, out var image))
-            return image;
+        if (_cache.TryGetValue(key, out var entry))
+            return entry;
 
         var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, targetWidth, targetHeight);
-        image = new BitmapImage();
+        var image = new BitmapImage();
 
         if (decodeWidth is int width)
             image.DecodePixelWidth = width;
@@ -43,10 +57,70 @@ public sealed class PreviewImageCacheService
         if (decodeHeight is int height)
             image.DecodePixelHeight = height;
 
-        image.UriSource = new Uri(imagePath);
-        _cache[key] = image;
+        entry = (image, LoadFromFileAsync(image, imagePath));
+        _cache[key] = entry;
+        return entry;
+    }
 
-        return image;
+    private static async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath)
+    {
+        try
+        {
+            // Open the image before yielding so a rename can complete while WinUI reads the original file.
+            using var file = File.Open(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var stream = file.AsRandomAccessStream();
+            await image.SetSourceAsync(stream);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Couldn't decode preview '{imagePath}': {ex.Message}");
+            return false;
+        }
+    }
+
+    public bool TryRemapMove(
+        IReadOnlyList<string> previousPaths,
+        IReadOnlyList<string> currentPaths,
+        int fromIndex,
+        int toIndex)
+    {
+        if (previousPaths.Count != currentPaths.Count ||
+            fromIndex < 0 || fromIndex >= previousPaths.Count ||
+            toIndex < 0 || toIndex >= currentPaths.Count)
+        {
+            return false;
+        }
+
+        var sources = previousPaths.Select(NormalizeKey).ToList();
+        string movedPath = sources[fromIndex];
+        sources.RemoveAt(fromIndex);
+        sources.Insert(toIndex, movedPath);
+
+        var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pathMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < sources.Count; index++)
+        {
+            string destination = NormalizeKey(currentPaths[index]);
+            if (!pathMap.TryAdd(sources[index], destination) || !destinations.Add(destination))
+                return false;
+        }
+
+        var entries = _cache
+            .Where(pair => pathMap.ContainsKey(pair.Key.Path) || destinations.Contains(pair.Key.Path))
+            .ToArray();
+
+        // Save all entries before changing any of the keys, which may overlap.
+        foreach (var pair in entries)
+            _cache.Remove(pair.Key);
+
+        foreach (var pair in entries)
+        {
+            if (pathMap.TryGetValue(pair.Key.Path, out var destination))
+                _cache[pair.Key with { Path = destination }] = pair.Value;
+        }
+
+        return true;
     }
 
     /// <summary>

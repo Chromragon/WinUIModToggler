@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,7 +55,7 @@ public sealed partial class ModCard : UserControl
     private float _activeBorderStrokeThickness = 2.0f;
     private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
-    private bool _isPerformingPreviewOperation;
+    private ModCardViewModel? _previewOperationViewModel;
     private bool _resetCollectionTransitionOnRebind;
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
 
@@ -222,7 +223,8 @@ public sealed partial class ModCard : UserControl
             return;
         }
 
-        if (e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) && _isPerformingPreviewOperation)
+        if (e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) &&
+            ReferenceEquals(sender, _previewOperationViewModel))
             return;
 
         if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
@@ -586,7 +588,11 @@ public sealed partial class ModCard : UserControl
                 {
                     btn.Style = btnStyle;
                 }
-                btn.Click += (s, e) => _flipView?.Previous();
+                btn.Click += (_, _) =>
+                {
+                    if (_previewOperationViewModel is null)
+                        _flipView?.Previous();
+                };
                 _prevButton = btn;
                 _prevButtonDef = sys;
                 return btn;
@@ -609,7 +615,11 @@ public sealed partial class ModCard : UserControl
                 {
                     btn.Style = btnStyle;
                 }
-                btn.Click += (s, e) => _flipView?.Next();
+                btn.Click += (_, _) =>
+                {
+                    if (_previewOperationViewModel is null)
+                        _flipView?.Next();
+                };
                 _nextButton = btn;
                 _nextButtonDef = sys;
                 return btn;
@@ -885,7 +895,7 @@ public sealed partial class ModCard : UserControl
         };
     }
 
-    private void UpdateBindingValues(ModCardViewModel? vm)
+    private void UpdateBindingValues(ModCardViewModel? vm, bool refreshPreviewImages = true)
     {
         UpdateConditionalElementsAndLabels(vm);
 
@@ -893,7 +903,9 @@ public sealed partial class ModCard : UserControl
 
         if (_flipView != null)
         {
-            _flipView.SetImages(vm?.PreviewImagePaths ?? []);
+            if (refreshPreviewImages)
+                _flipView.SetImages(vm?.PreviewImagePaths ?? []);
+
             bool isFlipViewVisible = (_flipViewDef?.IsVisible ?? true) && hasPreviewImages;
             var targetFlipVisibility = isFlipViewVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_flipView.Visibility != targetFlipVisibility)
@@ -1322,7 +1334,12 @@ public sealed partial class ModCard : UserControl
         MenuFlyoutSubItem presetsMenu = new()
         {
             Text = "Presets",
-            Icon = new FontIcon { Glyph = "\uE8F1" }
+            Icon = new ImageIcon
+            {
+                Width = 16,
+                Height = 16,
+                Source = new SvgImageSource(new Uri("ms-appx:///Assets/Navigation/presets.svg"))
+            }
         };
 
         var presets = vm.GetAvailablePresets();
@@ -1418,45 +1435,40 @@ public sealed partial class ModCard : UserControl
             }
         };
 
-        bool hasPreviews = ViewModel != null && ViewModel.PreviewImagePaths.Count > 0;
+        int previewCount = ViewModel?.PreviewImagePaths.Count ?? 0;
+        int index = _flipView?.SelectedIndex ?? -1;
+        bool canEdit = _previewOperationViewModel is null;
+        bool hasCurrentPreview = canEdit && index >= 0 && index < previewCount;
 
-        if (!hasPreviews)
+        if (previewCount == 0)
         {
-            previewMenu.Items.Add(CreateMenuItem(
-                "Paste",
-                PastePreview_Click));
-
+            previewMenu.Items.Add(CreateMenuItem("Paste", PastePreview_Click, canEdit));
             return previewMenu;
         }
 
-        previewMenu.Items.Add(CreateMenuItem(
-            "Paste and Replace",
-            PasteAndReplacePreview_Click));
-
-        previewMenu.Items.Add(CreateMenuItem(
-            "Paste Before",
-            PasteBeforePreview_Click));
-
-        previewMenu.Items.Add(CreateMenuItem(
-            "Paste After",
-            PasteAfterPreview_Click));
+        previewMenu.Items.Add(CreateMenuItem("Paste and Replace", PasteAndReplacePreview_Click, hasCurrentPreview));
+        previewMenu.Items.Add(CreateMenuItem("Paste Before", PasteBeforePreview_Click, hasCurrentPreview));
+        previewMenu.Items.Add(CreateMenuItem("Paste After", PasteAfterPreview_Click, hasCurrentPreview));
 
         previewMenu.Items.Add(new MenuFlyoutSeparator());
+        previewMenu.Items.Add(CreateMenuItem("Move Backward", MovePreviewBackward_Click, hasCurrentPreview && index > 0));
+        previewMenu.Items.Add(CreateMenuItem("Move Forward", MovePreviewForward_Click, hasCurrentPreview && index < previewCount - 1));
 
-        previewMenu.Items.Add(CreateMenuItem(
-            "Delete Current",
-            DeleteCurrentPreview_Click));
+        previewMenu.Items.Add(new MenuFlyoutSeparator());
+        previewMenu.Items.Add(CreateMenuItem("Delete Current", DeleteCurrentPreview_Click, hasCurrentPreview));
 
         return previewMenu;
     }
 
     private static MenuFlyoutItem CreateMenuItem(
         string text,
-        RoutedEventHandler click)
+        RoutedEventHandler click,
+        bool isEnabled)
     {
         MenuFlyoutItem item = new()
         {
-            Text = text
+            Text = text,
+            IsEnabled = isEnabled
         };
 
         item.Click += click;
@@ -1467,72 +1479,64 @@ public sealed partial class ModCard : UserControl
     private async void PastePreview_Click(object sender, RoutedEventArgs e)
     {
         var vm = ViewModel;
-        if (vm is null)
-            return;
-
         string? imagePath = await GetClipboardImagePathAsync();
-        if (imagePath is null)
-            return;
-
-        Result result = await vm.InsertPreviewImageAsync(
-            vm.PreviewImagePaths.Count,
-            imagePath);
-
-        if (!result.IsSuccess)
+        if (imagePath is not null && ReferenceEquals(ViewModel, vm))
         {
-            await ShowPreviewImageErrorDialog(result.ErrorMessage!);
-            return;
+            await ExecutePreviewOperationAsync(
+                (card, _) => card.InsertPreviewImageAsync(card.PreviewImagePaths.Count, imagePath),
+                allowEmpty: true);
         }
-
-        UpdateBindingValues(vm);
     }
 
-    private async void DeleteCurrentPreview_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is null || _flipView is null) return;
+    private async void DeleteCurrentPreview_Click(object sender, RoutedEventArgs e) =>
+        await ExecutePreviewOperationAsync(
+            (vm, index) => vm.DeletePreviewImageAsync(index),
+            (flipView, _, paths, index) => flipView.RemoveCurrentAsync(paths, index),
+            invalidateRemovedPathsOnly: true);
 
-        await ExecuteCurrentPreviewOperation(
-            ViewModel.DeletePreviewImageAsync,
-            _flipView.RemoveCurrent);
-    }
+    private async void MovePreviewBackward_Click(object sender, RoutedEventArgs e) =>
+        await MovePreviewAsync(-1);
+
+    private async void MovePreviewForward_Click(object sender, RoutedEventArgs e) =>
+        await MovePreviewAsync(1);
+
+    private Task MovePreviewAsync(int offset) =>
+        ExecutePreviewOperationAsync(
+            (vm, index) => vm.MovePreviewImageAsync(index, index + offset),
+            (flipView, previousPaths, paths, index) =>
+            {
+                flipView.MoveImage(previousPaths, paths, index, index + offset);
+                return Task.CompletedTask;
+            },
+            moveOffset: offset);
 
     private async void PasteAndReplacePreview_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel is null || _flipView is null) return;
-
+        var vm = ViewModel;
         string? imagePath = await GetClipboardImagePathAsync();
-        if (imagePath is null)
-            return;
-
-        await ExecuteCurrentPreviewOperation(
-            index => ViewModel.ReplacePreviewImageAsync(index, imagePath),
-            () => _flipView.ReplaceCurrent(imagePath));
+        if (imagePath is not null && ReferenceEquals(ViewModel, vm))
+        {
+            await ExecutePreviewOperationAsync(
+                (card, index) => card.ReplacePreviewImageAsync(index, imagePath));
+        }
     }
 
-    private async void PasteBeforePreview_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is null || _flipView is null) return;
+    private async void PasteBeforePreview_Click(object sender, RoutedEventArgs e) =>
+        await InsertPreviewAsync(before: true);
 
+    private async void PasteAfterPreview_Click(object sender, RoutedEventArgs e) =>
+        await InsertPreviewAsync(before: false);
+
+    private async Task InsertPreviewAsync(bool before)
+    {
+        var vm = ViewModel;
         string? imagePath = await GetClipboardImagePathAsync();
-        if (imagePath is null)
+        if (imagePath is null || !ReferenceEquals(ViewModel, vm))
             return;
 
-        await ExecuteCurrentPreviewOperation(
-            index => ViewModel.InsertPreviewImageAsync(index, imagePath),
-            () => _flipView.InsertBeforeCurrent(imagePath));
-    }
-
-    private async void PasteAfterPreview_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is null || _flipView is null) return;
-
-        string? imagePath = await GetClipboardImagePathAsync();
-        if (imagePath is null)
-            return;
-
-        await ExecuteCurrentPreviewOperation(
-            index => ViewModel.InsertPreviewImageAsync(index + 1, imagePath),
-            () => _flipView.InsertAfterCurrent(imagePath));
+        await ExecutePreviewOperationAsync(
+            (card, index) => card.InsertPreviewImageAsync(before ? index : index + 1, imagePath),
+            (flipView, _, paths, index) => flipView.InsertImageAndSlideAsync(paths, before ? index : index + 1));
     }
 
     private async Task<string?> GetClipboardImagePathAsync()
@@ -1547,40 +1551,61 @@ public sealed partial class ModCard : UserControl
         return clipboardResult.Value;
     }
 
-    private async Task ExecuteCurrentPreviewOperation(
-        Func<int, Task<Result>> operation,
-        Action onSuccess)
+    private async Task ExecutePreviewOperationAsync(
+        Func<ModCardViewModel, int, Task<Result>> operation,
+        Func<CustomFlipView, IReadOnlyList<string>, IReadOnlyList<string>, int, Task>? present = null,
+        bool allowEmpty = false,
+        bool invalidateRemovedPathsOnly = false,
+        int? moveOffset = null)
     {
         var vm = ViewModel;
-        if (vm is null || _flipView is null)
+        if (vm is null || _previewOperationViewModel is not null)
             return;
 
-        int index = _flipView.SelectedIndex;
-        if (index < 0)
+        var flipView = _flipView;
+        int index = flipView?.SelectedIndex ?? -1;
+        var previousPaths = vm.PreviewImagePaths;
+        if (!allowEmpty && (index < 0 || index >= previousPaths.Count))
             return;
 
+        _previewOperationViewModel = vm;
         try
         {
-            _isPerformingPreviewOperation = true;
-            Result result = await operation(index);
+            Result result = await operation(vm, index);
             if (!result.IsSuccess)
             {
-                await ShowPreviewImageErrorDialog(result.ErrorMessage!);
+                if (ReferenceEquals(ViewModel, vm) && XamlRoot is not null)
+                    await ShowPreviewImageErrorDialog(result.ErrorMessage!);
                 return;
             }
 
-            onSuccess();
-            UpdateConditionalElementsAndLabels(vm);
-            UpdatePreviewNavigationButtons();
-
-            if (vm.PreviewImagePaths.Count == 0)
+            var cache = App.Services.GetRequiredService<PreviewImageCacheService>();
+            if (moveOffset is not int offset || !cache.TryRemapMove(previousPaths, vm.PreviewImagePaths, index, index + offset))
             {
-                _flipView.Visibility = Visibility.Collapsed;
+                var changedPaths = invalidateRemovedPathsOnly
+                    ? previousPaths.Except(vm.PreviewImagePaths, StringComparer.Ordinal)
+                    : previousPaths.Concat(vm.PreviewImagePaths).Distinct(StringComparer.OrdinalIgnoreCase);
+                foreach (string path in changedPaths)
+                    cache.Invalidate(path);
             }
+
+            if (!ReferenceEquals(ViewModel, vm))
+                return;
+
+            if (present is null || flipView is null || !ReferenceEquals(_flipView, flipView))
+            {
+                UpdateBindingValues(vm);
+                return;
+            }
+
+            await present(flipView, previousPaths, vm.PreviewImagePaths, index);
+
+            if (ReferenceEquals(ViewModel, vm))
+                UpdateBindingValues(vm, refreshPreviewImages: !ReferenceEquals(_flipView, flipView));
         }
         finally
         {
-            _isPerformingPreviewOperation = false;
+            _previewOperationViewModel = null;
         }
     }
 

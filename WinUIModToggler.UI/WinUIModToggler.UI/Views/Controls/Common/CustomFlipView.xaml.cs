@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -24,11 +25,15 @@ public sealed partial class CustomFlipView : UserControl
     public int Count => ItemsHost.Children.Count;
     public bool HasImages => ItemsHost.Children.Count > 0;
 
-    private List<string> _imagePaths = [];
+    private readonly List<string> _imagePaths = [];
+    private Storyboard? _slideStoryboard;
+    private TaskCompletionSource? _slideCompletion;
+    private readonly PreviewImageCacheService _imageCache = App.Services.GetRequiredService<PreviewImageCacheService>();
 
     public CustomFlipView()
     {
         InitializeComponent();
+        Unloaded += (_, _) => CancelTransition();
         UpdateClip();
     }
 
@@ -48,6 +53,7 @@ public sealed partial class CustomFlipView : UserControl
         if (!sizeChanged)
             return;
 
+        CancelTransition();
         for (int i = 0; i < ItemsHost.Children.Count && i < _imagePaths.Count; i++)
         {
             if (ItemsHost.Children[i] is Image img)
@@ -75,22 +81,19 @@ public sealed partial class CustomFlipView : UserControl
     private static bool IsPositive(double value) =>
         !double.IsNaN(value) && !double.IsInfinity(value) && value > 0;
 
-    public void AddImage(string imagePath)
+    public void SetImages(IReadOnlyList<string> imagePaths, int? selectedIndex = null)
     {
-        ItemsHost.Children.Add(CreateImage(imagePath));
-        _imagePaths.Add(imagePath);
-    }
-
-    public void SetImages(IReadOnlyList<string> imagePaths)
-    {
-        _imagePaths = imagePaths.ToList();
-
+        CancelTransition();
+        _imagePaths.Clear();
         List<BitmapImage> images = [];
 
-        foreach (string path in _imagePaths)
+        foreach (string path in imagePaths)
         {
             if (GetCachedImage(path) is BitmapImage image)
+            {
+                _imagePaths.Add(path);
                 images.Add(image);
+            }
         }
 
         ItemsHost.Children.Clear();
@@ -100,34 +103,79 @@ public sealed partial class CustomFlipView : UserControl
             ItemsHost.Children.Add(CreateImage(image));
         }
 
-        if (Count == 0)
-        {
-            SetCurrentIndex(-1);
-            ItemsTransform.X = 0;
-            return;
-        }
-
-        int targetIndex = _selectedIndex >= 0 ? Math.Clamp(_selectedIndex, 0, Count - 1) : 0;
+        int targetIndex = Count == 0 ? -1 : Math.Clamp(selectedIndex ?? _selectedIndex, 0, Count - 1);
+        ItemsTransform.X = -Math.Max(0, targetIndex) * _itemWidth;
         SetCurrentIndex(targetIndex);
-        ItemsTransform.X = -(targetIndex * _itemWidth);
     }
 
-    public void SetSelectedIndex(int index)
+    public async Task InsertImageAndSlideAsync(IReadOnlyList<string> imagePaths, int insertIndex)
     {
-        if (Count == 0)
+        int previousIndex = _selectedIndex;
+        if (!IsLoaded || Visibility != Visibility.Visible ||
+            previousIndex < 0 || previousIndex >= Count ||
+            insertIndex < 0 || insertIndex > Count || imagePaths.Count != Count + 1)
         {
-            SetCurrentIndex(-1);
+            SetImages(imagePaths, insertIndex);
             return;
         }
 
-        index = Math.Clamp(index, 0, Count - 1);
+        var outgoingImage = (Image)ItemsHost.Children[previousIndex];
+        int fromIndex = insertIndex <= previousIndex ? previousIndex + 1 : previousIndex;
+        var insertedSource = await _imageCache.GetLoadedAsync(imagePaths[insertIndex], _itemWidth, _itemHeight);
 
-        if (_selectedIndex == index)
+        if (previousIndex >= Count || !ReferenceEquals(ItemsHost.Children[previousIndex], outgoingImage))
             return;
 
-        SetCurrentIndex(index);
+        CancelTransition();
+        string outgoingPath = imagePaths[fromIndex];
+        bool outgoingPathChanged = !string.Equals(_imagePaths[previousIndex], outgoingPath, StringComparison.Ordinal);
 
-        AnimateToIndex(index);
+        try
+        {
+            ItemsHost.Children.Insert(insertIndex, CreateImage(insertedSource));
+            ItemsTransform.X = -(fromIndex * _itemWidth);
+            SetCurrentIndex(fromIndex);
+
+            for (int oldIndex = 0; oldIndex < _imagePaths.Count; oldIndex++)
+            {
+                int newIndex = oldIndex < insertIndex ? oldIndex : oldIndex + 1;
+                string newPath = imagePaths[newIndex];
+                if (oldIndex != previousIndex &&
+                    !string.Equals(_imagePaths[oldIndex], newPath, StringComparison.Ordinal) &&
+                    ItemsHost.Children[newIndex] is Image image)
+                {
+                    image.Source = GetCachedImage(newPath);
+                }
+            }
+
+            _imagePaths.Clear();
+            _imagePaths.AddRange(imagePaths);
+            if (insertedSource is not null && IsLoaded)
+                await SelectIndexAsync(insertIndex);
+        }
+        finally
+        {
+            // Keep the outgoing bitmap through the slide, then apply any change to its saved path.
+            if (outgoingPathChanged && fromIndex < _imagePaths.Count &&
+                ReferenceEquals(ItemsHost.Children[fromIndex], outgoingImage) &&
+                string.Equals(_imagePaths[fromIndex], outgoingPath, StringComparison.Ordinal))
+            {
+                outgoingImage.Source = GetCachedImage(outgoingPath);
+            }
+        }
+    }
+
+    private Task SelectIndexAsync(int index)
+    {
+        if (Count == 0)
+            return Task.CompletedTask;
+
+        index = Math.Clamp(index, 0, Count - 1);
+        if (_selectedIndex == index)
+            return Task.CompletedTask;
+
+        SetCurrentIndex(index);
+        return SlideToIndexAsync(index);
     }
 
     private void SetCurrentIndex(int index)
@@ -139,82 +187,111 @@ public sealed partial class CustomFlipView : UserControl
         SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Next()
-    {
-        SetSelectedIndex(_selectedIndex + 1);
-    }
+    public void Next() => _ = SelectIndexAsync(_selectedIndex + 1);
 
-    public void Previous()
-    {
-        SetSelectedIndex(_selectedIndex - 1);
-    }
+    public void Previous() => _ = SelectIndexAsync(_selectedIndex - 1);
 
-    private void AnimateToIndex(
-    int index,
-    Action? completed = null)
+    private Task SlideToIndexAsync(int index)
     {
+        double start = ItemsTransform.X;
+        CancelTransition();
         double target = -(index * _itemWidth);
+        ItemsTransform.X = target;
 
-        Storyboard storyboard = new();
+        var storyboard = new Storyboard { FillBehavior = FillBehavior.Stop };
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _slideStoryboard = storyboard;
+        _slideCompletion = completion;
 
         DoubleAnimation animation = new()
         {
+            From = start,
             To = target,
             Duration = TimeSpan.FromMilliseconds(180),
             EnableDependentAnimation = true
         };
 
-        storyboard.Completed += (_, _) => completed?.Invoke();
+        storyboard.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(_slideStoryboard, storyboard))
+                return;
+
+            _slideStoryboard = null;
+            _slideCompletion = null;
+            completion.TrySetResult();
+        };
 
         Storyboard.SetTarget(animation, ItemsTransform);
         Storyboard.SetTargetProperty(animation, nameof(TranslateTransform.X));
 
         storyboard.Children.Add(animation);
         storyboard.Begin();
+        return completion.Task;
     }
 
-    public void RemoveCurrent()
+    private void CancelTransition()
     {
-        if (_selectedIndex < 0 || _selectedIndex >= Count)
-            return;
+        var storyboard = _slideStoryboard;
+        var completion = _slideCompletion;
+        _slideStoryboard = null;
+        _slideCompletion = null;
+        storyboard?.Stop();
+        completion?.TrySetResult();
+    }
 
-        int removedIndex = _selectedIndex;
-
-        if (Count == 1)
+    public void MoveImage(
+        IReadOnlyList<string> previousPaths,
+        IReadOnlyList<string> imagePaths,
+        int fromIndex,
+        int toIndex)
+    {
+        if (fromIndex < 0 || fromIndex >= Count || toIndex < 0 || toIndex >= Count ||
+            Math.Abs(fromIndex - toIndex) != 1 || imagePaths.Count != Count ||
+            !_imagePaths.SequenceEqual(previousPaths, StringComparer.Ordinal))
         {
-            ItemsHost.Children.Clear();
-            _imagePaths.Clear();
-
-            SetCurrentIndex(-1);
-            ItemsTransform.X = 0;
-
+            SetImages(imagePaths, toIndex);
             return;
         }
 
-        // Prefer previous item. If removing first item, use next item.
-        int targetIndex = removedIndex > 0
-            ? removedIndex - 1
-            : 1;
+        CancelTransition();
 
-        AnimateToIndex(targetIndex, () =>
-        {
-            ItemsHost.Children.RemoveAt(removedIndex);
-            _imagePaths.RemoveAt(removedIndex);
-
-            // Fix index after removal.
-            SetCurrentIndex(removedIndex == 0
-                ? 0
-                : targetIndex);
-
-            // Wait for StackPanel layout update.
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                ItemsTransform.X = -(_selectedIndex * _itemWidth);
-            });
-        });
+        // Move the neighbor so the selected image stays attached to the visual tree.
+        var neighbor = ItemsHost.Children[toIndex];
+        ItemsHost.Children.RemoveAt(toIndex);
+        ItemsHost.Children.Insert(fromIndex, neighbor);
+        _imagePaths.Clear();
+        _imagePaths.AddRange(imagePaths);
+        ItemsTransform.X = -(toIndex * _itemWidth);
+        SetCurrentIndex(toIndex);
     }
 
-    private Image CreateImage(string imagePath) => CreateImage(GetCachedImage(imagePath));
+    public async Task RemoveCurrentAsync(IReadOnlyList<string> imagePaths, int removedIndex)
+    {
+        if (removedIndex < 0 || removedIndex >= Count ||
+            !_imagePaths.Where((_, index) => index != removedIndex).SequenceEqual(imagePaths, StringComparer.Ordinal))
+        {
+            SetImages(imagePaths, removedIndex - 1);
+            return;
+        }
+
+        var removedImage = ItemsHost.Children[removedIndex];
+        if (IsLoaded && Visibility == Visibility.Visible && removedIndex == _selectedIndex && imagePaths.Count > 0)
+        {
+            int neighborIndex = removedIndex > 0 ? removedIndex - 1 : 1;
+            await SlideToIndexAsync(neighborIndex);
+
+            // A rebind may have replaced the children during the slide.
+            if (removedIndex >= Count || !ReferenceEquals(ItemsHost.Children[removedIndex], removedImage))
+                return;
+        }
+
+        ItemsHost.Children.RemoveAt(removedIndex);
+        _imagePaths.RemoveAt(removedIndex);
+
+        int targetIndex = Count == 0 ? -1 : Math.Max(0, removedIndex - 1);
+        ItemsTransform.X = -Math.Max(0, targetIndex) * _itemWidth;
+        SetCurrentIndex(targetIndex);
+    }
 
     private Image CreateImage(BitmapImage? image)
     {
@@ -227,68 +304,5 @@ public sealed partial class CustomFlipView : UserControl
         };
     }
 
-    private BitmapImage? GetCachedImage(string imagePath)
-    {
-        return App.Services
-            .GetRequiredService<PreviewImageCacheService>()
-            .Get(imagePath, _itemWidth, _itemHeight);
-    }
-
-    public async void InsertBeforeCurrent(string imagePath)
-    {
-        if (_selectedIndex < 0)
-        {
-            AddImage(imagePath);
-            SetSelectedIndex(Count - 1);
-            return;
-        }
-
-        int oldIndex = _selectedIndex;
-
-        ItemsHost.Children.Insert(oldIndex, CreateImage(imagePath));
-        _imagePaths.Insert(oldIndex, imagePath);
-
-        // Keep showing the old image.
-        // Since the old image moved to oldIndex + 1,
-        // shift viewport one item to the right temporarily.
-        ItemsTransform.X = -((oldIndex + 1) * _itemWidth);
-
-        await Task.Delay(16);
-
-        // Now slide back to the inserted image.
-        SetCurrentIndex(oldIndex);
-
-        AnimateToIndex(oldIndex);
-    }
-
-    public void InsertAfterCurrent(string imagePath)
-    {
-        if (_selectedIndex < 0)
-        {
-            AddImage(imagePath);
-            SetSelectedIndex(Count - 1);
-            return;
-        }
-
-        int insertIndex = _selectedIndex + 1;
-
-        ItemsHost.Children.Insert(insertIndex, CreateImage(imagePath));
-        _imagePaths.Insert(insertIndex, imagePath);
-
-        // Newly inserted image becomes current.
-        AnimateToIndex(insertIndex, () =>
-        {
-            SetCurrentIndex(insertIndex);
-        });
-    }
-
-    public void ReplaceCurrent(string imagePath)
-    {
-        if (_selectedIndex < 0)
-            return;
-
-        _imagePaths[_selectedIndex] = imagePath;
-
-        ItemsHost.Children[_selectedIndex] = CreateImage(imagePath);
-    }
+    private BitmapImage? GetCachedImage(string imagePath) => _imageCache.Get(imagePath, _itemWidth, _itemHeight);
 }

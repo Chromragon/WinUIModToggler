@@ -1905,56 +1905,40 @@ public sealed class AppRuntimeContext
         return ModPreviewImages.FindPreviewImages(mod.FolderPath);
     }
 
-    public async Task<Result> ReplaceModPreviewImageAsync(
-    ParsedMod mod,
-    int previewIndex,
-    string sourceImagePath)
-    {
-        var result = await ModPreviewImages.ReplacePreviewImage(
-            mod.FolderPath,
-            previewIndex,
-            sourceImagePath);
+    public Task<Result> ReplaceModPreviewImageAsync(
+        ParsedMod mod,
+        int previewIndex,
+        string sourceImagePath) =>
+        EditModPreviewsAsync(() => ModPreviewImages.ReplacePreviewImage(mod.FolderPath, previewIndex, sourceImagePath));
 
-        if (!result.IsSuccess)
-        {
-            return result;
-        }
-
-        return Result.Success();
-    }
-
-    public async Task<Result> InsertModPreviewImageAsync(
+    public Task<Result> InsertModPreviewImageAsync(
         ParsedMod mod,
         int insertIndex,
-        string sourceImagePath)
+        string sourceImagePath) =>
+        EditModPreviewsAsync(() => ModPreviewImages.InsertPreviewImage(mod.FolderPath, insertIndex, sourceImagePath));
+
+    public Task<Result> MoveModPreviewImageAsync(
+        ParsedMod mod,
+        int previewIndex,
+        int destinationIndex) =>
+        EditModPreviewsAsync(() => ModPreviewImages.MovePreviewImage(mod.FolderPath, previewIndex, destinationIndex));
+
+    public Task<Result> DeleteModPreviewImageAsync(
+        ParsedMod mod,
+        int previewIndex) =>
+        EditModPreviewsAsync(() => ModPreviewImages.RemovePreviewImage(mod.FolderPath, previewIndex));
+
+    private async Task<Result> EditModPreviewsAsync(Func<Task<Result>> edit)
     {
-        var result = await ModPreviewImages.InsertPreviewImage(
-            mod.FolderPath,
-            insertIndex,
-            sourceImagePath);
-
-        if (!result.IsSuccess)
+        await _modOperationLock.WaitAsync().ConfigureAwait(false);
+        try
         {
-            return result;
+            return await edit().ConfigureAwait(false);
         }
-
-        return Result.Success();
-    }
-
-    public async Task<Result> DeleteModPreviewImageAsync(
-    ParsedMod mod,
-    int previewIndex)
-    {
-        var result = await ModPreviewImages.RemovePreviewImage(
-            mod.FolderPath,
-            previewIndex);
-
-        if (!result.IsSuccess)
+        finally
         {
-            return result;
+            _modOperationLock.Release();
         }
-
-        return Result.Success();
     }
 
     public ResolvedMod? ResolveMod(

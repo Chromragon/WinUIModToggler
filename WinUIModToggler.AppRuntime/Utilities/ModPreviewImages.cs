@@ -6,6 +6,8 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 public static class ModPreviewImages
 {
     private const string PreviewPrefix = "card_preview";
+    // Read existing order files until an edit saves the numbered preview slots.
+    private const string PreviewOrderFileName = ".modtoggler-preview-order.txt";
 
     private static readonly HashSet<string> SupportedImageExtensions =
         new(StringComparer.OrdinalIgnoreCase)
@@ -17,14 +19,17 @@ public static class ModPreviewImages
             ".bmp"
         };
 
-    public static List<string> FindPreviewImages(string folderPath)
+    public static List<string> FindPreviewImages(string folderPath) =>
+        FindPreviewImages(folderPath, allowOrderFallback: true);
+
+    private static List<string> FindPreviewImages(string folderPath, bool allowOrderFallback)
     {
         if (!Directory.Exists(folderPath))
         {
             return [];
         }
 
-        return Directory
+        var previews = Directory
             .EnumerateFiles(folderPath)
             .Where(path =>
                 SupportedImageExtensions.Contains(Path.GetExtension(path)) &&
@@ -33,11 +38,46 @@ public static class ModPreviewImages
             .OrderBy(path => ExtractIndex(Path.GetFileNameWithoutExtension(path)))
             .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        string orderPath = Path.Combine(folderPath, PreviewOrderFileName);
+        if (previews.Count < 2 || !File.Exists(orderPath))
+            return previews;
+
+        try
+        {
+            var remaining = previews.ToDictionary(path => Path.GetFileName(path), StringComparer.Ordinal);
+            List<string> ordered = [];
+            foreach (string fileName in File.ReadLines(orderPath))
+            {
+                if (remaining.Remove(fileName, out var path))
+                    ordered.Add(path);
+            }
+
+            // Keep legacy filename order for previews added outside the app.
+            ordered.AddRange(previews.Where(path => remaining.ContainsKey(Path.GetFileName(path))));
+            return ordered;
+        }
+        catch (Exception ex) when (allowOrderFallback && (ex is IOException or UnauthorizedAccessException))
+        {
+            return previews;
+        }
+    }
+
+    private static Result<List<string>> ReadPreviewsForEdit(string folderPath)
+    {
+        try
+        {
+            return Result<List<string>>.Success(FindPreviewImages(folderPath, allowOrderFallback: false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Result<List<string>>.Fail("Couldn't read the preview list. The preview order file may be in use.");
+        }
     }
 
     public static async Task<Result> SavePreviewImages(
-    string folderPath,
-    IReadOnlyList<string> sourceImagePaths)
+        string folderPath,
+        IReadOnlyList<string> sourceImagePaths)
     {
         if (!Directory.Exists(folderPath))
         {
@@ -61,138 +101,122 @@ public static class ModPreviewImages
             }
         }
 
-        List<string> tempFiles = [];
+        string stagingDirectory = Path.Combine(folderPath, $".preview-edit-{Guid.NewGuid():N}");
+        List<(string StagedPath, string FinalPath)> stagedFiles = [];
+        List<(string BackupPath, string OriginalPath)> backups = [];
+        int installedCount = 0;
+        bool committed = false;
 
         try
         {
-            //
-            // Stage 1
-            // Copy every source into a temporary file first.
-            //
+            Directory.CreateDirectory(stagingDirectory);
 
             for (int i = 0; i < sourceImagePaths.Count; i++)
             {
-                string extension = Path.GetExtension(sourceImagePaths[i]);
+                string sourcePath = sourceImagePaths[i];
+                string extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+                string stagedPath = Path.Combine(stagingDirectory, $"{i}.tmp");
+                string finalPath = Path.Combine(folderPath, $"{PreviewPrefix}_{i + 1}{extension}");
+                stagedFiles.Add((stagedPath, finalPath));
 
-                string tempPath = Path.Combine(
-                    folderPath,
-                    $"{Guid.NewGuid()}{extension}.tmp");
-
-                await using (FileStream source = new(
-                    sourceImagePaths[i],
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read))
-                await using (FileStream destination = new(
-                    tempPath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None))
-                {
-                    await source.CopyToAsync(destination);
-                }
-
-                tempFiles.Add(tempPath);
+                using FileStream source = File.OpenRead(sourcePath);
+                using FileStream destination = File.Create(stagedPath);
+                await source.CopyToAsync(destination).ConfigureAwait(false);
             }
 
-            //
-            // Stage 2
-            // Replace existing previews only after staging succeeded.
-            //
+            var originalPaths = FindPreviewImages(folderPath, allowOrderFallback: false);
+            string orderPath = Path.Combine(folderPath, PreviewOrderFileName);
+            if (File.Exists(orderPath))
+                originalPaths.Insert(0, orderPath);
 
-            Result deleteResult = await DeleteAllPreviewImages(folderPath);
-
-            if (!deleteResult.IsSuccess)
+            // The newly numbered slots encode the order. Back up the previous order alongside the images.
+            foreach (string originalPath in originalPaths)
             {
-                return deleteResult;
+                string backupPath = Path.Combine(stagingDirectory, Path.GetFileName(originalPath));
+                await RetryFileOperationAsync(() => File.Move(originalPath, backupPath)).ConfigureAwait(false);
+                backups.Add((backupPath, originalPath));
             }
 
-            //
-            // Stage 3
-            // Move staged files into final names.
-            //
-
-            for (int i = 0; i < tempFiles.Count; i++)
+            foreach (var (stagedPath, finalPath) in stagedFiles)
             {
-                string extension = Path.GetExtension(sourceImagePaths[i]).ToLowerInvariant();
-
-                string destinationPath = Path.Combine(
-                    folderPath,
-                    $"{PreviewPrefix}_{i + 1}{extension}");
-
-                File.Move(tempFiles[i], destinationPath);
-
-                tempFiles[i] = destinationPath;
+                File.Move(stagedPath, finalPath);
+                installedCount++;
             }
 
+            committed = true;
             return Result.Success();
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Result.Fail(
-                "Failed to write preview images because one or more files are currently in use.");
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Result.Fail(
-                "The application doesn't have permission to write preview images.");
+            bool restored = true;
+            for (int i = 0; i < installedCount; i++)
+            {
+                restored &= TryFileOperation(() => File.Delete(stagedFiles[i].FinalPath));
+            }
+
+            foreach (var (backupPath, originalPath) in backups)
+            {
+                restored &= TryFileOperation(() => File.Move(backupPath, originalPath));
+            }
+
+            if (!restored)
+            {
+                return Result.Fail($"Couldn't save preview images. Unrestored originals are in '{stagingDirectory}'.");
+            }
+
+            return Result.Fail(ex is UnauthorizedAccessException
+                ? "The application doesn't have permission to write preview images."
+                : "Couldn't write preview images. One or more files may be in use.");
         }
         finally
         {
-            foreach (string path in tempFiles)
+            foreach (var (stagedPath, _) in stagedFiles)
             {
-                try
+                TryFileOperation(() => File.Delete(stagedPath));
+            }
+
+            if (committed)
+            {
+                foreach (var (backupPath, _) in backups)
                 {
-                    if (File.Exists(path) &&
-                        Path.GetExtension(path).Equals(".tmp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        File.Delete(path);
-                    }
-                }
-                catch
-                {
-                    // Ignore cleanup failures.
+                    TryFileOperation(() => File.Delete(backupPath));
                 }
             }
+
+            // A non-empty staging directory may contain originals that could not be restored.
+            TryFileOperation(() => Directory.Delete(stagingDirectory));
         }
     }
 
-    public static async Task<Result> DeleteAllPreviewImages(string folderPath)
+    private static bool TryFileOperation(Action operation)
     {
-        foreach (string path in FindPreviewImages(folderPath))
+        try
         {
-            Result result = await DeleteFileWithRetry(path);
-
-            if (!result.IsSuccess)
-            {
-                return result;
-            }
+            operation();
+            return true;
         }
-
-        return Result.Success();
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
-    private static async Task<Result> DeleteFileWithRetry(string path)
+    private static async Task RetryFileOperationAsync(Action operation)
     {
-        const int AttemptCount = 3;
-
-        for (int attempt = 1; attempt <= AttemptCount; attempt++)
+        const int attemptCount = 3;
+        for (int attempt = 1; ; attempt++)
         {
             try
             {
-                File.Delete(path);
-                return Result.Success();
+                operation();
+                return;
             }
             catch (Exception ex) when (
-                (ex is IOException || ex is UnauthorizedAccessException) &&
-                attempt < AttemptCount)
+                (ex is IOException or UnauthorizedAccessException) && attempt < attemptCount)
             {
-                await Task.Delay(75);
+                await Task.Delay(75).ConfigureAwait(false);
             }
         }
-
-        return Result.Fail(
-            $"Couldn't delete '{Path.GetFileName(path)}' because it is currently being used by another application.");
     }
 
     private static int ExtractIndex(string fileNameWithoutExtension)
@@ -213,7 +237,9 @@ public static class ModPreviewImages
     int previewIndex,
     string sourceImagePath)
     {
-        List<string> previews = FindPreviewImages(folderPath);
+        var previewList = ReadPreviewsForEdit(folderPath);
+        if (previewList.Value is not { } previews)
+            return Result.Fail(previewList.ErrorMessage!);
 
         if (previewIndex < 0 || previewIndex >= previews.Count)
         {
@@ -224,7 +250,7 @@ public static class ModPreviewImages
 
         return await SavePreviewImages(
             folderPath,
-            previews);
+            previews).ConfigureAwait(false);
     }
 
     public static async Task<Result> InsertPreviewImage(
@@ -232,7 +258,9 @@ public static class ModPreviewImages
         int insertIndex,
         string sourceImagePath)
     {
-        List<string> previews = FindPreviewImages(folderPath);
+        var previewList = ReadPreviewsForEdit(folderPath);
+        if (previewList.Value is not { } previews)
+            return Result.Fail(previewList.ErrorMessage!);
 
         if (insertIndex < 0 || insertIndex > previews.Count)
         {
@@ -245,24 +273,60 @@ public static class ModPreviewImages
 
         return await SavePreviewImages(
             folderPath,
-            previews);
+            previews).ConfigureAwait(false);
+    }
+
+    public static Task<Result> MovePreviewImage(
+        string folderPath,
+        int previewIndex,
+        int destinationIndex)
+    {
+        var previewList = ReadPreviewsForEdit(folderPath);
+        if (previewList.Value is not { } previews)
+            return Task.FromResult(Result.Fail(previewList.ErrorMessage!));
+
+        if (previewIndex < 0 || previewIndex >= previews.Count ||
+            destinationIndex < 0 || destinationIndex >= previews.Count)
+        {
+            return Task.FromResult(Result.Fail("The preview image or its destination no longer exists."));
+        }
+
+        if (previewIndex == destinationIndex)
+            return Task.FromResult(Result.Success());
+
+        string previewPath = previews[previewIndex];
+        previews.RemoveAt(previewIndex);
+        previews.Insert(destinationIndex, previewPath);
+        return SavePreviewImages(folderPath, previews);
     }
 
     public static async Task<Result> RemovePreviewImage(
         string folderPath,
         int previewIndex)
     {
-        List<string> previews = FindPreviewImages(folderPath);
+        var previewList = ReadPreviewsForEdit(folderPath);
+        if (previewList.Value is not { } previews)
+            return Result.Fail(previewList.ErrorMessage!);
 
         if (previewIndex < 0 || previewIndex >= previews.Count)
         {
             return Result.Fail("The preview image no longer exists.");
         }
 
-        previews.RemoveAt(previewIndex);
-
-        return await SavePreviewImages(
-            folderPath,
-            previews);
+        string previewPath = previews[previewIndex];
+        try
+        {
+            // Preserve the paths of the surviving previews so their cached bitmaps remain valid.
+            await RetryFileOperationAsync(() => File.Delete(previewPath)).ConfigureAwait(false);
+            return Result.Success();
+        }
+        catch (IOException)
+        {
+            return Result.Fail($"Couldn't delete '{Path.GetFileName(previewPath)}'. The file may be in use.");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Result.Fail($"The application doesn't have permission to delete '{Path.GetFileName(previewPath)}'.");
+        }
     }
 }

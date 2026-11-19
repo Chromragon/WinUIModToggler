@@ -143,36 +143,27 @@ public sealed partial class ModCardViewModel : ObservableObject
         OnPropertyChanged(nameof(PreviewImagePaths));
     }
 
-    public async Task<Result> ReplacePreviewImageAsync(int index, string sourceImagePath)
-    {
-        var result = await _runtime.ReplaceModPreviewImageAsync(Model.Mod, index, sourceImagePath);
-        if (result.IsSuccess)
-        {
-            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
-            OnPropertyChanged(nameof(PreviewImagePaths));
-        }
-        return result;
-    }
+    public Task<Result> ReplacePreviewImageAsync(int index, string sourceImagePath) =>
+        RefreshPreviewsAfterEditAsync(_runtime.ReplaceModPreviewImageAsync(Model.Mod, index, sourceImagePath));
 
-    public async Task<Result> InsertPreviewImageAsync(int insertIndex, string sourceImagePath)
-    {
-        var result = await _runtime.InsertModPreviewImageAsync(Model.Mod, insertIndex, sourceImagePath);
-        if (result.IsSuccess)
-        {
-            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
-            OnPropertyChanged(nameof(PreviewImagePaths));
-        }
-        return result;
-    }
+    public Task<Result> InsertPreviewImageAsync(int insertIndex, string sourceImagePath) =>
+        RefreshPreviewsAfterEditAsync(_runtime.InsertModPreviewImageAsync(Model.Mod, insertIndex, sourceImagePath));
 
-    public async Task<Result> DeletePreviewImageAsync(int previewIndex)
+    public Task<Result> MovePreviewImageAsync(int previewIndex, int destinationIndex) =>
+        RefreshPreviewsAfterEditAsync(_runtime.MoveModPreviewImageAsync(Model.Mod, previewIndex, destinationIndex));
+
+    public Task<Result> DeletePreviewImageAsync(int previewIndex) =>
+        RefreshPreviewsAfterEditAsync(_runtime.DeleteModPreviewImageAsync(Model.Mod, previewIndex));
+
+    private async Task<Result> RefreshPreviewsAfterEditAsync(Task<Result> edit)
     {
-        var result = await _runtime.DeleteModPreviewImageAsync(Model.Mod, previewIndex);
+        var result = await edit;
         if (result.IsSuccess)
         {
             PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
             OnPropertyChanged(nameof(PreviewImagePaths));
         }
+
         return result;
     }
 
