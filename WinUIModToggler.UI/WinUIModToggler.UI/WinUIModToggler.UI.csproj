@@ -25,7 +25,7 @@
  
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
-    <Content Update="Assets\Navigation\*.svg">
+    <Content Update="Assets\Navigation\*.svg;Assets\PresetActions\*.svg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Assets\AppIcon.ico">

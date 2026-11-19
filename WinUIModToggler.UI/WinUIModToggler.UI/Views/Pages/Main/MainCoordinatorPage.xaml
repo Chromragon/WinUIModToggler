@@ -36,12 +36,26 @@
                 IsSettingsVisible="False"
                 PaneDisplayMode="Top"
                 SelectionChanged="AppNavigationView_SelectionChanged">
+                <NavigationView.Resources>
+                    <!-- The top NavigationView presenter measures each icon in a 16 DIPs square. -->
+                    <Style x:Key="MainNavigationIconStyle" TargetType="ImageIcon">
+                        <Setter Property="Width" Value="16" />
+                        <Setter Property="Height" Value="16" />
+                        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+                        <Setter Property="RenderTransform">
+                            <Setter.Value>
+                                <ScaleTransform ScaleX="1.125" ScaleY="1.125" />
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </NavigationView.Resources>
+
+
                 <NavigationView.MenuItems>
                     <NavigationViewItem Content="Selection" Tag="Selection">
                         <NavigationViewItem.Icon>
                             <ImageIcon
-                                Width="16"
-                                Height="16"
+                                Style="{StaticResource MainNavigationIconStyle}"
                                 Source="ms-appx:///Assets/Navigation/selection.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
@@ -49,8 +63,7 @@
                     <NavigationViewItem Content="Browse" Tag="Browse">
                         <NavigationViewItem.Icon>
                             <ImageIcon
-                                Width="16"
-                                Height="16"
+                                Style="{StaticResource MainNavigationIconStyle}"
                                 Source="ms-appx:///Assets/Navigation/browse.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
@@ -58,8 +71,7 @@
                     <NavigationViewItem Content="Presets" Tag="Presets">
                         <NavigationViewItem.Icon>
                             <ImageIcon
-                                Width="16"
-                                Height="16"
+                                Style="{StaticResource MainNavigationIconStyle}"
                                 Source="ms-appx:///Assets/Navigation/presets.svg" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
