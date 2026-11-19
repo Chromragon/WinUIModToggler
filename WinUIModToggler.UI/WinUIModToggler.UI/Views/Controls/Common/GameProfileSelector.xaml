@@ -1,88 +1,62 @@
-<UserControl
+<DropDownButton
     x:Class="WinUIModToggler.UI.Views.Controls.Common.GameProfileSelector"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:uiModels="using:WinUIModToggler.UIPrimitives.Models"
-    mc:Ignorable="d">
+    Width="220"
+    Height="34"
+    Padding="0,0,10,0"
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Center"
+    AutomationProperties.Name="Game profile"
+    AutomationProperties.ItemStatus="{x:Bind Selection.SelectedOption.Label, Mode=OneWay}">
 
-    <UserControl.Resources>
-        <ResourceDictionary>
-            <!-- Selected Game Template -->
-            <DataTemplate
-                x:Key="SelectedGameTemplate"
-                x:DataType="uiModels:StringSelectionOption">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="1" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+    <DropDownButton.Resources>
+        <DataTemplate
+            x:Key="GameProfileTemplate"
+            x:DataType="uiModels:StringSelectionOption">
+            <Grid Height="32" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Padding="1,1,0,1">
-                        <Border
-                            Width="32"
-                            Height="32"
-                            CornerRadius="4,0,0,4">
-                            <Image VerticalAlignment="Center" Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource GameIconConverter}}" />
-                        </Border>
-                    </Border>
+                <Border
+                    Height="32"
+                    VerticalAlignment="Center"
+                    CornerRadius="3">
+                    <Image
+                        Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource GameIconConverter}}"
+                        Stretch="UniformToFill" />
+                </Border>
 
-                    <Grid
-                        Grid.Column="1"
-                        Width="1"
-                        Background="{StaticResource SplitButtonBorderBrushDivider}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind Label, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+    </DropDownButton.Resources>
 
-                    <TextBlock
-                        Grid.Column="2"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Text="{x:Bind Label, Mode=OneWay}" />
-                </Grid>
-            </DataTemplate>
-        </ResourceDictionary>
-    </UserControl.Resources>
+    <ContentControl
+        x:Name="SelectedGameContent"
+        HorizontalContentAlignment="Stretch"
+        Content="{x:Bind Selection.SelectedOption, Mode=OneWay}"
+        ContentTemplate="{StaticResource GameProfileTemplate}"
+        IsHitTestVisible="False" />
 
-    <commonControls:SplitFlyoutButton Width="220" Height="34">
-        <commonControls:SplitFlyoutButton.LeftContent>
-            <ContentControl
-                Content="{x:Bind Selection.SelectedOption, Mode=OneWay}"
-                ContentTemplate="{StaticResource SelectedGameTemplate}" />
-        </commonControls:SplitFlyoutButton.LeftContent>
-
-        <commonControls:SplitFlyoutButton.Flyout>
-            <Flyout x:Name="GameFlyout" Placement="BottomEdgeAlignedLeft">
-                <ListView
-                    IsItemClickEnabled="True"
-                    SelectedItem="{x:Bind Selection.SelectedOption, Mode=TwoWay}"
-                    ItemsSource="{x:Bind Selection.Options, Mode=OneWay}"
-                    SelectionMode="Single">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="uiModels:StringSelectionOption">
-                            <Grid Height="32" ColumnSpacing="6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="32" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Image
-                                    Grid.Column="0"
-                                    Width="32"
-                                    Height="32"
-                                    VerticalAlignment="Center"
-                                    Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource GameIconConverter}}" />
-
-                                <TextBlock
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Text="{x:Bind Label, Mode=OneWay}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </Flyout>
-        </commonControls:SplitFlyoutButton.Flyout>
-    </commonControls:SplitFlyoutButton>
-</UserControl>
+    <DropDownButton.Flyout>
+        <Flyout
+            Closed="GameFlyout_Closed"
+            Opened="GameFlyout_Opened"
+            Placement="BottomEdgeAlignedLeft">
+            <ListView
+                IsItemClickEnabled="True"
+                ItemsSource="{x:Bind Selection.Options, Mode=OneWay}"
+                ItemTemplate="{StaticResource GameProfileTemplate}"
+                SelectedItem="{x:Bind Selection.SelectedOption, Mode=TwoWay}"
+                SelectionMode="Single" />
+        </Flyout>
+    </DropDownButton.Flyout>
+</DropDownButton>
