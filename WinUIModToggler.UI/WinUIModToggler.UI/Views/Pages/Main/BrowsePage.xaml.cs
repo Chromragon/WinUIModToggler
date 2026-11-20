@@ -79,6 +79,7 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
+        ModsRepeater.ItemTransitionProvider = new ModCardTransitionProvider(animateResetRemovals: true);
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -113,6 +114,11 @@ public sealed partial class BrowsePage : Page
         ViewModel.BrowseContentRefreshed
             .ObserveOnWinUI()
             .Subscribe(_ => HandleBrowseContentRefreshed())
+            .DisposeWith(_disposables);
+
+        ViewModel.Filters.Changed
+            .ObserveOnWinUI()
+            .Subscribe(_ => HandleFiltersChanged())
             .DisposeWith(_disposables);
 
         ViewModel
@@ -167,6 +173,13 @@ public sealed partial class BrowsePage : Page
             StartSectionTracking()
                 .DisposeWith(_sectionTrackingDisposables);
         }
+    }
+
+    private void HandleFiltersChanged()
+    {
+        CancelDistantSectionJump();
+        _isSectionNavigating = false;
+        UpdateSectionTracking(disableScrolling: true);
     }
 
     private void ResetModsScrollPosition()
@@ -332,9 +345,7 @@ public sealed partial class BrowsePage : Page
             return;
 
         _ = _modalService.ShowAsync(
-            new BrowseFiltersModalContent(
-                ViewModel.Filters,
-                () => _modalService.Close()));
+            new BrowseFiltersModalContent(ViewModel.Filters, _modalService.Close));
     }
 
     private void SetupKeyboardScrollObservable()

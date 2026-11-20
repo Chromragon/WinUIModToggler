@@ -57,6 +57,8 @@ public sealed partial class ModCard : UserControl
     private bool _isVisualTreeBuilt;
     private ModCardViewModel? _previewOperationViewModel;
     private bool _resetCollectionTransitionOnRebind;
+
+    internal int RecycleGeneration { get; private set; }
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
 
     public ModCard()
@@ -199,7 +201,10 @@ public sealed partial class ModCard : UserControl
     internal static void OnRepeaterElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
         if (args.Element is ModCard card)
+        {
+            card.RecycleGeneration++;
             card._resetCollectionTransitionOnRebind = true;
+        }
     }
 
     private void ResetCollectionTransition()

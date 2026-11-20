@@ -55,9 +55,6 @@
                             Orientation="Horizontal"
                             ItemsJustification="Center" />
                     </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTransitionProvider>
-                        <LinedFlowLayoutItemCollectionTransitionProvider />
-                    </ItemsRepeater.ItemTransitionProvider>
                 </ItemsRepeater>
             </ScrollView>
 

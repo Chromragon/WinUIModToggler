@@ -44,6 +44,7 @@ public sealed partial class SelectionPage : Page
         ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
         InitializeComponent();
 
+        ModsRepeater.ItemTransitionProvider = new ModCardTransitionProvider();
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;

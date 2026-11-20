@@ -3,12 +3,10 @@ using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using WinRT;
 using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.ViewModels.Mods;
 
-[GeneratedBindableCustomProperty]
 public sealed partial class BrowseFiltersViewModel : ObservableObject
 {
     private readonly Subject<Unit> _changed = new();
@@ -22,11 +20,14 @@ public sealed partial class BrowseFiltersViewModel : ObservableObject
 
     public ObservableCollection<BrowseDimensionFilterViewModel> DimensionFilters { get; } = [];
 
-    public bool HasDimensionFilters => DimensionFilters.Count > 0;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoDimensionFilters))]
+    public partial bool HasDimensionFilters { get; private set; }
 
-    public bool HasNoDimensionFilters => DimensionFilters.Count == 0;
+    public bool HasNoDimensionFilters => !HasDimensionFilters;
 
-    public bool HasActiveFilters => DimensionFilters.Any(d => d.HasSelection);
+    [ObservableProperty]
+    public partial bool HasActiveFilters { get; private set; }
 
     public void SyncDimensions(
         string? profileId,
@@ -62,16 +63,15 @@ public sealed partial class BrowseFiltersViewModel : ObservableObject
             _dimensionSubscriptions.Add(dimensionVm.Changed.Subscribe(_ =>
             {
                 SaveDimensionSelection(dimensionVm);
-                OnPropertyChanged(nameof(HasActiveFilters));
-                NotifyChangedIfNotResetting();
+                if (!_isResetting)
+                    PublishFilterChange();
             }));
 
             DimensionFilters.Add(dimensionVm);
         }
 
-        OnPropertyChanged(nameof(HasDimensionFilters));
-        OnPropertyChanged(nameof(HasNoDimensionFilters));
-        OnPropertyChanged(nameof(HasActiveFilters));
+        HasDimensionFilters = DimensionFilters.Count > 0;
+        HasActiveFilters = DimensionFilters.Any(dimension => dimension.HasSelection);
     }
 
     public bool MatchesDimensions(IReadOnlyDictionary<string, string>? sectionDimensions)
@@ -103,8 +103,7 @@ public sealed partial class BrowseFiltersViewModel : ObservableObject
             _isResetting = false;
         }
 
-        OnPropertyChanged(nameof(HasActiveFilters));
-        _changed.OnNext(Unit.Default);
+        PublishFilterChange();
     }
 
     private void SaveDimensionSelection(BrowseDimensionFilterViewModel dimensionVm)
@@ -137,12 +136,10 @@ public sealed partial class BrowseFiltersViewModel : ObservableObject
         }
     }
 
-    private void NotifyChangedIfNotResetting()
+    private void PublishFilterChange()
     {
-        if (!_isResetting)
-        {
-            _changed.OnNext(Unit.Default);
-        }
+        HasActiveFilters = DimensionFilters.Any(dimension => dimension.HasSelection);
+        _changed.OnNext(Unit.Default);
     }
 
     private sealed class DimensionScopeComparer : IEqualityComparer<(string ProfileId, string NamespaceKey)>

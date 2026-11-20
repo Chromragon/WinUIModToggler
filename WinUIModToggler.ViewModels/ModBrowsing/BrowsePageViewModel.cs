@@ -85,7 +85,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             {
                 Mods.RefreshFilter();
                 Sections.RefreshFilter();
-                _browseContentRefreshed.OnNext(Unit.Default);
             });
 
         _runtime.ParsedMods
