@@ -14,15 +14,17 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 internal sealed partial class ModCardTransitionProvider(bool animateResetRemovals = false)
     : ItemCollectionTransitionProvider
 {
-    // The grid snaps and grow-in starts when shrink-out ends.
+    // Each phase waits for the preceding phase when both are present.
     private static readonly TimeSpan ShrinkOutDuration = TimeSpan.FromSeconds(0.17);
+    private static readonly TimeSpan RepositionDuration = TimeSpan.FromMilliseconds(140);
     private static readonly TimeSpan GrowInDuration = TimeSpan.FromSeconds(0.17);
     private static readonly (Vector2 First, Vector2 Second) ShrinkOutEasing = (new(1, 0), new(1, 1));
+    private static readonly (Vector2 First, Vector2 Second) RepositionEasing = (new(0.25f, 0), new(0.35f, 1));
     private static readonly (Vector2 First, Vector2 Second) GrowInEasing = (new(0.35f, 0), new(0.65f, 1));
     private static readonly Vector2 ScaleOrigin = new(0.5f, 0.5f);
 
     private const string VisualTranslation = "TransformMatrix._41_42";
-    private static readonly TimeSpan InstantSnapDuration = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan RevealDuration = TimeSpan.FromMilliseconds(1);
     private static readonly Vector3 CollapsedScale = new(0, 0, 1);
 
     private AnimationBatch? _activeBatch;
@@ -35,7 +37,8 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
                 (transition.Triggers & (ItemCollectionTransitionTriggers.CollectionChangeAdd |
                                         ItemCollectionTransitionTriggers.CollectionChangeReset)) != 0,
             ItemCollectionTransitionOperation.Move =>
-                (transition.Triggers & (ItemCollectionTransitionTriggers.CollectionChangeRemove |
+                (transition.Triggers & (ItemCollectionTransitionTriggers.CollectionChangeAdd |
+                                        ItemCollectionTransitionTriggers.CollectionChangeRemove |
                                         ItemCollectionTransitionTriggers.CollectionChangeReset)) != 0,
             _ => true
         };
@@ -55,22 +58,24 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
                                  animateResetRemovals || !hasAdditions ||
                                  !transition.Triggers.HasFlag(ItemCollectionTransitionTriggers.CollectionChangeReset))
             .ToList();
-        bool hasRemovals = pending.Any(transition => transition.Operation == ItemCollectionTransitionOperation.Remove);
-        if (!hasRemovals && !hasAdditions)
+        if (pending.Count == 0)
             return;
 
         // Multiple arrange passes can queue several moves for the same card before rendering.
         var cards = pending
-            .Where(transition => hasRemovals || transition.Operation != ItemCollectionTransitionOperation.Move)
             .Select(transition => transition.Start())
             .GroupBy(progress => (ModCard)progress.Element)
             .ToList();
+
+        bool hasRemovals = pending.Any(transition => transition.Operation == ItemCollectionTransitionOperation.Remove);
+        bool hasMoves = cards.Any(card => card.All(progress => progress.Transition.Operation == ItemCollectionTransitionOperation.Move));
+        var repositionDelay = hasRemovals ? ShrinkOutDuration : TimeSpan.Zero;
+        var growInDelay = repositionDelay + (hasMoves ? RepositionDuration : TimeSpan.Zero);
 
         var compositor = ElementCompositionPreview.GetElementVisual(cards[0].Key).Compositor;
         var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation));
         _activeBatch = batch;
         batch.Composition.Completed += OnBatchCompleted;
-        Visual? exitVisual = null;
 
         foreach (var cardTransitions in cards)
         {
@@ -83,12 +88,9 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
             if (removing || adding)
             {
                 visual.CenterPoint = new Vector3(card.ActualSize * ScaleOrigin, 0);
-                StartScale(visual, removing, !removing && hasRemovals);
+                StartScale(visual, removing, removing ? TimeSpan.Zero : growInDelay);
                 if (removing)
-                {
-                    exitVisual ??= visual;
                     batch.HeldSlots.Add(LayoutInformation.GetLayoutSlot(card));
-                }
 
                 property = nameof(Visual.Scale);
             }
@@ -98,7 +100,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
                 var newBounds = LayoutInformation.GetLayoutSlot(card);
                 batch.HeldSlots.Add(oldBounds);
                 var offset = new Vector2((float)(oldBounds.X - newBounds.X), (float)(oldBounds.Y - newBounds.Y));
-                HoldUntilSnap(visual, offset);
+                StartReposition(visual, offset, repositionDelay);
                 property = VisualTranslation;
             }
 
@@ -106,15 +108,18 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
             batch.Transitions.AddRange(cardTransitions);
         }
 
+        if (batch.HeldSlots.Count > 0 && VisualTreeHelper.GetParent(cards[0].Key) is ItemsRepeater repeater)
+        {
+            batch.RevealAfterReposition = CreateRevealAnimation(compositor, growInDelay);
+            batch.Repeater = repeater;
+        }
+
         batch.Composition.End();
 
-        if (exitVisual is not null && VisualTreeHelper.GetParent(cards[0].Key) is ItemsRepeater repeater)
+        if (batch.Repeater is { } activeRepeater)
         {
-            // Keep this expression outside the finite batch so it cannot hold completion open.
-            batch.RevealAfterExit = compositor.CreateExpressionAnimation("exitCard.Scale.X > 0.0 ? 0.0 : 1.0");
-            batch.RevealAfterExit.SetReferenceParameter("exitCard", exitVisual);
-            batch.Repeater = repeater;
-            repeater.LayoutUpdated += OnRepeaterLayoutUpdated;
+            // Attach the opacity expression outside the finite composition batch.
+            activeRepeater.LayoutUpdated += OnRepeaterLayoutUpdated;
             HoldCardsInOccupiedSlots(batch);
         }
     }
@@ -127,10 +132,10 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
 
     private static void HoldCardsInOccupiedSlots(AnimationBatch batch)
     {
-        if (batch.Repeater is not { } repeater || batch.RevealAfterExit is not { } reveal)
+        if (batch.Repeater is not { } repeater || batch.RevealAfterReposition is not { } reveal)
             return;
 
-        // Virtualization can realize a card during a removal without queuing an Add or Move.
+        // A collection change can realize cards without queuing an Add or Move for them.
         int childCount = VisualTreeHelper.GetChildrenCount(repeater);
         for (int i = 0; i < childCount; i++)
         {
@@ -154,15 +159,15 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         first.Left < second.Right && first.Right > second.Left &&
         first.Top < second.Bottom && first.Bottom > second.Top;
 
-    private static void StartScale(Visual visual, bool removing, bool waitForRemovals)
+    private static void StartScale(Visual visual, bool removing, TimeSpan delay)
     {
         var compositor = visual.Compositor;
         var animation = compositor.CreateVector3KeyFrameAnimation();
         animation.Duration = removing ? ShrinkOutDuration : GrowInDuration;
         animation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
-        if (waitForRemovals)
+        if (delay > TimeSpan.Zero)
         {
-            animation.DelayTime = ShrinkOutDuration;
+            animation.DelayTime = delay;
             animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         }
 
@@ -173,17 +178,37 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         visual.StartAnimation(nameof(Visual.Scale), animation);
     }
 
-    private static void HoldUntilSnap(Visual visual, Vector2 offset)
+    private static void StartReposition(Visual visual, Vector2 offset, TimeSpan delay)
     {
-        // Layout has already moved the card. Hold it at its old position until exits finish.
-        var animation = visual.Compositor.CreateVector2KeyFrameAnimation();
-        animation.DelayTime = ShrinkOutDuration;
+        // The layout is already final. Animate the temporary offset back to zero.
+        var compositor = visual.Compositor;
+        var animation = compositor.CreateVector2KeyFrameAnimation();
+        animation.DelayTime = delay;
         animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
-        animation.Duration = InstantSnapDuration;
+        animation.Duration = RepositionDuration;
         animation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+        var (firstControlPoint, secondControlPoint) = RepositionEasing;
+        var easing = compositor.CreateCubicBezierEasingFunction(firstControlPoint, secondControlPoint);
         animation.InsertKeyFrame(0f, offset);
-        animation.InsertKeyFrame(1f, Vector2.Zero);
+        animation.InsertKeyFrame(1f, Vector2.Zero, easing);
         visual.StartAnimation(VisualTranslation, animation);
+    }
+
+    private static ExpressionAnimation CreateRevealAnimation(Compositor compositor, TimeSpan delay)
+    {
+        var phase = compositor.CreatePropertySet();
+        phase.InsertScalar("Opacity", 0f);
+        var animation = compositor.CreateScalarKeyFrameAnimation();
+        animation.DelayTime = delay;
+        animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        animation.Duration = RevealDuration;
+        animation.InsertKeyFrame(0f, 0f);
+        animation.InsertKeyFrame(1f, 1f);
+        phase.StartAnimation("Opacity", animation);
+
+        var reveal = compositor.CreateExpressionAnimation("phase.Opacity");
+        reveal.SetReferenceParameter("phase", phase);
+        return reveal;
     }
 
     private void OnBatchCompleted(object sender, CompositionBatchCompletedEventArgs args)
@@ -227,7 +252,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         public Dictionary<ModCard, RunningAnimation> Animations { get; } = [];
         public List<ItemCollectionTransitionProgress> Transitions { get; } = [];
         public List<Rect> HeldSlots { get; } = [];
-        public ExpressionAnimation? RevealAfterExit { get; set; }
+        public ExpressionAnimation? RevealAfterReposition { get; set; }
         public ItemsRepeater? Repeater { get; set; }
     }
 
