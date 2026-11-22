@@ -79,7 +79,9 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
-        ModsRepeater.ItemTransitionProvider = new ModCardTransitionProvider(animateResetRemovals: true);
+        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true);
+        ModsRepeater.ItemTransitionProvider = transitionProvider;
+        ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;

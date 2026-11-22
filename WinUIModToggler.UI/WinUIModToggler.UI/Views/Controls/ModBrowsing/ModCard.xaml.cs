@@ -57,6 +57,7 @@ public sealed partial class ModCard : UserControl
     private bool _isVisualTreeBuilt;
     private ModCardViewModel? _previewOperationViewModel;
     private bool _resetCollectionTransitionOnRebind;
+    private int? _zIndexBeforeTransition;
 
     internal int RecycleGeneration { get; private set; }
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
@@ -203,8 +204,24 @@ public sealed partial class ModCard : UserControl
         if (args.Element is ModCard card)
         {
             card.RecycleGeneration++;
+            card.RestoreTransitionZIndex();
             card._resetCollectionTransitionOnRebind = true;
         }
+    }
+
+    internal void LowerDuringTransition()
+    {
+        _zIndexBeforeTransition ??= Canvas.GetZIndex(this);
+        Canvas.SetZIndex(this, -1);
+    }
+
+    internal void RestoreTransitionZIndex()
+    {
+        if (_zIndexBeforeTransition is not { } zIndex)
+            return;
+
+        Canvas.SetZIndex(this, zIndex);
+        _zIndexBeforeTransition = null;
     }
 
     private void ResetCollectionTransition()
