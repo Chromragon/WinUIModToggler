@@ -60,6 +60,7 @@ public sealed partial class ModCard : UserControl
     private int? _zIndexBeforeTransition;
 
     internal int RecycleGeneration { get; private set; }
+    internal int CurrentPreviewIndex => _flipView?.SelectedIndex ?? -1;
     private ModCardViewModel? ViewModel => DataContext as ModCardViewModel ?? _subscribedVm;
 
     public ModCard()
@@ -207,6 +208,15 @@ public sealed partial class ModCard : UserControl
             card.RestoreTransitionZIndex();
             card._resetCollectionTransitionOnRebind = true;
         }
+    }
+
+    internal static ModCard CreateExitCopy(ModCardViewModel mod, int previewIndex)
+    {
+        var copy = new ModCard { DataContext = mod, IsTabStop = false };
+        if (copy._flipView is { } flipView && flipView.SelectedIndex != previewIndex)
+            flipView.SetImages(mod.PreviewImagePaths, previewIndex);
+
+        return copy;
     }
 
     internal void LowerDuringTransition()

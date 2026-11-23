@@ -68,6 +68,7 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     public BrowsePageViewModel ViewModel { get; }
     private readonly ModalService _modalService;
+    private readonly BrowseCardExitOverlay _cardExits;
 
     // ==========================================
     // 🏗️ Constructor & Lifecycle Management
@@ -79,7 +80,8 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
-        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true);
+        _cardExits = new BrowseCardExitOverlay(ModsRepeater, ModCardExits);
+        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true, browseCardExits: _cardExits);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -116,6 +118,10 @@ public sealed partial class BrowsePage : Page
         ViewModel.BrowseContentRefreshed
             .ObserveOnWinUI()
             .Subscribe(_ => HandleBrowseContentRefreshed())
+            .DisposeWith(_disposables);
+
+        ViewModel.ModFiltersApplying
+            .Subscribe(_ => _cardExits.CaptureVisibleCards())
             .DisposeWith(_disposables);
 
         ViewModel.Filters.Changed
@@ -198,6 +204,7 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         CancelDistantSectionJump();
         _disposables?.Dispose();

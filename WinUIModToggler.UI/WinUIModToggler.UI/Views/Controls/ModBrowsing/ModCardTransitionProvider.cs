@@ -12,7 +12,9 @@ using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
-internal sealed partial class ModCardTransitionProvider(bool animateResetRemovals = false)
+internal sealed partial class ModCardTransitionProvider(
+    bool animateResetRemovals = false,
+    BrowseCardExitOverlay? browseCardExits = null)
     : ItemCollectionTransitionProvider
 {
     // Each phase waits for the preceding phase when both are present.
@@ -82,7 +84,16 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         if (repeater is not null && removals.Count > 0)
             FindRecycledMoves(repeater, removals, recycledCopies, repositions);
 
-        bool hasRemovals = removals.Count > recycledCopies.Count;
+        var layout = repeater?.Layout as UniformGridLayout;
+        // A copy can start its own border animation. Set it up before opening the finite batch.
+        var overlayExits = browseCardExits is not null && layout is not null &&
+            Viewport is { } viewport && viewport.Width > 0 && viewport.Height > 0 && double.IsFinite(viewport.Bottom)
+            ? browseCardExits.CreateExits(viewport, layout.MinRowSpacing)
+            : [];
+        bool UsesExitOverlay(ModCard card) =>
+            card.DataContext is ModCardViewModel mod && overlayExits.ContainsKey(mod);
+
+        bool hasRemovals = removals.Any(card => !recycledCopies.Contains(card) && !UsesExitOverlay(card));
         var repositionDelay = hasRemovals ? ShrinkOutDuration : TimeSpan.Zero;
         var incomingCards = new HashSet<ModCard>();
 
@@ -96,10 +107,17 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
             var card = cardTransitions.Key;
             batch.Transitions.AddRange(cardTransitions);
 
-            if (recycledCopies.Contains(card))
+            bool usesExitOverlay = UsesExitOverlay(card);
+            if (recycledCopies.Contains(card) || (usesExitOverlay && removals.Contains(card)))
             {
-                // The mod is still visible on a different container.
+                // The mod's motion is represented by a different visual.
                 ElementCompositionPreview.GetElementVisual(card).Opacity = 0;
+                continue;
+            }
+
+            if (usesExitOverlay)
+            {
+                repositions.Remove(card);
                 continue;
             }
 
@@ -122,6 +140,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
 
         batch.HeldSlots.AddRange(repositions.Values);
+        batch.HeldSlots.AddRange(overlayExits.Values.Select(exit => exit.OldSlot));
         bool includeUntrackedCards = hasRemovals &&
             pending.Any(transition => transition.Operation == ItemCollectionTransitionOperation.Remove &&
                 (transition.Triggers & (ItemCollectionTransitionTriggers.CollectionChangeRemove |
@@ -132,7 +151,10 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
 
         // Local moves finish with the viewport entrances when both are in the batch.
         var movementDuration = hasViewportEntrances ? ViewportEntranceDuration : RepositionDuration;
-        var viewportExits = GetViewportExitOffsets(repositions, repeater?.Layout as UniformGridLayout);
+        foreach (var exit in overlayExits.Values)
+            StartTranslation(batch, exit.Card, Vector2.Zero, repositionDelay, movementDuration, finalOffset: exit.Offset);
+
+        var viewportExits = GetViewportExitOffsets(repositions, layout);
         foreach (var (card, oldSlot) in repositions)
         {
             if (!batch.Animations.ContainsKey(card))
@@ -143,7 +165,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
 
         var revealDelay = repositionDelay +
-            (repositions.Count > 0 || hasViewportEntrances ? movementDuration : TimeSpan.Zero);
+            (repositions.Count > 0 || hasViewportEntrances || overlayExits.Count > 0 ? movementDuration : TimeSpan.Zero);
         foreach (var card in incomingCards)
             StartScale(batch, card, removing: false, delay: revealDelay);
 
@@ -255,16 +277,10 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         {
             // Move each group by whole rows so its last visible row clears the viewport.
             bool exitsBelow = group.Key;
-            double rowPitch = group.First().OldSlot.Height + layout.MinRowSpacing;
-            if (rowPitch <= 0 || !double.IsFinite(rowPitch))
+            double travel = GetViewportExitTravel(
+                group.Select(move => move.OldSlot), viewport, layout.MinRowSpacing, exitsBelow);
+            if (travel == 0)
                 continue;
-
-            double distanceToEdge = exitsBelow
-                ? viewport.Bottom - group.Min(move => move.OldSlot.Top)
-                : group.Max(move => move.OldSlot.Bottom) - viewport.Top;
-            double travel = Math.Ceiling(distanceToEdge / rowPitch) * rowPitch;
-            if (!exitsBelow)
-                travel = -travel;
 
             foreach (var (card, oldSlot, newSlot) in group)
             {
@@ -275,6 +291,20 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
 
         return offsets;
+    }
+
+    internal static double GetViewportExitTravel(
+        IEnumerable<Rect> oldSlots, Rect viewport, double rowSpacing, bool exitsBelow)
+    {
+        double rowPitch = oldSlots.First().Height + rowSpacing;
+        if (rowPitch <= 0 || !double.IsFinite(rowPitch))
+            return 0;
+
+        double distanceToEdge = exitsBelow
+            ? viewport.Bottom - oldSlots.Min(slot => slot.Top)
+            : oldSlots.Max(slot => slot.Bottom) - viewport.Top;
+        double travel = Math.Ceiling(distanceToEdge / rowPitch) * rowPitch;
+        return exitsBelow ? travel : -travel;
     }
 
     private void OnRepeaterLayoutUpdated(object sender, object args)
@@ -310,7 +340,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
     }
 
-    private static IEnumerable<ModCard> GetRealizedCards(ItemsRepeater repeater)
+    internal static IEnumerable<ModCard> GetRealizedCards(ItemsRepeater repeater)
     {
         int childCount = VisualTreeHelper.GetChildrenCount(repeater);
         for (int i = 0; i < childCount; i++)
@@ -320,7 +350,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
     }
 
-    private static bool Overlaps(Rect first, Rect second) =>
+    internal static bool Overlaps(Rect first, Rect second) =>
         first.Width > 0 && first.Height > 0 &&
         first.Left < second.Right && first.Right > second.Left &&
         first.Top < second.Bottom && first.Bottom > second.Top;
@@ -357,7 +387,8 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
     }
 
     private static void StartTranslation(
-        AnimationBatch batch, ModCard card, Vector2 offset, TimeSpan delay, TimeSpan duration, Vector2? exitOffset = null)
+        AnimationBatch batch, ModCard card, Vector2 offset, TimeSpan delay, TimeSpan duration,
+        Vector2? exitOffset = null, Vector2 finalOffset = default)
     {
         var visual = ElementCompositionPreview.GetElementVisual(card);
         var compositor = visual.Compositor;
@@ -377,7 +408,7 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
         }
         else
         {
-            animation.InsertKeyFrame(1f, Vector2.Zero, easing);
+            animation.InsertKeyFrame(1f, finalOffset, easing);
         }
 
         visual.StartAnimation(VisualTranslation, animation);
@@ -435,6 +466,8 @@ internal sealed partial class ModCardTransitionProvider(bool animateResetRemoval
 
             card.RestoreTransitionZIndex();
         }
+
+        browseCardExits?.ClearVisuals();
 
         foreach (var transition in batch.Transitions)
             transition.Complete();

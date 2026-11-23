@@ -38,6 +38,11 @@
                 </ItemsRepeater>
             </ScrollView>
 
+            <Canvas
+                x:Name="ModCardExits"
+                AutomationProperties.AccessibilityView="Raw"
+                IsHitTestVisible="False" />
+
             <TextBlock
                 Margin="16"
                 HorizontalAlignment="Center"

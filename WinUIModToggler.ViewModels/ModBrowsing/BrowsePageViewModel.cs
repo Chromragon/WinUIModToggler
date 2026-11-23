@@ -50,6 +50,9 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private GameProfile _gameProfile;
 
     private readonly Subject<Unit> _browseContentRefreshed = new();
+    private readonly Subject<Unit> _modFiltersApplying = new();
+
+    public IObservable<Unit> ModFiltersApplying => _modFiltersApplying.AsObservable();
 
     public IObservable<Unit> BrowseContentRefreshed =>
         _browseContentRefreshed.AsObservable();
@@ -83,6 +86,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         Filters.Changed
             .Subscribe(_ =>
             {
+                _modFiltersApplying.OnNext(Unit.Default);
                 Mods.RefreshFilter();
                 Sections.RefreshFilter();
             });
