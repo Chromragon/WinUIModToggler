@@ -55,6 +55,11 @@
                 </ItemsRepeater>
             </ScrollView>
 
+            <Canvas
+                x:Name="ModCardExits"
+                AutomationProperties.AccessibilityView="Raw"
+                IsHitTestVisible="False" />
+
             <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"

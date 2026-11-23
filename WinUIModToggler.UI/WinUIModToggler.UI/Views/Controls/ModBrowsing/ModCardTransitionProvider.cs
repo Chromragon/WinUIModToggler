@@ -14,7 +14,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 internal sealed partial class ModCardTransitionProvider(
     bool animateResetRemovals = false,
-    BrowseCardExitOverlay? browseCardExits = null)
+    ModCardExitOverlay? exitOverlay = null)
     : ItemCollectionTransitionProvider
 {
     // Each phase waits for the preceding phase when both are present.
@@ -86,9 +86,9 @@ internal sealed partial class ModCardTransitionProvider(
 
         var layout = repeater?.Layout as UniformGridLayout;
         // A copy can start its own border animation. Set it up before opening the finite batch.
-        var overlayExits = browseCardExits is not null && layout is not null &&
+        var overlayExits = exitOverlay is not null && layout is not null &&
             Viewport is { } viewport && viewport.Width > 0 && viewport.Height > 0 && double.IsFinite(viewport.Bottom)
-            ? browseCardExits.CreateExits(viewport, layout.MinRowSpacing)
+            ? exitOverlay.CreateExits(viewport, layout.MinRowSpacing)
             : [];
         bool UsesExitOverlay(ModCard card) =>
             card.DataContext is ModCardViewModel mod && overlayExits.ContainsKey(mod);
@@ -467,7 +467,7 @@ internal sealed partial class ModCardTransitionProvider(
             card.RestoreTransitionZIndex();
         }
 
-        browseCardExits?.ClearVisuals();
+        exitOverlay?.ClearVisuals();
 
         foreach (var transition in batch.Transitions)
             transition.Complete();

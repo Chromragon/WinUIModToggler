@@ -103,6 +103,9 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private readonly Subject<Unit> _contentRefreshed = new();
     public IObservable<Unit> ContentRefreshed => _contentRefreshed.AsObservable();
 
+    private readonly Subject<Unit> _modsFilterRefreshing = new();
+    public IObservable<Unit> ModsFilterRefreshing => _modsFilterRefreshing.AsObservable();
+
     [ObservableProperty]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
@@ -213,6 +216,7 @@ public sealed partial class SelectionPageViewModel : ObservableObject
                 card.RefreshState();
         }
 
+        _modsFilterRefreshing.OnNext(Unit.Default);
         Mods.RefreshFilter();
         NotifyModCountProperties();
     }

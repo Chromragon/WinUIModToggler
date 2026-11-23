@@ -36,6 +36,7 @@ public sealed partial class SelectionPage : Page
     private TimeSpan _scrollStepCooldown = TimeSpan.Zero;
 
     private CompositeDisposable? _disposables;
+    private readonly ModCardExitOverlay _cardExits;
 
     public SelectionPageViewModel ViewModel { get; }
 
@@ -44,7 +45,10 @@ public sealed partial class SelectionPage : Page
         ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
         InitializeComponent();
 
-        ModsRepeater.ItemTransitionProvider = new ModCardTransitionProvider();
+        _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
+        var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits);
+        ModsRepeater.ItemTransitionProvider = transitionProvider;
+        ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -78,6 +82,10 @@ public sealed partial class SelectionPage : Page
             .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
+        ViewModel.ModsFilterRefreshing
+            .Subscribe(_ => _cardExits.CaptureVisibleCards())
+            .DisposeWith(_disposables);
+
         ViewModel.ContentRefreshed
             .ObserveOnWinUI()
             .Subscribe(_ => ResetModsScrollPosition())
@@ -88,6 +96,7 @@ public sealed partial class SelectionPage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
     }

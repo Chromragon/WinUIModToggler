@@ -11,7 +11,7 @@ using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
-internal sealed class BrowseCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
+internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
 {
     private readonly Dictionary<ModCardViewModel, VisibleCard> _visibleCards = [];
     private int _captureVersion;

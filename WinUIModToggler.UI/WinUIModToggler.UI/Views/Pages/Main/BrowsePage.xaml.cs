@@ -68,7 +68,7 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     public BrowsePageViewModel ViewModel { get; }
     private readonly ModalService _modalService;
-    private readonly BrowseCardExitOverlay _cardExits;
+    private readonly ModCardExitOverlay _cardExits;
 
     // ==========================================
     // 🏗️ Constructor & Lifecycle Management
@@ -80,8 +80,8 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
-        _cardExits = new BrowseCardExitOverlay(ModsRepeater, ModCardExits);
-        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true, browseCardExits: _cardExits);
+        _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
+        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true, exitOverlay: _cardExits);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
