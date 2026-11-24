@@ -7,13 +7,12 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.AppRuntime.Models;
@@ -71,6 +70,7 @@ public sealed partial class BrowsePage : Page
     public BrowsePageViewModel ViewModel { get; }
     private readonly ModalService _modalService;
     private readonly ModCardExitOverlay _cardExits;
+    private readonly ModGridNarrowingTransition _narrowingTransition;
 
     // ==========================================
     // 🏗️ Constructor & Lifecycle Management
@@ -85,6 +85,8 @@ public sealed partial class BrowsePage : Page
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
         var transitionProvider = new ModCardTransitionProvider(
             animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
+        _narrowingTransition = new ModGridNarrowingTransition(
+            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -123,10 +125,8 @@ public sealed partial class BrowsePage : Page
             .Subscribe(_ => HandleBrowseContentRefreshed())
             .DisposeWith(_disposables);
 
-        ViewModel.BeforeNarrowingMods = ScrollToTopBeforeNarrowingAsync;
-
         ViewModel.ModFiltersApplying
-            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
+            .Subscribe(HandleFiltersApplying)
             .DisposeWith(_disposables);
 
         ViewModel.ModFiltersApplied
@@ -164,6 +164,7 @@ public sealed partial class BrowsePage : Page
 
     private void HandleBrowseContentRefreshed()
     {
+        _narrowingTransition.Cancel("Browse content refreshed");
         if (ViewModel.BrowseMode == BrowseMode.Focused)
         {
             ResetModsScrollPosition();
@@ -195,14 +196,21 @@ public sealed partial class BrowsePage : Page
         UpdateSectionTracking(disableScrolling: true);
     }
 
-    private Task ScrollToTopBeforeNarrowingAsync(CancellationToken cancellationToken)
+    private void HandleFiltersApplying(bool narrowing)
     {
-        if (!IsLoaded || ModsScrollView.VerticalOffset <= 0.5)
-            return Task.CompletedTask;
+        if (narrowing)
+            Debug.WriteLine($"[BrowseNarrowing] Filter applying. Offset={ModsScrollView.VerticalOffset:F3}/{ModsScrollView.ScrollableHeight:F3}, items={ViewModel.Mods.Count}.");
 
-        CancelDistantSectionJump();
-        _isSectionNavigating = false;
-        return ModGridScrolling.ScrollToTopAsync(ModsScrollView, ModsRepeater, cancellationToken);
+        if (narrowing && ModsScrollView.VerticalOffset > 0.5)
+        {
+            CancelDistantSectionJump();
+            _isSectionNavigating = false;
+            if (_narrowingTransition.TryBegin())
+                return;
+        }
+
+        _narrowingTransition.Cancel("superseded by filter update");
+        _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
     }
 
     private void ResetModsScrollPosition()
@@ -219,9 +227,7 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.BeforeNarrowingMods == ScrollToTopBeforeNarrowingAsync)
-            ViewModel.BeforeNarrowingMods = null;
-
+        _narrowingTransition.Cancel("page unloaded");
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         CancelDistantSectionJump();

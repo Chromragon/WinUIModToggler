@@ -50,11 +50,10 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private GameProfile _gameProfile;
 
     private readonly Subject<Unit> _browseContentRefreshed = new();
-    private readonly Subject<Unit> _modFiltersApplying = new();
+    private readonly Subject<bool> _modFiltersApplying = new();
     private readonly Subject<Unit> _modFiltersApplied = new();
 
-    public Func<CancellationToken, Task>? BeforeNarrowingMods { get; set; }
-    public IObservable<Unit> ModFiltersApplying => _modFiltersApplying.AsObservable();
+    public IObservable<bool> ModFiltersApplying => _modFiltersApplying.AsObservable();
     public IObservable<Unit> ModFiltersApplied => _modFiltersApplied.AsObservable();
 
     public IObservable<Unit> BrowseContentRefreshed =>
@@ -87,13 +86,9 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         };
 
         Filters.Changed
-            .Select(_ => BeforeNarrowingMods is { } beforeNarrowing && _allMods.Count(FilterMod) < Mods.Count
-                ? Observable.FromAsync(beforeNarrowing).ObserveOnUI(_uiScheduler)
-                : Observable.Return(Unit.Default))
-            .Switch()
             .Subscribe(_ =>
             {
-                _modFiltersApplying.OnNext(Unit.Default);
+                _modFiltersApplying.OnNext(_allMods.Count(FilterMod) < Mods.Count);
                 Mods.RefreshFilter();
                 Sections.RefreshFilter();
                 _modFiltersApplied.OnNext(Unit.Default);

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using Windows.Foundation;
@@ -35,11 +36,42 @@ internal sealed partial class ModCardTransitionProvider(
     private static readonly Vector3 CollapsedScale = new(0, 0, 1);
 
     private AnimationBatch? _activeBatch;
+    private bool _layoutChangeInProgress;
 
     internal Rect? Viewport { get; set; }
+    internal bool IsAnimatingViewportChange => _activeBatch is { Transitions.Count: 0 };
+
+    internal void BeginViewportLayoutChange()
+    {
+        _layoutChangeInProgress = true;
+        if (_activeBatch is { } batch)
+            FinishBatch(batch, interrupted: true);
+    }
+
+    internal void EndViewportLayoutChange() => _layoutChangeInProgress = false;
+
+    internal static void ShrinkViewportCopy(ModCard card) =>
+        StartScale(card, removing: true, delay: TimeSpan.Zero);
+
+    internal void AnimateViewportArrivals(
+        ItemsRepeater repeater,
+        IReadOnlyList<(ModCard Card, bool FromAbove, Rect Slot)> arrivals,
+        Rect viewport)
+    {
+        if (arrivals.Count == 0)
+            return;
+
+        var compositor = ElementCompositionPreview.GetElementVisual(arrivals[0].Card).Compositor;
+        var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation)) { Repeater = repeater };
+        _activeBatch = batch;
+        batch.Composition.Completed += OnBatchCompleted;
+        WatchOverlaySource(batch, repeater);
+        StartViewportEntrances(batch, arrivals, viewport, TimeSpan.Zero);
+        batch.Composition.End();
+    }
 
     protected override bool ShouldAnimateCore(ItemCollectionTransition transition) =>
-        transition.Operation switch
+        !_layoutChangeInProgress && (transition.Operation switch
         {
             // WinUI also queues Add when initial layout realizes the first card for measurement.
             ItemCollectionTransitionOperation.Add =>
@@ -50,10 +82,13 @@ internal sealed partial class ModCardTransitionProvider(
                                         ItemCollectionTransitionTriggers.CollectionChangeRemove |
                                         ItemCollectionTransitionTriggers.CollectionChangeReset)) != 0,
             _ => true
-        };
+        });
 
     protected override void StartTransitions(IList<ItemCollectionTransition> transitions)
     {
+        if (_layoutChangeInProgress)
+            return;
+
         if (_activeBatch is { } activeBatch)
         {
             // Follow-up layout can queue more transitions for the same collection while copies slide out.
@@ -224,11 +259,8 @@ internal sealed partial class ModCardTransitionProvider(
         if (repeater is not null && batch.HeldSlots.Count > 0)
         {
             batch.Repeater = repeater;
-            if (useCapturedLayout && overlayExits.Count > 0 && repeater.ItemsSourceView is { } source)
-            {
-                batch.OverlaySource = source;
-                source.CollectionChanged += OnOverlaySourceChanged;
-            }
+            if (useCapturedLayout && overlayExits.Count > 0)
+                WatchOverlaySource(batch, repeater);
 
             var revealDuration = incomingCards.Count > 0 || FindCardsInOccupiedSlots(batch, repeater).Any()
                 ? GrowInDuration
@@ -297,13 +329,18 @@ internal sealed partial class ModCardTransitionProvider(
                 .Select(card => (Card: card, FromAbove: false)));
         }
 
-        var arrivalsByEdge = candidates
+        var arrivals = candidates
             .Select(candidate => (candidate.Card, candidate.FromAbove, Slot: LayoutInformation.GetLayoutSlot(candidate.Card)))
-            .Where(arrival => Overlaps(viewport, arrival.Slot))
-            .GroupBy(arrival => arrival.FromAbove);
+            .Where(arrival => Overlaps(viewport, arrival.Slot));
+        return StartViewportEntrances(batch, arrivals, viewport, delay);
+    }
 
+    private static bool StartViewportEntrances(
+        AnimationBatch batch, IEnumerable<(ModCard Card, bool FromAbove, Rect Slot)> entries,
+        Rect viewport, TimeSpan delay)
+    {
         bool hasArrivals = false;
-        foreach (var arrivals in arrivalsByEdge)
+        foreach (var arrivals in entries.GroupBy(entry => entry.FromAbove))
         {
             hasArrivals = true;
             // Each group keeps its final columns and row spacing as it enters.
@@ -427,6 +464,12 @@ internal sealed partial class ModCardTransitionProvider(
 
     private static void StartScale(AnimationBatch batch, ModCard card, bool removing, TimeSpan delay)
     {
+        var visual = StartScale(card, removing, delay);
+        batch.Animations[card] = new RunningAnimation(card.RecycleGeneration, visual, nameof(Visual.Scale));
+    }
+
+    private static Visual StartScale(ModCard card, bool removing, TimeSpan delay)
+    {
         var visual = ElementCompositionPreview.GetElementVisual(card);
         visual.CenterPoint = new Vector3(card.ActualSize * ScaleOrigin, 0);
         var compositor = visual.Compositor;
@@ -444,7 +487,7 @@ internal sealed partial class ModCardTransitionProvider(
         animation.InsertKeyFrame(0f, removing ? Vector3.One : CollapsedScale);
         animation.InsertKeyFrame(1f, removing ? CollapsedScale : Vector3.One, easing);
         visual.StartAnimation(nameof(Visual.Scale), animation);
-        batch.Animations[card] = new RunningAnimation(card.RecycleGeneration, visual, nameof(Visual.Scale));
+        return visual;
     }
 
     private static void StartReposition(
@@ -504,6 +547,15 @@ internal sealed partial class ModCardTransitionProvider(
         return reveal;
     }
 
+    private void WatchOverlaySource(AnimationBatch batch, ItemsRepeater repeater)
+    {
+        if (repeater.ItemsSourceView is { } source)
+        {
+            batch.OverlaySource = source;
+            source.CollectionChanged += OnOverlaySourceChanged;
+        }
+    }
+
     private void OnOverlaySourceChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         if (_activeBatch is { OverlaySource: not null } batch)
@@ -518,6 +570,9 @@ internal sealed partial class ModCardTransitionProvider(
 
     private void FinishBatch(AnimationBatch batch, bool interrupted)
     {
+        if (interrupted && batch.Transitions.Count == 0)
+            Debug.WriteLine($"[BrowseNarrowing] Animation interrupted. Collection changed={batch.ItemsChanged}.");
+
         _activeBatch = null;
         batch.Composition.Completed -= OnBatchCompleted;
 
