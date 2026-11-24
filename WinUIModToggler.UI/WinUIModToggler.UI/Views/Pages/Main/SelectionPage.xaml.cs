@@ -8,6 +8,8 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.AppRuntime.Models;
@@ -46,7 +48,7 @@ public sealed partial class SelectionPage : Page
         InitializeComponent();
 
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
-        var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits);
+        var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits, scrollView: ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -82,8 +84,10 @@ public sealed partial class SelectionPage : Page
             .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
+        ViewModel.BeforeRemovingMods = ScrollToTopBeforeRemovingModsAsync;
+
         ViewModel.ModsFilterRefreshing
-            .Subscribe(_ => _cardExits.CaptureVisibleCards())
+            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
             .DisposeWith(_disposables);
 
         ViewModel.ContentRefreshed
@@ -96,6 +100,9 @@ public sealed partial class SelectionPage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.BeforeRemovingMods == ScrollToTopBeforeRemovingModsAsync)
+            ViewModel.BeforeRemovingMods = null;
+
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
@@ -208,6 +215,12 @@ public sealed partial class SelectionPage : Page
                 _ => UniformGridLayoutItemsJustification.Center
             };
         }
+    }
+
+    private Task ScrollToTopBeforeRemovingModsAsync(CancellationToken cancellationToken)
+    {
+        ResetKeyboardScrollState();
+        return ModGridScrolling.ScrollToTopAsync(ModsScrollView, ModsRepeater, cancellationToken);
     }
 
     private void ResetModsScrollPosition()

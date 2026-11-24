@@ -2,7 +2,6 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
@@ -196,44 +195,14 @@ public sealed partial class BrowsePage : Page
         UpdateSectionTracking(disableScrolling: true);
     }
 
-    private async Task ScrollToTopBeforeNarrowingAsync(CancellationToken cancellationToken)
+    private Task ScrollToTopBeforeNarrowingAsync(CancellationToken cancellationToken)
     {
         if (!IsLoaded || ModsScrollView.VerticalOffset <= 0.5)
-            return;
+            return Task.CompletedTask;
 
         CancelDistantSectionJump();
         _isSectionNavigating = false;
-
-        // ScrollTo queues a view change even with scrolling animation disabled.
-        // Wait for a frame with the first card laid out in the top viewport.
-        var atTop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        CompositionTarget.Rendering += OnRendering;
-        try
-        {
-            int scrollId = ModsScrollView.ScrollTo(0, 0,
-                new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
-            if (scrollId >= 0)
-                await atTop.Task.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
-        }
-        catch (TimeoutException)
-        {
-            // Apply the filters even if the scroll request could not reach the top.
-        }
-        finally
-        {
-            CompositionTarget.Rendering -= OnRendering;
-        }
-
-        void OnRendering(object? sender, object args)
-        {
-            if (!IsLoaded || (ModsScrollView.VerticalOffset <= 0.5 &&
-                ModsRepeater.TryGetElement(0) is ModCard firstCard &&
-                ModsRepeater.ItemTransitionProvider is ModCardTransitionProvider { Viewport: { } viewport } &&
-                ModCardTransitionProvider.Overlaps(viewport, LayoutInformation.GetLayoutSlot(firstCard))))
-            {
-                atTop.TrySetResult();
-            }
-        }
+        return ModGridScrolling.ScrollToTopAsync(ModsScrollView, ModsRepeater, cancellationToken);
     }
 
     private void ResetModsScrollPosition()

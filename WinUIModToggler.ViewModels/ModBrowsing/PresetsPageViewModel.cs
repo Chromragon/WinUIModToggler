@@ -64,6 +64,9 @@ public sealed partial class PresetsPageViewModel : ObservableObject
     public ObservableCollection<ModCardViewModel> Mods { get; } = [];
     public ObservableCollection<string> MissingModNames { get; } = [];
 
+    private readonly Subject<Unit> _modsUpdating = new();
+    public IObservable<Unit> ModsUpdating => _modsUpdating.AsObservable();
+
     private readonly Subject<Unit> _presetSwitched = new();
     public IObservable<Unit> PresetSwitched => _presetSwitched.AsObservable();
 
@@ -325,6 +328,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
                 MissingModNames.Add(norm);
         }
 
+        _modsUpdating.OnNext(Unit.Default);
         ModCardCollection.Sync(Mods, matched, CurrentCardTheme, mod => new ModCardViewModel(
             mod,
             _runtime,

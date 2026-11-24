@@ -14,6 +14,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
 {
     private readonly Dictionary<ModCardViewModel, VisibleCard> _visibleCards = [];
+    private Rect _viewportBeforeChange;
     private int _captureVersion;
     private bool _awaitingRender;
 
@@ -29,6 +30,7 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         ScrollOffsetBeforeChange = scrollOffsetBeforeChange;
         var transform = repeater.TransformToVisual(canvas);
         var viewport = GetCanvasBounds();
+        _viewportBeforeChange = canvas.TransformToVisual(repeater).TransformBounds(viewport);
         foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
         {
             if (card.DataContext is not ModCardViewModel mod)
@@ -50,10 +52,10 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         }
     }
 
-    internal (Rect Viewport, Dictionary<ModCardViewModel, Rect> PreviousSlots) GetLayoutCoordinates()
+    internal (Rect Viewport, Rect PreviousViewport, Dictionary<ModCardViewModel, Rect> PreviousSlots) GetLayoutCoordinates()
     {
         var transform = canvas.TransformToVisual(repeater);
-        return (transform.TransformBounds(GetCanvasBounds()),
+        return (transform.TransformBounds(GetCanvasBounds()), _viewportBeforeChange,
             _visibleCards.ToDictionary(entry => entry.Key, entry => transform.TransformBounds(entry.Value.Bounds)));
     }
 
@@ -184,6 +186,7 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
     private void ClearCapture()
     {
         _visibleCards.Clear();
+        _viewportBeforeChange = default;
         ScrollOffsetBeforeChange = null;
     }
 

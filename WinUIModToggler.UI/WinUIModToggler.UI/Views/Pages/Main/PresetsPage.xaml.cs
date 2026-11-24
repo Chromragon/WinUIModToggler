@@ -39,6 +39,7 @@ public sealed partial class PresetsPage : Page
 
     private CompositeDisposable? _disposables;
     private readonly ModalService _modalService;
+    private readonly ModCardExitOverlay _cardExits;
 
     public PresetsPageViewModel ViewModel { get; }
 
@@ -48,7 +49,10 @@ public sealed partial class PresetsPage : Page
         _modalService = App.Services.GetRequiredService<ModalService>();
         InitializeComponent();
 
-        ModsRepeater.ItemTransitionProvider = new ModCardTransitionProvider();
+        _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
+        var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits, scrollView: ModsScrollView);
+        ModsRepeater.ItemTransitionProvider = transitionProvider;
+        ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -76,6 +80,10 @@ public sealed partial class PresetsPage : Page
             .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
+        ViewModel.ModsUpdating
+            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
+            .DisposeWith(_disposables);
+
         ViewModel.PresetSwitched
             .ObserveOnWinUI()
             .Subscribe(_ => ResetModsScrollPosition())
@@ -86,6 +94,7 @@ public sealed partial class PresetsPage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
     }

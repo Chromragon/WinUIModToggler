@@ -58,6 +58,12 @@
                 </ItemsRepeater>
             </ScrollView>
 
+            <Canvas
+                x:Name="ModCardExits"
+                Grid.Row="1"
+                AutomationProperties.AccessibilityView="Raw"
+                IsHitTestVisible="False" />
+
             <!-- Empty State: No Presets -->
             <StackPanel
                 Grid.Row="1"

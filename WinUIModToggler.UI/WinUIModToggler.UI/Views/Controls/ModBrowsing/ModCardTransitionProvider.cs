@@ -102,11 +102,13 @@ internal sealed partial class ModCardTransitionProvider(
             FindRecycledMoves(repeater, removals, recycledCopies, repositions);
 
         // Scroll anchoring can move a layout slot while keeping the card in place on screen.
-        bool widening = oldOffset.HasValue &&
-            pending.Any(transition => transition.Triggers.HasFlag(ItemCollectionTransitionTriggers.CollectionChangeAdd));
-        var wideningLayout = widening ? exitOverlay?.GetLayoutCoordinates() : null;
-        var animationViewport = wideningLayout?.Viewport ?? Viewport;
-        var stationaryMods = widening ? exitOverlay?.FindStationaryMods() ?? [] : [];
+        bool viewportMoved = oldOffset is double previousOffset && scrollView is not null &&
+            Math.Abs(scrollView.VerticalOffset - previousOffset) > 0.5;
+        bool useCapturedLayout = oldOffset.HasValue && (viewportMoved ||
+            pending.Any(transition => transition.Triggers.HasFlag(ItemCollectionTransitionTriggers.CollectionChangeAdd)));
+        var capturedLayout = useCapturedLayout ? exitOverlay?.GetLayoutCoordinates() : null;
+        var animationViewport = capturedLayout?.Viewport ?? Viewport;
+        var stationaryMods = useCapturedLayout ? exitOverlay?.FindStationaryMods() ?? [] : [];
 
         var layout = repeater?.Layout as UniformGridLayout;
         // A copy can start its own border animation. Set it up before opening the finite batch.
@@ -170,21 +172,26 @@ internal sealed partial class ModCardTransitionProvider(
             }
         }
 
-        if (wideningLayout is { } coordinates)
+        if (capturedLayout is { } coordinates)
         {
-            foreach (var card in repositions.Keys.ToArray())
+            // Keep the old slots relative to the viewport the user saw before scroll anchoring.
+            double shiftX = coordinates.Viewport.X - coordinates.PreviousViewport.X;
+            double shiftY = coordinates.Viewport.Y - coordinates.PreviousViewport.Y;
+            foreach (var (card, previousSlot) in repositions.ToArray())
             {
                 // A visible exit is handled by the overlay. A live card can be recycled past this edge.
                 if (!Overlaps(coordinates.Viewport, LayoutInformation.GetLayoutSlot(card)))
                     repositions.Remove(card);
                 else if (card.DataContext is ModCardViewModel mod && coordinates.PreviousSlots.TryGetValue(mod, out var oldSlot))
                     repositions[card] = oldSlot;
+                else
+                    repositions[card] = new Rect(previousSlot.X + shiftX, previousSlot.Y + shiftY, previousSlot.Width, previousSlot.Height);
             }
         }
 
         batch.HeldSlots.AddRange(repositions.Values);
-        batch.HeldSlots.AddRange(wideningLayout is { } wideningCoordinates
-            ? overlayExits.Keys.Select(mod => wideningCoordinates.PreviousSlots[mod])
+        batch.HeldSlots.AddRange(capturedLayout is { } capturedCoordinates
+            ? overlayExits.Keys.Select(mod => capturedCoordinates.PreviousSlots[mod])
             : overlayExits.Values.Select(exit => exit.OldSlot));
         bool includeUntrackedCards = hasRemovals &&
             pending.Any(transition => transition.Operation == ItemCollectionTransitionOperation.Remove &&
@@ -217,7 +224,7 @@ internal sealed partial class ModCardTransitionProvider(
         if (repeater is not null && batch.HeldSlots.Count > 0)
         {
             batch.Repeater = repeater;
-            if (widening && overlayExits.Count > 0 && repeater.ItemsSourceView is { } source)
+            if (useCapturedLayout && overlayExits.Count > 0 && repeater.ItemsSourceView is { } source)
             {
                 batch.OverlaySource = source;
                 source.CollectionChanged += OnOverlaySourceChanged;
@@ -282,30 +289,36 @@ internal sealed partial class ModCardTransitionProvider(
 
         var candidates = repositions
             .Where(move => !Overlaps(viewport, move.Value))
-            .Select(move => move.Key);
+            .Select(move => (Card: move.Key, FromAbove: move.Value.Bottom <= viewport.Top));
         if (includeUntrackedCards)
         {
             candidates = candidates.Concat(FindCardsInOccupiedSlots(batch, repeater)
-                .Where(card => !incomingCards.Contains(card) && !repositions.ContainsKey(card)));
+                .Where(card => !incomingCards.Contains(card) && !repositions.ContainsKey(card))
+                .Select(card => (Card: card, FromAbove: false)));
         }
 
-        var arrivals = candidates
-            .Select(card => (Card: card, Slot: LayoutInformation.GetLayoutSlot(card)))
+        var arrivalsByEdge = candidates
+            .Select(candidate => (candidate.Card, candidate.FromAbove, Slot: LayoutInformation.GetLayoutSlot(candidate.Card)))
             .Where(arrival => Overlaps(viewport, arrival.Slot))
-            .ToList();
-        if (arrivals.Count == 0)
-            return false;
+            .GroupBy(arrival => arrival.FromAbove);
 
-        // Using one offset preserves the final columns and spacing between incoming rows.
-        double firstRowTop = arrivals.Min(arrival => arrival.Slot.Top);
-        var offset = new Vector2(0, (float)(viewport.Bottom - firstRowTop + ViewportEntranceGap));
-        foreach (var (card, _) in arrivals)
+        bool hasArrivals = false;
+        foreach (var arrivals in arrivalsByEdge)
         {
-            card.LowerDuringTransition();
-            StartTranslation(batch, card, offset, delay, ViewportEntranceDuration);
+            hasArrivals = true;
+            // Each group keeps its final columns and row spacing as it enters.
+            double offsetY = arrivals.Key
+                ? viewport.Top - arrivals.Max(arrival => arrival.Slot.Bottom) - ViewportEntranceGap
+                : viewport.Bottom - arrivals.Min(arrival => arrival.Slot.Top) + ViewportEntranceGap;
+            var offset = new Vector2(0, (float)offsetY);
+            foreach (var (card, _, _) in arrivals)
+            {
+                card.LowerDuringTransition();
+                StartTranslation(batch, card, offset, delay, ViewportEntranceDuration);
+            }
         }
 
-        return true;
+        return hasArrivals;
     }
 
     private static Dictionary<ModCard, Vector2> GetViewportExitOffsets(
