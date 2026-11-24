@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
@@ -13,9 +14,10 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
 {
+    private static readonly TimeSpan CaptureTimeout = TimeSpan.FromMilliseconds(250);
     private readonly Dictionary<ModCardViewModel, VisibleCard> _visibleCards = [];
     private Rect _viewportBeforeChange;
-    private int _captureVersion;
+    private DispatcherQueueTimer? _captureTimer;
     private bool _awaitingRender;
 
     internal double? ScrollOffsetBeforeChange { get; private set; }
@@ -26,7 +28,6 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
             repeater.ItemsSourceView is not { } source)
             return;
 
-        _captureVersion++;
         ClearCapture();
         ScrollOffsetBeforeChange = scrollOffsetBeforeChange;
         var transform = repeater.TransformToVisual(canvas);
@@ -51,6 +52,13 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         {
             _awaitingRender = true;
             CompositionTarget.Rendering += OnRendering;
+
+            var timer = repeater.DispatcherQueue.CreateTimer();
+            timer.Interval = CaptureTimeout;
+            timer.IsRepeating = false;
+            timer.Tick += OnCaptureTimeout;
+            _captureTimer = timer;
+            timer.Start();
         }
     }
 
@@ -182,15 +190,25 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
 
     public void Reset()
     {
-        _captureVersion++;
-        _awaitingRender = false;
-        CompositionTarget.Rendering -= OnRendering;
         ClearCapture();
         ClearVisuals();
     }
 
     private void ClearCapture()
     {
+        if (_awaitingRender)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _awaitingRender = false;
+        }
+
+        if (_captureTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Tick -= OnCaptureTimeout;
+            _captureTimer = null;
+        }
+
         _visibleCards.Clear();
         _viewportBeforeChange = default;
         ScrollOffsetBeforeChange = null;
@@ -201,18 +219,15 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
     private void OnRendering(object? sender, object args)
     {
         CompositionTarget.Rendering -= OnRendering;
+        // A subsequent update can capture its own scene. This snapshot stays
+        // available for the current batch until consumed or timed out.
         _awaitingRender = false;
-        int version = _captureVersion;
+    }
 
-        // Let the repeater consume the snapshot in its own rendering callback first.
-        if (!repeater.DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_captureVersion == version)
-                ClearCapture();
-        }))
-        {
+    private void OnCaptureTimeout(DispatcherQueueTimer sender, object args)
+    {
+        if (ReferenceEquals(_captureTimer, sender))
             ClearCapture();
-        }
     }
 
     internal sealed record Exit(ModCard Card, Rect OldSlot, Vector2 Offset);
