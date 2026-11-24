@@ -51,8 +51,11 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private readonly Subject<Unit> _browseContentRefreshed = new();
     private readonly Subject<Unit> _modFiltersApplying = new();
+    private readonly Subject<Unit> _modFiltersApplied = new();
 
+    public Func<CancellationToken, Task>? BeforeNarrowingMods { get; set; }
     public IObservable<Unit> ModFiltersApplying => _modFiltersApplying.AsObservable();
+    public IObservable<Unit> ModFiltersApplied => _modFiltersApplied.AsObservable();
 
     public IObservable<Unit> BrowseContentRefreshed =>
         _browseContentRefreshed.AsObservable();
@@ -84,11 +87,16 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         };
 
         Filters.Changed
+            .Select(_ => BeforeNarrowingMods is { } beforeNarrowing && _allMods.Count(FilterMod) < Mods.Count
+                ? Observable.FromAsync(beforeNarrowing).ObserveOnUI(_uiScheduler)
+                : Observable.Return(Unit.Default))
+            .Switch()
             .Subscribe(_ =>
             {
                 _modFiltersApplying.OnNext(Unit.Default);
                 Mods.RefreshFilter();
                 Sections.RefreshFilter();
+                _modFiltersApplied.OnNext(Unit.Default);
             });
 
         _runtime.ParsedMods

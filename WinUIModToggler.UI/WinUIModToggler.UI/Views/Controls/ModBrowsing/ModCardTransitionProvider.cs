@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Numerics;
 using Windows.Foundation;
@@ -14,7 +15,8 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 internal sealed partial class ModCardTransitionProvider(
     bool animateResetRemovals = false,
-    ModCardExitOverlay? exitOverlay = null)
+    ModCardExitOverlay? exitOverlay = null,
+    ScrollView? scrollView = null)
     : ItemCollectionTransitionProvider
 {
     // Each phase waits for the preceding phase when both are present.
@@ -54,8 +56,23 @@ internal sealed partial class ModCardTransitionProvider(
     {
         if (_activeBatch is { } activeBatch)
         {
+            // Follow-up layout can queue more transitions for the same collection while copies slide out.
+            if (!activeBatch.ItemsChanged && activeBatch.OverlaySource is { } source &&
+                ReferenceEquals(activeBatch.Repeater?.ItemsSourceView, source))
+            {
+                return;
+            }
+
             FinishBatch(activeBatch, interrupted: true);
             // WinUI completes the incoming transitions we leave unstarted.
+            return;
+        }
+
+        // The scroll view can clamp either before or after WinUI starts the batch.
+        var oldOffset = exitOverlay?.ScrollOffsetBeforeChange;
+        if (scrollView is not null &&
+            Math.Max(oldOffset ?? 0, scrollView.VerticalOffset) > scrollView.ScrollableHeight + 0.5)
+        {
             return;
         }
 
@@ -84,21 +101,34 @@ internal sealed partial class ModCardTransitionProvider(
         if (repeater is not null && removals.Count > 0)
             FindRecycledMoves(repeater, removals, recycledCopies, repositions);
 
+        // Scroll anchoring can move a layout slot while keeping the card in place on screen.
+        bool widening = oldOffset.HasValue &&
+            pending.Any(transition => transition.Triggers.HasFlag(ItemCollectionTransitionTriggers.CollectionChangeAdd));
+        var wideningLayout = widening ? exitOverlay?.GetLayoutCoordinates() : null;
+        var animationViewport = wideningLayout?.Viewport ?? Viewport;
+        var stationaryMods = widening ? exitOverlay?.FindStationaryMods() ?? [] : [];
+
         var layout = repeater?.Layout as UniformGridLayout;
         // A copy can start its own border animation. Set it up before opening the finite batch.
         var overlayExits = exitOverlay is not null && layout is not null &&
-            Viewport is { } viewport && viewport.Width > 0 && viewport.Height > 0 && double.IsFinite(viewport.Bottom)
-            ? exitOverlay.CreateExits(viewport, layout.MinRowSpacing)
+            animationViewport is { } viewport && viewport.Width > 0 && viewport.Height > 0 && double.IsFinite(viewport.Bottom)
+            ? exitOverlay.CreateExits(viewport, layout.MinRowSpacing, stationaryMods)
             : [];
         bool UsesExitOverlay(ModCard card) =>
             card.DataContext is ModCardViewModel mod && overlayExits.ContainsKey(mod);
 
-        bool hasRemovals = removals.Any(card => !recycledCopies.Contains(card) && !UsesExitOverlay(card));
+        bool IsStationary(ModCard card) =>
+            card.DataContext is ModCardViewModel mod && stationaryMods.Contains(mod);
+
+        bool hasRemovals = removals.Any(card => !recycledCopies.Contains(card) && !UsesExitOverlay(card) && !IsStationary(card));
         var repositionDelay = hasRemovals ? ShrinkOutDuration : TimeSpan.Zero;
         var incomingCards = new HashSet<ModCard>();
 
         var compositor = ElementCompositionPreview.GetElementVisual(cards[0].Key).Compositor;
-        var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation));
+        var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation))
+        {
+            StationaryMods = stationaryMods
+        };
         _activeBatch = batch;
         batch.Composition.Completed += OnBatchCompleted;
 
@@ -108,14 +138,15 @@ internal sealed partial class ModCardTransitionProvider(
             batch.Transitions.AddRange(cardTransitions);
 
             bool usesExitOverlay = UsesExitOverlay(card);
-            if (recycledCopies.Contains(card) || (usesExitOverlay && removals.Contains(card)))
+            bool isStationary = IsStationary(card);
+            if (recycledCopies.Contains(card) || ((usesExitOverlay || isStationary) && removals.Contains(card)))
             {
                 // The mod's motion is represented by a different visual.
                 ElementCompositionPreview.GetElementVisual(card).Opacity = 0;
                 continue;
             }
 
-            if (usesExitOverlay)
+            if (usesExitOverlay || isStationary)
             {
                 repositions.Remove(card);
                 continue;
@@ -139,22 +170,36 @@ internal sealed partial class ModCardTransitionProvider(
             }
         }
 
+        if (wideningLayout is { } coordinates)
+        {
+            foreach (var card in repositions.Keys.ToArray())
+            {
+                // A visible exit is handled by the overlay. A live card can be recycled past this edge.
+                if (!Overlaps(coordinates.Viewport, LayoutInformation.GetLayoutSlot(card)))
+                    repositions.Remove(card);
+                else if (card.DataContext is ModCardViewModel mod && coordinates.PreviousSlots.TryGetValue(mod, out var oldSlot))
+                    repositions[card] = oldSlot;
+            }
+        }
+
         batch.HeldSlots.AddRange(repositions.Values);
-        batch.HeldSlots.AddRange(overlayExits.Values.Select(exit => exit.OldSlot));
+        batch.HeldSlots.AddRange(wideningLayout is { } wideningCoordinates
+            ? overlayExits.Keys.Select(mod => wideningCoordinates.PreviousSlots[mod])
+            : overlayExits.Values.Select(exit => exit.OldSlot));
         bool includeUntrackedCards = hasRemovals &&
             pending.Any(transition => transition.Operation == ItemCollectionTransitionOperation.Remove &&
                 (transition.Triggers & (ItemCollectionTransitionTriggers.CollectionChangeRemove |
                                         ItemCollectionTransitionTriggers.CollectionChangeReset)) ==
                 ItemCollectionTransitionTriggers.CollectionChangeRemove);
         bool hasViewportEntrances = repeater is not null &&
-            StartViewportEntrances(batch, repeater, incomingCards, repositions, includeUntrackedCards, repositionDelay);
+            StartViewportEntrances(batch, repeater, incomingCards, repositions, animationViewport, includeUntrackedCards, repositionDelay);
 
         // Local moves finish with the viewport entrances when both are in the batch.
         var movementDuration = hasViewportEntrances ? ViewportEntranceDuration : RepositionDuration;
         foreach (var exit in overlayExits.Values)
             StartTranslation(batch, exit.Card, Vector2.Zero, repositionDelay, movementDuration, finalOffset: exit.Offset);
 
-        var viewportExits = GetViewportExitOffsets(repositions, layout);
+        var viewportExits = GetViewportExitOffsets(repositions, layout, animationViewport);
         foreach (var (card, oldSlot) in repositions)
         {
             if (!batch.Animations.ContainsKey(card))
@@ -172,6 +217,12 @@ internal sealed partial class ModCardTransitionProvider(
         if (repeater is not null && batch.HeldSlots.Count > 0)
         {
             batch.Repeater = repeater;
+            if (widening && overlayExits.Count > 0 && repeater.ItemsSourceView is { } source)
+            {
+                batch.OverlaySource = source;
+                source.CollectionChanged += OnOverlaySourceChanged;
+            }
+
             var revealDuration = incomingCards.Count > 0 || FindCardsInOccupiedSlots(batch, repeater).Any()
                 ? GrowInDuration
                 : RevealDuration;
@@ -186,6 +237,7 @@ internal sealed partial class ModCardTransitionProvider(
             activeRepeater.LayoutUpdated += OnRepeaterLayoutUpdated;
             HoldCardsInOccupiedSlots(batch);
         }
+
     }
 
     private static void FindRecycledMoves(
@@ -213,15 +265,16 @@ internal sealed partial class ModCardTransitionProvider(
         }
     }
 
-    private bool StartViewportEntrances(
+    private static bool StartViewportEntrances(
         AnimationBatch batch,
         ItemsRepeater repeater,
         HashSet<ModCard> incomingCards,
         Dictionary<ModCard, Rect> repositions,
+        Rect? animationViewport,
         bool includeUntrackedCards,
         TimeSpan delay)
     {
-        if (Viewport is not { } viewport || viewport.Width <= 0 || viewport.Height <= 0 ||
+        if (animationViewport is not { } viewport || viewport.Width <= 0 || viewport.Height <= 0 ||
             !double.IsFinite(viewport.Bottom))
         {
             return false;
@@ -255,12 +308,13 @@ internal sealed partial class ModCardTransitionProvider(
         return true;
     }
 
-    private Dictionary<ModCard, Vector2> GetViewportExitOffsets(
+    private static Dictionary<ModCard, Vector2> GetViewportExitOffsets(
         Dictionary<ModCard, Rect> repositions,
-        UniformGridLayout? layout)
+        UniformGridLayout? layout,
+        Rect? animationViewport)
     {
         var offsets = new Dictionary<ModCard, Vector2>();
-        if (layout is null || Viewport is not { } viewport ||
+        if (layout is null || animationViewport is not { } viewport ||
             !double.IsFinite(viewport.Top) || !double.IsFinite(viewport.Bottom))
         {
             return offsets;
@@ -331,6 +385,9 @@ internal sealed partial class ModCardTransitionProvider(
         // A collection change can realize cards without queuing an Add or Move for them.
         foreach (var card in GetRealizedCards(repeater))
         {
+            if (card.DataContext is ModCardViewModel mod && batch.StationaryMods.Contains(mod))
+                continue;
+
             if (batch.Animations.TryGetValue(card, out var animation) && animation.RecycleGeneration == card.RecycleGeneration)
                 continue;
 
@@ -434,6 +491,12 @@ internal sealed partial class ModCardTransitionProvider(
         return reveal;
     }
 
+    private void OnOverlaySourceChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (_activeBatch is { OverlaySource: not null } batch)
+            batch.ItemsChanged = true;
+    }
+
     private void OnBatchCompleted(object sender, CompositionBatchCompletedEventArgs args)
     {
         if (_activeBatch is { } batch && ReferenceEquals(batch.Composition, sender))
@@ -444,6 +507,9 @@ internal sealed partial class ModCardTransitionProvider(
     {
         _activeBatch = null;
         batch.Composition.Completed -= OnBatchCompleted;
+
+        if (batch.OverlaySource is { } source)
+            source.CollectionChanged -= OnOverlaySourceChanged;
 
         if (batch.Repeater is { } repeater)
             repeater.LayoutUpdated -= OnRepeaterLayoutUpdated;
@@ -471,11 +537,15 @@ internal sealed partial class ModCardTransitionProvider(
 
         foreach (var transition in batch.Transitions)
             transition.Complete();
+
     }
 
     private sealed class AnimationBatch(CompositionScopedBatch composition)
     {
         public CompositionScopedBatch Composition { get; } = composition;
+        public HashSet<ModCardViewModel> StationaryMods { get; init; } = [];
+        public ItemsSourceView? OverlaySource { get; set; }
+        public bool ItemsChanged { get; set; }
         public Dictionary<ModCard, RunningAnimation> Animations { get; } = [];
         public List<ItemCollectionTransitionProgress> Transitions { get; } = [];
         public List<Rect> HeldSlots { get; } = [];

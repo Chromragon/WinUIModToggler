@@ -2,6 +2,7 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
@@ -12,6 +13,8 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.AppRuntime.Models;
@@ -81,7 +84,8 @@ public sealed partial class BrowsePage : Page
         InitializeComponent();
 
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
-        var transitionProvider = new ModCardTransitionProvider(animateResetRemovals: true, exitOverlay: _cardExits);
+        var transitionProvider = new ModCardTransitionProvider(
+            animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -120,11 +124,13 @@ public sealed partial class BrowsePage : Page
             .Subscribe(_ => HandleBrowseContentRefreshed())
             .DisposeWith(_disposables);
 
+        ViewModel.BeforeNarrowingMods = ScrollToTopBeforeNarrowingAsync;
+
         ViewModel.ModFiltersApplying
-            .Subscribe(_ => _cardExits.CaptureVisibleCards())
+            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
             .DisposeWith(_disposables);
 
-        ViewModel.Filters.Changed
+        ViewModel.ModFiltersApplied
             .ObserveOnWinUI()
             .Subscribe(_ => HandleFiltersChanged())
             .DisposeWith(_disposables);
@@ -190,6 +196,46 @@ public sealed partial class BrowsePage : Page
         UpdateSectionTracking(disableScrolling: true);
     }
 
+    private async Task ScrollToTopBeforeNarrowingAsync(CancellationToken cancellationToken)
+    {
+        if (!IsLoaded || ModsScrollView.VerticalOffset <= 0.5)
+            return;
+
+        CancelDistantSectionJump();
+        _isSectionNavigating = false;
+
+        // ScrollTo queues a view change even with scrolling animation disabled.
+        // Wait for a frame with the first card laid out in the top viewport.
+        var atTop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CompositionTarget.Rendering += OnRendering;
+        try
+        {
+            int scrollId = ModsScrollView.ScrollTo(0, 0,
+                new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+            if (scrollId >= 0)
+                await atTop.Task.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            // Apply the filters even if the scroll request could not reach the top.
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= OnRendering;
+        }
+
+        void OnRendering(object? sender, object args)
+        {
+            if (!IsLoaded || (ModsScrollView.VerticalOffset <= 0.5 &&
+                ModsRepeater.TryGetElement(0) is ModCard firstCard &&
+                ModsRepeater.ItemTransitionProvider is ModCardTransitionProvider { Viewport: { } viewport } &&
+                ModCardTransitionProvider.Overlaps(viewport, LayoutInformation.GetLayoutSlot(firstCard))))
+            {
+                atTop.TrySetResult();
+            }
+        }
+    }
+
     private void ResetModsScrollPosition()
     {
         CancelDistantSectionJump();
@@ -204,6 +250,9 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.BeforeNarrowingMods == ScrollToTopBeforeNarrowingAsync)
+            ViewModel.BeforeNarrowingMods = null;
+
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         CancelDistantSectionJump();

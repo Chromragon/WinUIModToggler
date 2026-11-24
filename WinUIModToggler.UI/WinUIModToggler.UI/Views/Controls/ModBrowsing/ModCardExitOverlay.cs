@@ -17,13 +17,16 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
     private int _captureVersion;
     private bool _awaitingRender;
 
-    public void CaptureVisibleCards()
+    internal double? ScrollOffsetBeforeChange { get; private set; }
+
+    public void CaptureVisibleCards(double? scrollOffsetBeforeChange = null)
     {
         if (_awaitingRender || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0)
             return;
 
         _captureVersion++;
-        _visibleCards.Clear();
+        ClearCapture();
+        ScrollOffsetBeforeChange = scrollOffsetBeforeChange;
         var transform = repeater.TransformToVisual(canvas);
         var viewport = GetCanvasBounds();
         foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
@@ -40,14 +43,50 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
                 _visibleCards.TryAdd(mod, new VisibleCard(slot, bounds, card.CurrentPreviewIndex));
         }
 
-        if (_visibleCards.Count > 0)
+        if (_visibleCards.Count > 0 || ScrollOffsetBeforeChange.HasValue)
         {
             _awaitingRender = true;
             CompositionTarget.Rendering += OnRendering;
         }
     }
 
-    public Dictionary<ModCardViewModel, Exit> CreateExits(Rect viewport, double rowSpacing)
+    internal (Rect Viewport, Dictionary<ModCardViewModel, Rect> PreviousSlots) GetLayoutCoordinates()
+    {
+        var transform = canvas.TransformToVisual(repeater);
+        return (transform.TransformBounds(GetCanvasBounds()),
+            _visibleCards.ToDictionary(entry => entry.Key, entry => transform.TransformBounds(entry.Value.Bounds)));
+    }
+
+    internal HashSet<ModCardViewModel> FindStationaryMods()
+    {
+        HashSet<ModCardViewModel> stationaryMods = [];
+        if (_visibleCards.Count == 0)
+            return stationaryMods;
+
+        const double positionTolerance = 0.5;
+        var transform = repeater.TransformToVisual(canvas);
+        foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
+        {
+            if (card.DataContext is not ModCardViewModel mod || !_visibleCards.TryGetValue(mod, out var oldCard))
+                continue;
+
+            var slot = LayoutInformation.GetLayoutSlot(card);
+            if (slot.Width <= 0 || slot.Height <= 0)
+                continue;
+
+            var bounds = transform.TransformBounds(slot);
+            if (Math.Abs(bounds.X - oldCard.Bounds.X) <= positionTolerance &&
+                Math.Abs(bounds.Y - oldCard.Bounds.Y) <= positionTolerance)
+            {
+                stationaryMods.Add(mod);
+            }
+        }
+
+        return stationaryMods;
+    }
+
+    public Dictionary<ModCardViewModel, Exit> CreateExits(
+        Rect viewport, double rowSpacing, IReadOnlySet<ModCardViewModel> stationaryMods)
     {
         Dictionary<ModCardViewModel, Exit> exits = [];
         if (_visibleCards.Count == 0 || repeater.ItemsSourceView is not { } source)
@@ -72,6 +111,7 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         }
 
         var exitsByEdge = _visibleCards
+            .Where(entry => !stationaryMods.Contains(entry.Key))
             .Select(entry => (Mod: entry.Key, Card: entry.Value, Index: source.IndexOf(entry.Key)))
             .Where(entry => entry.Index >= 0)
             .Select(entry => (entry.Mod, entry.Card, ExitsBelow: GetExitEdge(entry.Index)))
@@ -103,7 +143,7 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
             }
         }
 
-        _visibleCards.Clear();
+        ClearCapture();
         return exits;
 
         bool? GetExitEdge(int index)
@@ -137,8 +177,14 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         _captureVersion++;
         _awaitingRender = false;
         CompositionTarget.Rendering -= OnRendering;
-        _visibleCards.Clear();
+        ClearCapture();
         ClearVisuals();
+    }
+
+    private void ClearCapture()
+    {
+        _visibleCards.Clear();
+        ScrollOffsetBeforeChange = null;
     }
 
     private Rect GetCanvasBounds() => new(0, 0, canvas.ActualWidth, canvas.ActualHeight);
@@ -153,10 +199,10 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         if (!repeater.DispatcherQueue.TryEnqueue(() =>
         {
             if (_captureVersion == version)
-                _visibleCards.Clear();
+                ClearCapture();
         }))
         {
-            _visibleCards.Clear();
+            ClearCapture();
         }
     }
 
