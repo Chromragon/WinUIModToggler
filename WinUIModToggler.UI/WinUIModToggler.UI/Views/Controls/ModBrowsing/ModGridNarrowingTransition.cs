@@ -339,7 +339,7 @@ internal sealed class ModGridNarrowingTransition(
     {
         _capturedRealizedIndices = ModCardTransitionProvider.GetRealizedCards(repeater)
             .Where(card => card.DataContext is ModCardViewModel)
-            .Select(card => GetBoundIndex(source, (ModCardViewModel)card.DataContext, repeater.GetElementIndex(card)))
+            .Select(card => ModCardTransitionProvider.GetBoundIndex(source, (ModCardViewModel)card.DataContext, repeater.GetElementIndex(card)))
             .Where(index => index >= 0)
             .ToHashSet();
         _lastLayoutTrace = null;
@@ -355,7 +355,7 @@ internal sealed class ModGridNarrowingTransition(
             .Select(card =>
             {
                 int index = repeater.GetElementIndex(card);
-                int boundIndex = card.DataContext is ModCardViewModel mod ? GetBoundIndex(source, mod, index) : -1;
+                int boundIndex = card.DataContext is ModCardViewModel mod ? ModCardTransitionProvider.GetBoundIndex(source, mod, index) : -1;
                 return (Index: index, BoundIndex: boundIndex, Bounds: transform.TransformBounds(LayoutInformation.GetLayoutSlot(card)));
             })
             .OrderBy(entry => entry.Index)
@@ -453,7 +453,7 @@ internal sealed class ModGridNarrowingTransition(
                 continue;
             }
 
-            int index = GetBoundIndex(source, mod, repeater.GetElementIndex(card));
+            int index = ModCardTransitionProvider.GetBoundIndex(source, mod, repeater.GetElementIndex(card));
             if (index < 0 || !seenIndices.Add(index))
             {
                 mismatchedSlots = true;
@@ -464,16 +464,6 @@ internal sealed class ModGridNarrowingTransition(
         }
 
         return visible.OrderBy(entry => entry.Index).ToArray();
-    }
-
-    private static int GetBoundIndex(ItemsSourceView source, ModCardViewModel mod, int reportedIndex)
-    {
-        if ((uint)reportedIndex < (uint)source.Count && ReferenceEquals(source.GetAt(reportedIndex), mod))
-            return reportedIndex;
-
-        // After a reflow several laid-out cards can report the same repeater index.
-        int boundIndex = source.IndexOf(mod);
-        return boundIndex >= 0 && ReferenceEquals(source.GetAt(boundIndex), mod) ? boundIndex : -1;
     }
 
     private sealed record VisibleCard(ModCard Card, ModCardViewModel Mod, int Index, Rect Bounds);

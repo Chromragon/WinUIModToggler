@@ -157,6 +157,22 @@ internal sealed partial class ModCardTransitionProvider(
         bool IsStationary(ModCard card) =>
             card.DataContext is ModCardViewModel mod && stationaryMods.Contains(mod);
 
+        if (capturedLayout is { } capture && repeater?.ItemsSourceView is { } currentSource)
+        {
+            // Recycling can report an Add or omit the Move for a retained card.
+            foreach (var card in GetRealizedCards(repeater))
+            {
+                if (card.DataContext is ModCardViewModel mod &&
+                    capture.PreviousSlots.TryGetValue(mod, out var oldSlot) &&
+                    !stationaryMods.Contains(mod) && !removals.Contains(card) &&
+                    Overlaps(capture.Viewport, LayoutInformation.GetLayoutSlot(card)) &&
+                    GetBoundIndex(currentSource, mod, repeater.GetElementIndex(card)) >= 0)
+                {
+                    repositions[card] = oldSlot;
+                }
+            }
+        }
+
         bool hasRemovals = removals.Any(card => !recycledCopies.Contains(card) && !UsesExitOverlay(card) && !IsStationary(card));
         var repositionDelay = hasRemovals ? ShrinkOutDuration : TimeSpan.Zero;
         var incomingCards = new HashSet<ModCard>();
@@ -455,6 +471,16 @@ internal sealed partial class ModCardTransitionProvider(
             if (VisualTreeHelper.GetChild(repeater, i) is ModCard card && repeater.GetElementIndex(card) >= 0)
                 yield return card;
         }
+    }
+
+    internal static int GetBoundIndex(ItemsSourceView source, ModCardViewModel mod, int reportedIndex)
+    {
+        if ((uint)reportedIndex < (uint)source.Count && ReferenceEquals(source.GetAt(reportedIndex), mod))
+            return reportedIndex;
+
+        // After a reflow several laid-out cards can report the same repeater index.
+        int boundIndex = source.IndexOf(mod);
+        return boundIndex >= 0 && ReferenceEquals(source.GetAt(boundIndex), mod) ? boundIndex : -1;
     }
 
     internal static bool Overlaps(Rect first, Rect second) =>

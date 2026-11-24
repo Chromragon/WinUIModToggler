@@ -22,7 +22,8 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
 
     public void CaptureVisibleCards(double? scrollOffsetBeforeChange = null)
     {
-        if (_awaitingRender || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0)
+        if (_awaitingRender || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0 ||
+            repeater.ItemsSourceView is not { } source)
             return;
 
         _captureVersion++;
@@ -33,7 +34,8 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         _viewportBeforeChange = canvas.TransformToVisual(repeater).TransformBounds(viewport);
         foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
         {
-            if (card.DataContext is not ModCardViewModel mod)
+            if (card.DataContext is not ModCardViewModel mod ||
+                ModCardTransitionProvider.GetBoundIndex(source, mod, repeater.GetElementIndex(card)) < 0)
                 continue;
 
             var slot = LayoutInformation.GetLayoutSlot(card);
@@ -62,14 +64,15 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
     internal HashSet<ModCardViewModel> FindStationaryMods()
     {
         HashSet<ModCardViewModel> stationaryMods = [];
-        if (_visibleCards.Count == 0)
+        if (_visibleCards.Count == 0 || repeater.ItemsSourceView is not { } source)
             return stationaryMods;
 
         const double positionTolerance = 0.5;
         var transform = repeater.TransformToVisual(canvas);
         foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
         {
-            if (card.DataContext is not ModCardViewModel mod || !_visibleCards.TryGetValue(mod, out var oldCard))
+            if (card.DataContext is not ModCardViewModel mod || !_visibleCards.TryGetValue(mod, out var oldCard) ||
+                ModCardTransitionProvider.GetBoundIndex(source, mod, repeater.GetElementIndex(card)) < 0)
                 continue;
 
             var slot = LayoutInformation.GetLayoutSlot(card);
@@ -99,9 +102,12 @@ internal sealed class ModCardExitOverlay(ItemsRepeater repeater, Canvas canvas)
         int lastVisible = -1;
         foreach (var card in ModCardTransitionProvider.GetRealizedCards(repeater))
         {
-            int index = repeater.GetElementIndex(card);
+            if (card.DataContext is not ModCardViewModel mod)
+                continue;
+
+            int index = ModCardTransitionProvider.GetBoundIndex(source, mod, repeater.GetElementIndex(card));
             var slot = LayoutInformation.GetLayoutSlot(card);
-            if (slot.Width <= 0 || slot.Height <= 0)
+            if (index < 0 || slot.Width <= 0 || slot.Height <= 0)
                 continue;
 
             slots[index] = slot;
