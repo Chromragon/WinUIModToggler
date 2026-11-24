@@ -1006,7 +1006,7 @@ public sealed class AppRuntimeContext
         }
     }
 
-    public async Task ApplyPresetToMixAsync(string presetId, PresetMixMode mode)
+    public async Task<bool> ApplyPresetToMixAsync(string presetId, PresetMixMode mode)
     {
         await _modOperationLock.WaitAsync();
         try
@@ -1014,13 +1014,13 @@ public sealed class AppRuntimeContext
             var profile = _selectedGameProfile.Value;
             var preset = _presets.Value.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
             if (profile is null || preset is null)
-                return;
+                return false;
 
             SelectionMixEngine.ApplyPresetLayer(_mixState.Layers, preset, mode);
 
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, eval);
         }
         finally
         {
@@ -1028,22 +1028,22 @@ public sealed class AppRuntimeContext
         }
     }
 
-    public async Task RemoveMixLayerAsync(Guid layerId)
+    public async Task<bool> RemoveMixLayerAsync(Guid layerId)
     {
         await _modOperationLock.WaitAsync();
         try
         {
             var profile = _selectedGameProfile.Value;
             if (profile is null)
-                return;
+                return false;
 
             int layerIndex = _mixState.Layers.FindIndex(layer => layer.Id == layerId);
             if (!SelectionMixEngine.RemoveLayerAt(_mixState.Layers, layerIndex))
-                return;
+                return false;
 
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, eval);
         }
         finally
         {
@@ -1051,19 +1051,19 @@ public sealed class AppRuntimeContext
         }
     }
 
-    public async Task ClearMixAndDisableAllAsync()
+    public async Task<bool> ClearMixAndDisableAllAsync()
     {
         await _modOperationLock.WaitAsync();
         try
         {
             var profile = _selectedGameProfile.Value;
             if (profile is null)
-                return;
+                return false;
 
             _mixState.Layers.Clear();
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, eval);
         }
         finally
         {
@@ -1412,13 +1412,14 @@ public sealed class AppRuntimeContext
             profile.Settings.DisabledFolderPrefix);
     }
 
-    private async Task ApplyExpectedModsToDiskAsync(
+    private async Task<bool> ApplyExpectedModsToDiskAsync(
         GameProfile profile,
         SelectionMixEvaluationResult eval)
     {
         var settings = profile.Settings;
         string prefix = settings.DisabledFolderPrefix;
         var parsedMods = _parsedMods.Value;
+        bool disabledAnyMod = false;
 
         await ExecuteFileOperationAsync(() =>
         {
@@ -1428,6 +1429,7 @@ public sealed class AppRuntimeContext
                 if (!eval.ExpectedEnabledMods.Contains(norm))
                 {
                     ModActivation.SetModEnabled(mod, settings, enabled: false);
+                    disabledAnyMod |= mod.IsDisabled;
                 }
             }
 
@@ -1446,6 +1448,7 @@ public sealed class AppRuntimeContext
         SaveMixState(settings.ProfileId, eval.ExpectedEnabledMods);
         _mixSnapshot.OnNext(eval.Snapshot);
         _modStatesChanged.OnNext(Unit.Default);
+        return disabledAnyMod;
     }
 
     private void SaveMixState(string profileId, IEnumerable<string> expectedEnabledMods)

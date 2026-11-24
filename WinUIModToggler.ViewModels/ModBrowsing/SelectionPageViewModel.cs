@@ -226,11 +226,11 @@ public sealed partial class SelectionPageViewModel : ObservableObject
         NotifyModCountProperties();
     }
 
-    private async Task RefreshSelectionAfterLayerChangeAsync()
+    private async Task RefreshSelectionAfterLayerChangeAsync(bool disabledAnyMod)
     {
+        bool scrollResetRequested = disabledAnyMod || _pendingScrollReset is not null;
         CancelPendingScrollReset();
-        if (BeforeRemovingMods is { } beforeRemoving &&
-            Mods.Cast<ModCardViewModel>().Any(static card => card.Model.Mod.IsDisabled))
+        if (scrollResetRequested && BeforeRemovingMods is { } beforeRemoving)
         {
             using var pending = new CancellationTokenSource();
             _pendingScrollReset = pending;
@@ -284,20 +284,20 @@ public sealed partial class SelectionPageViewModel : ObservableObject
 
     public async Task ApplyPresetAsync(string presetId, PresetMixMode mode)
     {
-        await _runtime.ApplyPresetToMixAsync(presetId, mode);
-        await RefreshSelectionAfterLayerChangeAsync();
+        bool disabledAnyMod = await _runtime.ApplyPresetToMixAsync(presetId, mode);
+        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
     }
 
     public async Task RemoveMixLayerAsync(Guid layerId)
     {
-        await _runtime.RemoveMixLayerAsync(layerId);
-        await RefreshSelectionAfterLayerChangeAsync();
+        bool disabledAnyMod = await _runtime.RemoveMixLayerAsync(layerId);
+        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
     }
 
     public async Task ClearMixAndDisableAllAsync()
     {
-        await _runtime.ClearMixAndDisableAllAsync();
-        await RefreshSelectionAfterLayerChangeAsync();
+        bool disabledAnyMod = await _runtime.ClearMixAndDisableAllAsync();
+        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
     }
 
     partial void OnPresetSearchTextChanged(string value)
