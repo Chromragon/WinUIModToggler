@@ -16,7 +16,7 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 internal sealed class ModGridNarrowingTransition(
     ItemsRepeater repeater, ScrollView scrollView, Canvas overlay,
     ModCardExitOverlay cardExits, ModCardTransitionProvider transitionProvider, string traceTag,
-    bool repositionRetainedCards = false)
+    bool animateRetainedCardsSeparately = false)
 {
     private const double PositionTolerance = 0.5;
     private const long LayoutTimeoutMs = 250;
@@ -221,11 +221,11 @@ internal sealed class ModGridNarrowingTransition(
     {
         if (_heldModsDuringShrink is not null)
         {
-            AnimateViewportMoves(source, cards, viewport);
+            AnimateViewportChange(source, cards, viewport);
             return;
         }
 
-        var heldCards = repositionRetainedCards
+        var heldCards = animateRetainedCardsSeparately
             ? _previousCards.Where(entry => source.IndexOf(entry.Mod) >= 0)
             : cards.Where(entry => Array.Exists(_previousCards, previous =>
                 ReferenceEquals(previous.Mod, entry.Mod) && IsSamePosition(previous.Bounds, entry.Bounds)));
@@ -237,7 +237,7 @@ internal sealed class ModGridNarrowingTransition(
             .ToArray();
         if (departures.Length == 0)
         {
-            AnimateViewportMoves(source, cards, viewport);
+            AnimateViewportChange(source, cards, viewport);
             return;
         }
 
@@ -277,11 +277,12 @@ internal sealed class ModGridNarrowingTransition(
         CompositionTarget.Rendering += OnRendering;
     }
 
-    private void AnimateViewportMoves(ItemsSourceView source, VisibleCard[] cards, Rect viewport)
+    private void AnimateViewportChange(ItemsSourceView source, VisibleCard[] cards, Rect viewport)
     {
         var anchoredMods = new HashSet<ModCardViewModel>();
         var arrivals = new List<(ModCard Card, bool FromAbove, Rect Slot)>();
         var repositions = new List<(ModCard Card, Vector2 Offset)>();
+        var additions = new List<ModCard>();
         foreach (var entry in cards)
         {
             var previous = Array.Find(_previousCards, card => ReferenceEquals(card.Mod, entry.Mod));
@@ -298,7 +299,7 @@ internal sealed class ModGridNarrowingTransition(
                         continue;
                     }
 
-                    if (repositionRetainedCards)
+                    if (animateRetainedCardsSeparately)
                     {
                         repositions.Add((entry.Card,
                             new Vector2((float)(previous.Bounds.X - entry.Bounds.X), (float)verticalDelta)));
@@ -312,14 +313,20 @@ internal sealed class ModGridNarrowingTransition(
             }
             else
             {
-                fromAbove = !_previousIndices!.TryGetValue(entry.Mod, out int oldIndex) ||
-                    oldIndex < _previousCards[0].Index;
+                bool wasInSource = _previousIndices!.TryGetValue(entry.Mod, out int oldIndex);
+                if (!wasInSource && animateRetainedCardsSeparately)
+                {
+                    additions.Add(entry.Card);
+                    continue;
+                }
+
+                fromAbove = !wasInSource || oldIndex < _previousCards[0].Index;
             }
 
             arrivals.Add((entry.Card, fromAbove, entry.Bounds));
         }
 
-        var exits = repositionRetainedCards ? GetRetainedExits(source, cards, viewport) : [];
+        var exits = animateRetainedCardsSeparately ? GetRetainedExits(source, cards, viewport) : [];
         foreach (var copy in overlay.Children.OfType<ModCard>().ToArray())
         {
             if (!exits.ContainsKey(copy))
@@ -327,12 +334,13 @@ internal sealed class ModGridNarrowingTransition(
         }
 
         Debug.WriteLine($"[{traceTag}] Movement started. Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, " +
-            $"arriving={arrivals.Count}, repositioning={repositions.Count}, exiting={exits.Count}, anchored={anchoredMods.Count}.");
+            $"arriving={arrivals.Count}, repositioning={repositions.Count}, exiting={exits.Count}, " +
+            $"growing={additions.Count}, anchored={anchoredMods.Count}.");
 
-        // Apply the starting offsets before revealing the live grid.
+        // Apply the starting offsets and scales before revealing the live grid.
         // ScrollView animates the repeater itself, so use the sibling overlay to get the compositor.
         var compositor = ElementCompositionPreview.GetElementVisual(overlay).Compositor;
-        transitionProvider.AnimateViewportMoves(repeater, compositor, arrivals, repositions, exits, viewport);
+        transitionProvider.AnimateViewportChange(repeater, compositor, arrivals, repositions, exits, additions, viewport);
         TraceAnimationStart(cards, arrivals, anchoredMods);
         RestoreRepeater();
     }

@@ -51,7 +51,7 @@ public sealed partial class SelectionPage : Page
             exitOverlay: _cardExits, scrollView: ModsScrollView, raiseArrivalsFromAbove: true);
         _narrowingTransition = new ModGridNarrowingTransition(
             ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider,
-            "SelectionNarrowing", repositionRetainedCards: true);
+            "SelectionNarrowing", animateRetainedCardsSeparately: true);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;

@@ -54,15 +54,17 @@ internal sealed partial class ModCardTransitionProvider(
     internal static void ShrinkViewportCopy(ModCard card) =>
         StartScale(card, removing: true, delay: TimeSpan.Zero);
 
-    internal void AnimateViewportMoves(
+    internal void AnimateViewportChange(
         ItemsRepeater repeater,
         Compositor compositor,
         IReadOnlyList<(ModCard Card, bool FromAbove, Rect Slot)> arrivals,
         IReadOnlyList<(ModCard Card, Vector2 Offset)> repositions,
         IReadOnlyDictionary<ModCard, Vector2> exits,
+        IReadOnlyList<ModCard> additions,
         Rect viewport)
     {
-        if (arrivals.Count == 0 && repositions.Count == 0 && exits.Count == 0)
+        bool hasMovement = arrivals.Count > 0 || repositions.Count > 0 || exits.Count > 0;
+        if (!hasMovement && additions.Count == 0)
             return;
 
         var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation)) { Repeater = repeater };
@@ -78,6 +80,11 @@ internal sealed partial class ModCardTransitionProvider(
             StartTranslation(batch, copy, Vector2.Zero, TimeSpan.Zero, movementDuration, finalOffset: offset);
 
         StartViewportEntrances(batch, arrivals, viewport, TimeSpan.Zero);
+
+        var growInDelay = hasMovement ? movementDuration : TimeSpan.Zero;
+        foreach (var card in additions)
+            StartScale(batch, card, removing: false, delay: growInDelay);
+
         batch.Composition.End();
     }
 
