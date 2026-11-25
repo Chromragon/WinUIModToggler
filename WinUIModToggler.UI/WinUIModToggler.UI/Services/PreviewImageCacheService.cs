@@ -1,10 +1,14 @@
-﻿using Microsoft.UI.Xaml.Media.Imaging;
+﻿using CommunityToolkit.WinUI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Utilities;
@@ -13,8 +17,11 @@ namespace WinUIModToggler.UI.Services;
 
 public sealed class PreviewImageCacheService
 {
+    private const int ProfileWarmupCardCount = 24;
     private readonly AppRuntimeContext _runtime;
     private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<bool> Load)> _cache = [];
+    private int _activeLoads;
+    private TaskCompletionSource? _loadsFinished;
 
     public PreviewImageCacheService(AppRuntimeContext runtime)
     {
@@ -33,6 +40,83 @@ public sealed class PreviewImageCacheService
         return entry is { } preview && await preview.Load ? preview.Image : null;
     }
 
+    internal Task WarmProfilePreviewsAsync(
+        DispatcherQueue dispatcher, GameProfile profile, IReadOnlyList<ParsedMod> mods, CancellationToken cancellationToken)
+    {
+        if (!ReferenceEquals(_runtime.CurrentGameProfile, profile) || cancellationToken.IsCancellationRequested)
+            return Task.CompletedTask;
+
+        var folders = mods.Take(ProfileWarmupCardCount).Select(mod => mod.FolderPath).ToArray();
+        var (width, height) = CardThemeLayoutHelper.ResolveFlipViewDimensions(_runtime.GetCurrentCardTheme());
+
+        // Directory enumeration runs off the UI thread. Bitmap creation and cache access stay on it.
+        return Task.Run(async () =>
+        {
+            foreach (string folder in folders)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(_runtime.CurrentGameProfile, profile))
+                    return;
+
+                string? path;
+                try
+                {
+                    path = ModPreviewImages.FindPreviewImages(folder).FirstOrDefault();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Debug.WriteLine($"Couldn't find previews in '{folder}': {ex.Message}");
+                    continue;
+                }
+
+                if (path is not null && !await WarmPreviewWhenIdleAsync(
+                    dispatcher, profile, path, width, height, cancellationToken))
+                {
+                    return;
+                }
+            }
+        }, cancellationToken);
+    }
+
+    private async Task<bool> WarmPreviewWhenIdleAsync(
+        DispatcherQueue dispatcher, GameProfile profile, string path, double width, double height,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var (work, started) = await dispatcher.EnqueueAsync<(Task? Work, bool Started)>(() =>
+            {
+                if (cancellationToken.IsCancellationRequested || !ReferenceEquals(_runtime.CurrentGameProfile, profile))
+                    return (null, false);
+
+                // Let requests from realized cards finish before opening another speculative bitmap.
+                if (_activeLoads > 0)
+                    return ((_loadsFinished ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task, false);
+
+                return (WarmPreviewAsync(path, width, height), true);
+            }, DispatcherQueuePriority.Low).WaitAsync(cancellationToken);
+
+            if (work is null)
+                return false;
+
+            await work.WaitAsync(cancellationToken);
+            if (started)
+                return true;
+        }
+    }
+
+    private async Task WarmPreviewAsync(string path, double width, double height)
+    {
+        var key = CreateKey(path, width, height);
+        if (_cache.ContainsKey(key))
+            return;
+
+        var entry = GetOrCreateEntry(path, key);
+        // A folder can move between discovery and decode. Let a later card retry its current path.
+        if (!await entry.Load && _cache.TryGetValue(key, out var current) && ReferenceEquals(current.Image, entry.Image))
+            _cache.Remove(key);
+    }
+
     private (BitmapImage Image, Task<bool> Load)? GetEntry(
         string? imagePath,
         double? viewportWidth,
@@ -41,14 +125,21 @@ public sealed class PreviewImageCacheService
         if (string.IsNullOrWhiteSpace(imagePath))
             return null;
 
-        var (targetWidth, targetHeight) = ResolveTargetDimensions(viewportWidth, viewportHeight);
-        string normalizedPath = NormalizeKey(imagePath);
-        var key = new PreviewCacheKey(normalizedPath, targetWidth, targetHeight);
+        return GetOrCreateEntry(imagePath, CreateKey(imagePath, viewportWidth, viewportHeight));
+    }
 
+    private PreviewCacheKey CreateKey(string path, double? viewportWidth, double? viewportHeight)
+    {
+        var (width, height) = ResolveTargetDimensions(viewportWidth, viewportHeight);
+        return new PreviewCacheKey(NormalizeKey(path), width, height);
+    }
+
+    private (BitmapImage Image, Task<bool> Load) GetOrCreateEntry(string imagePath, PreviewCacheKey key)
+    {
         if (_cache.TryGetValue(key, out var entry))
             return entry;
 
-        var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, targetWidth, targetHeight);
+        var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, key.TargetWidth, key.TargetHeight);
         var image = new BitmapImage();
 
         if (decodeWidth is int width)
@@ -62,8 +153,9 @@ public sealed class PreviewImageCacheService
         return entry;
     }
 
-    private static async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath)
+    private async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath)
     {
+        _activeLoads++;
         try
         {
             // Open the image before yielding so a rename can complete while WinUI reads the original file.
@@ -76,6 +168,14 @@ public sealed class PreviewImageCacheService
         {
             Debug.WriteLine($"Couldn't decode preview '{imagePath}': {ex.Message}");
             return false;
+        }
+        finally
+        {
+            if (--_activeLoads == 0)
+            {
+                _loadsFinished?.TrySetResult();
+                _loadsFinished = null;
+            }
         }
     }
 

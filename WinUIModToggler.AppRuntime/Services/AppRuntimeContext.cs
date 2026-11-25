@@ -23,6 +23,7 @@ public sealed class AppRuntimeContext
 
     private readonly BehaviorSubject<bool> _isModifyingFiles = new(false);
     private readonly BehaviorSubject<GameProfile?> _selectedGameProfile = new(null);
+    private readonly BehaviorSubject<(GameProfile? Profile, IReadOnlyList<ParsedMod> Mods)> _profileSelectionMods = new((null, []));
     private readonly BehaviorSubject<List<GameProfile>> _gameProfiles = new([]);
     private readonly BehaviorSubject<List<CardTheme>> _cardThemes = new([]);
     private readonly IObservable<List<GameProfile>> _enabledGameProfiles;
@@ -44,6 +45,8 @@ public sealed class AppRuntimeContext
 
     public IObservable<GameProfile?> SelectedGameProfile => _selectedGameProfile;
     public GameProfile? CurrentGameProfile => _selectedGameProfile.Value;
+    public IObservable<(GameProfile? Profile, IReadOnlyList<ParsedMod> Mods)> ProfileSelectionMods =>
+        _profileSelectionMods.AsObservable();
     public IObservable<List<GameProfile>> GameProfiles => _gameProfiles;
     public IObservable<List<CardTheme>> CardThemes => _cardThemes;
     public IObservable<List<GameProfile>> EnabledGameProfiles =>
@@ -829,21 +832,23 @@ public sealed class AppRuntimeContext
     {
         _selectedGameProfile.OnNext(gameProfile);
         SetActiveWatcher(gameProfile);
-        ReloadMods(gameProfile);
+        var mods = ReloadMods(gameProfile);
+        _profileSelectionMods.OnNext((gameProfile, mods));
     }
 
     public void ClearSelectedGame()
     {
         _selectedGameProfile.OnNext(null);
         SetActiveWatcher(null);
-        ReloadMods(null);
+        var mods = ReloadMods(null);
+        _profileSelectionMods.OnNext((null, mods));
     }
 
     // ===========================================================================
     // 📂 MOD PROCESSING & DISK WATCHERS
     // ===========================================================================
 
-    private void ReloadMods(GameProfile? gameProfile)
+    private IReadOnlyList<ParsedMod> ReloadMods(GameProfile? gameProfile)
     {
         _modOperationLock.Wait();
         try
@@ -855,7 +860,7 @@ public sealed class AppRuntimeContext
                 _parsedMods.OnNext([]);
                 _unresolvedMods.OnNext([]);
                 _mixSnapshot.OnNext(SelectionMixSnapshot.Empty);
-                return;
+                return [];
             }
 
             var result = ModScanner.ScanMods(gameProfile);
@@ -870,6 +875,7 @@ public sealed class AppRuntimeContext
             _parsedMods.OnNext(result.ParsedMods);
             _unresolvedMods.OnNext(result.UnresolvedMods);
             _mixSnapshot.OnNext(eval.Snapshot);
+            return result.ParsedMods;
         }
         finally
         {

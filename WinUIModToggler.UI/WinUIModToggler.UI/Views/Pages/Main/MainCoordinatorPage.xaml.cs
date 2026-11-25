@@ -1,12 +1,19 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Reactive;
+using System.Reactive.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
@@ -34,6 +41,7 @@ public sealed partial class MainCoordinatorPage : Page
         [AppRoute.SettingsCoordinator] = AppRoute.GameProfiles
     };
     private IDisposable? _navigationSubscription;
+    private IDisposable? _previewWarmupSubscription;
 
     public MainCoordinatorPage()
     {
@@ -85,12 +93,56 @@ public sealed partial class MainCoordinatorPage : Page
         SyncNavigationSelection(initialRoute);
 
         SubscribeToNavigation();
+        SubscribeToPreviewWarmup();
+    }
+
+    private void SubscribeToPreviewWarmup()
+    {
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        var cache = App.Services.GetRequiredService<PreviewImageCacheService>();
+        var nextRender = Observable.FromEventPattern<EventHandler<object>, object>(
+                handler => CompositionTarget.Rendering += handler,
+                handler => CompositionTarget.Rendering -= handler)
+            .Take(1);
+
+        _previewWarmupSubscription = runtime.ProfileSelectionMods
+            .ObserveOnWinUI()
+            .Where(selection => ReferenceEquals(selection.Profile, runtime.CurrentGameProfile))
+            .Select(selection =>
+            {
+                if (selection.Profile is not { } profile || selection.Mods.Count == 0)
+                    return Observable.Empty<Unit>();
+
+                return nextRender.SelectMany(_ => Observable.FromAsync(cancellationToken =>
+                    WarmPreviewCacheAsync(cache, profile, selection.Mods, cancellationToken)));
+            })
+            .Switch()
+            .Subscribe();
+    }
+
+    private async Task WarmPreviewCacheAsync(
+        PreviewImageCacheService cache, GameProfile profile, IReadOnlyList<ParsedMod> mods, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await cache.WarmProfilePreviewsAsync(DispatcherQueue, profile, mods, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Couldn't warm previews: {ex.Message}");
+        }
     }
 
     private void MainCoordinatorPage_Unloaded(
         object sender,
         RoutedEventArgs e)
     {
+        _previewWarmupSubscription?.Dispose();
+        _previewWarmupSubscription = null;
+
         _navigationSubscription?.Dispose();
         _navigationSubscription = null;
     }
