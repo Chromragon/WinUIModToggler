@@ -8,8 +8,6 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.System;
 using WinUIModToggler.AppRuntime.Models;
@@ -39,6 +37,7 @@ public sealed partial class SelectionPage : Page
 
     private CompositeDisposable? _disposables;
     private readonly ModCardExitOverlay _cardExits;
+    private readonly ModGridNarrowingTransition _narrowingTransition;
 
     public SelectionPageViewModel ViewModel { get; }
 
@@ -48,7 +47,11 @@ public sealed partial class SelectionPage : Page
         InitializeComponent();
 
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
-        var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits, scrollView: ModsScrollView);
+        var transitionProvider = new ModCardTransitionProvider(
+            exitOverlay: _cardExits, scrollView: ModsScrollView, raiseArrivalsFromAbove: true);
+        _narrowingTransition = new ModGridNarrowingTransition(
+            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider,
+            "SelectionNarrowing", repositionRetainedCards: true);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -84,10 +87,8 @@ public sealed partial class SelectionPage : Page
             .Subscribe(ApplyCardThemeToLayout)
             .DisposeWith(_disposables);
 
-        ViewModel.BeforeRemovingMods = ScrollToTopBeforeRemovingModsAsync;
-
         ViewModel.ModsFilterRefreshing
-            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
+            .Subscribe(HandleModsFilterRefreshing)
             .DisposeWith(_disposables);
 
         ViewModel.ContentRefreshed
@@ -100,9 +101,7 @@ public sealed partial class SelectionPage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.BeforeRemovingMods == ScrollToTopBeforeRemovingModsAsync)
-            ViewModel.BeforeRemovingMods = null;
-
+        _narrowingTransition.Cancel("page unloaded");
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
@@ -217,14 +216,22 @@ public sealed partial class SelectionPage : Page
         }
     }
 
-    private Task ScrollToTopBeforeRemovingModsAsync(CancellationToken cancellationToken)
+    private void HandleModsFilterRefreshing(bool animateNarrowing)
     {
-        ResetKeyboardScrollState();
-        return ModGridScrolling.ScrollToTopAsync(ModsScrollView, ModsRepeater, cancellationToken);
+        if (animateNarrowing && ModsScrollView.VerticalOffset > 0.5)
+        {
+            ResetKeyboardScrollState();
+            if (_narrowingTransition.TryBegin())
+                return;
+        }
+
+        _narrowingTransition.Cancel("superseded by selection update");
+        _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
     }
 
     private void ResetModsScrollPosition()
     {
+        _narrowingTransition.Cancel("Selection content refreshed");
         ResetKeyboardScrollState();
         ModsScrollView.ScrollTo(
             horizontalOffset: 0,

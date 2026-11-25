@@ -219,10 +219,10 @@ public sealed partial class ModCard : UserControl
         return copy;
     }
 
-    internal void LowerDuringTransition()
+    internal void SetTransitionZIndex(int zIndex)
     {
         _zIndexBeforeTransition ??= Canvas.GetZIndex(this);
-        Canvas.SetZIndex(this, -1);
+        Canvas.SetZIndex(this, zIndex);
     }
 
     internal void RestoreTransitionZIndex()

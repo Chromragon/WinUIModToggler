@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
 using Windows.Foundation;
 using WinUIModToggler.ViewModels.Mods;
 
@@ -14,7 +15,8 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 
 internal sealed class ModGridNarrowingTransition(
     ItemsRepeater repeater, ScrollView scrollView, Canvas overlay,
-    ModCardExitOverlay cardExits, ModCardTransitionProvider transitionProvider)
+    ModCardExitOverlay cardExits, ModCardTransitionProvider transitionProvider, string traceTag,
+    bool repositionRetainedCards = false)
 {
     private const double PositionTolerance = 0.5;
     private const long LayoutTimeoutMs = 250;
@@ -31,7 +33,7 @@ internal sealed class ModGridNarrowingTransition(
     private long _layoutDeadline;
     private double _originalOpacity;
     private CompositionScopedBatch? _shrinkBatch;
-    private HashSet<ModCardViewModel>? _anchorsDuringShrink;
+    private HashSet<ModCardViewModel>? _heldModsDuringShrink;
 
     private HashSet<int> _capturedRealizedIndices = [];
     private string? _lastLayoutTrace;
@@ -42,12 +44,12 @@ internal sealed class ModGridNarrowingTransition(
     public bool TryBegin()
     {
         StopAnimationTrace();
-        if (_anchorsDuringShrink is not null)
+        if (_heldModsDuringShrink is not null)
             Cancel("superseded during the viewport transition");
 
         if (_previousIndices is not null)
         {
-            Debug.WriteLine("[BrowseNarrowing] Applying another narrowing while waiting for layout.");
+            Debug.WriteLine($"[{traceTag}] Applying another narrowing while waiting for layout.");
             // Consecutive narrowings can still use the viewport the user last saw.
             StartLayoutWait();
             return true;
@@ -56,7 +58,7 @@ internal sealed class ModGridNarrowingTransition(
         if (!repeater.IsLoaded || repeater.ItemsSourceView is not { } source ||
             GetViewport() is not { Width: > 0, Height: > 0 } viewport)
         {
-            Debug.WriteLine("[BrowseNarrowing] Skipped capture because the viewport or item source was unavailable.");
+            Debug.WriteLine($"[{traceTag}] Skipped capture because the viewport or item source was unavailable.");
             return false;
         }
 
@@ -64,7 +66,7 @@ internal sealed class ModGridNarrowingTransition(
         TraceCapture(source, visibleCards);
         if (visibleCards.Length == 0)
         {
-            Debug.WriteLine($"[BrowseNarrowing] Skipped capture with no visible cards. Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, items={source.Count}.");
+            Debug.WriteLine($"[{traceTag}] Skipped capture with no visible cards. Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, items={source.Count}.");
             return false;
         }
 
@@ -116,7 +118,7 @@ internal sealed class ModGridNarrowingTransition(
         {
             overlay.Opacity = 0;
             repeater.Opacity = _originalOpacity;
-            Debug.WriteLine($"[BrowseNarrowing] Showing the live grid for {AnimationDelayMs} ms before animation.");
+            Debug.WriteLine($"[{traceTag}] Showing the live grid for {AnimationDelayMs} ms before animation.");
         }
 #endif
         _layoutDeadline = now + LayoutTimeoutMs;
@@ -128,7 +130,7 @@ internal sealed class ModGridNarrowingTransition(
         if (_previousIndices is null)
             return;
 
-        Debug.WriteLine($"[BrowseNarrowing] Canceled viewport transition ({reason}). Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}.");
+        Debug.WriteLine($"[{traceTag}] Canceled viewport transition ({reason}). Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}.");
         overlay.Children.Clear();
         RestoreRepeater();
     }
@@ -140,7 +142,7 @@ internal sealed class ModGridNarrowingTransition(
             shrinkBatch.Completed -= OnShrinkCompleted;
 
         _shrinkBatch = null;
-        _anchorsDuringShrink = null;
+        _heldModsDuringShrink = null;
 #if DEBUG
         _animationNotBefore = 0;
         overlay.Opacity = _originalOverlayOpacity;
@@ -186,14 +188,14 @@ internal sealed class ModGridNarrowingTransition(
         var viewport = GetViewport();
         if (source.Count == 0)
         {
-            AdvanceViewportTransition([], viewport);
+            AdvanceViewportTransition(source, [], viewport);
             return;
         }
 
         double offset = scrollView.VerticalOffset;
         double scrollLimit = scrollView.ScrollableHeight;
         var cards = GetVisibleCards(source, viewport, out bool mismatchedSlots);
-        bool waitingForArrivals = _anchorsDuringShrink is not null;
+        bool waitingForArrivals = _heldModsDuringShrink is not null;
         TraceLayout(waitingForArrivals ? "Waiting for arrivals" : "Waiting for shrink-out",
             source, cards, suppressDuplicates: true);
         if (offset > scrollLimit + PositionTolerance || cards.Length == 0 ||
@@ -212,30 +214,30 @@ internal sealed class ModGridNarrowingTransition(
             return;
         }
 
-        AdvanceViewportTransition(cards, viewport);
+        AdvanceViewportTransition(source, cards, viewport);
     }
 
-    private void AdvanceViewportTransition(VisibleCard[] cards, Rect viewport)
+    private void AdvanceViewportTransition(ItemsSourceView source, VisibleCard[] cards, Rect viewport)
     {
-        if (_anchorsDuringShrink is not null)
+        if (_heldModsDuringShrink is not null)
         {
-            AnimateArrivals(cards, viewport);
+            AnimateViewportMoves(source, cards, viewport);
             return;
         }
 
-        var anchors = cards
-            .Where(entry => Array.Exists(_previousCards, previous =>
-                ReferenceEquals(previous.Mod, entry.Mod) && IsSamePosition(previous.Bounds, entry.Bounds)))
-            .Select(entry => entry.Mod)
-            .ToHashSet();
-        _anchorsDuringShrink = anchors;
+        var heldCards = repositionRetainedCards
+            ? _previousCards.Where(entry => source.IndexOf(entry.Mod) >= 0)
+            : cards.Where(entry => Array.Exists(_previousCards, previous =>
+                ReferenceEquals(previous.Mod, entry.Mod) && IsSamePosition(previous.Bounds, entry.Bounds)));
+        var heldMods = heldCards.Select(entry => entry.Mod).ToHashSet();
+        _heldModsDuringShrink = heldMods;
 
         var departures = overlay.Children.OfType<ModCard>()
-            .Where(copy => copy.DataContext is not ModCardViewModel mod || !anchors.Contains(mod))
+            .Where(copy => copy.DataContext is not ModCardViewModel mod || !heldMods.Contains(mod))
             .ToArray();
         if (departures.Length == 0)
         {
-            AnimateArrivals(cards, viewport);
+            AnimateViewportMoves(source, cards, viewport);
             return;
         }
 
@@ -253,7 +255,7 @@ internal sealed class ModGridNarrowingTransition(
         foreach (var copy in departures)
             ModCardTransitionProvider.ShrinkViewportCopy(copy);
 
-        Debug.WriteLine($"[BrowseNarrowing] Shrink-out started. Departing={departures.Length}, anchors={anchors.Count}.");
+        Debug.WriteLine($"[{traceTag}] Shrink-out started. Departing={departures.Length}, held={heldMods.Count}.");
         batch.End();
     }
 
@@ -266,7 +268,7 @@ internal sealed class ModGridNarrowingTransition(
         _shrinkBatch = null;
         foreach (var copy in overlay.Children.OfType<ModCard>().ToArray())
         {
-            if (copy.DataContext is not ModCardViewModel mod || !_anchorsDuringShrink!.Contains(mod))
+            if (copy.DataContext is not ModCardViewModel mod || !_heldModsDuringShrink!.Contains(mod))
                 overlay.Children.Remove(copy);
         }
 
@@ -275,10 +277,11 @@ internal sealed class ModGridNarrowingTransition(
         CompositionTarget.Rendering += OnRendering;
     }
 
-    private void AnimateArrivals(VisibleCard[] cards, Rect viewport)
+    private void AnimateViewportMoves(ItemsSourceView source, VisibleCard[] cards, Rect viewport)
     {
         var anchoredMods = new HashSet<ModCardViewModel>();
         var arrivals = new List<(ModCard Card, bool FromAbove, Rect Slot)>();
+        var repositions = new List<(ModCard Card, Vector2 Offset)>();
         foreach (var entry in cards)
         {
             var previous = Array.Find(_previousCards, card => ReferenceEquals(card.Mod, entry.Mod));
@@ -287,10 +290,20 @@ internal sealed class ModGridNarrowingTransition(
             {
                 double verticalDelta = previous.Bounds.Y - entry.Bounds.Y;
                 bool sameRow = Math.Abs(verticalDelta) <= PositionTolerance;
-                if (_anchorsDuringShrink!.Contains(entry.Mod) && IsSamePosition(previous.Bounds, entry.Bounds))
+                if (_heldModsDuringShrink!.Contains(entry.Mod))
                 {
-                    anchoredMods.Add(entry.Mod);
-                    continue;
+                    if (IsSamePosition(previous.Bounds, entry.Bounds))
+                    {
+                        anchoredMods.Add(entry.Mod);
+                        continue;
+                    }
+
+                    if (repositionRetainedCards)
+                    {
+                        repositions.Add((entry.Card,
+                            new Vector2((float)(previous.Bounds.X - entry.Bounds.X), (float)verticalDelta)));
+                        continue;
+                    }
                 }
 
                 fromAbove = sameRow
@@ -306,13 +319,51 @@ internal sealed class ModGridNarrowingTransition(
             arrivals.Add((entry.Card, fromAbove, entry.Bounds));
         }
 
-        Debug.WriteLine($"[BrowseNarrowing] Slide-in started. Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, arriving={arrivals.Count}, anchored={anchoredMods.Count}.");
+        var exits = repositionRetainedCards ? GetRetainedExits(source, cards, viewport) : [];
+        foreach (var copy in overlay.Children.OfType<ModCard>().ToArray())
+        {
+            if (!exits.ContainsKey(copy))
+                overlay.Children.Remove(copy);
+        }
 
-        // Put every current arrival outside the viewport before revealing the live grid.
-        transitionProvider.AnimateViewportArrivals(repeater, arrivals, viewport);
+        Debug.WriteLine($"[{traceTag}] Movement started. Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, " +
+            $"arriving={arrivals.Count}, repositioning={repositions.Count}, exiting={exits.Count}, anchored={anchoredMods.Count}.");
+
+        // Apply the starting offsets before revealing the live grid.
+        // ScrollView animates the repeater itself, so use the sibling overlay to get the compositor.
+        var compositor = ElementCompositionPreview.GetElementVisual(overlay).Compositor;
+        transitionProvider.AnimateViewportMoves(repeater, compositor, arrivals, repositions, exits, viewport);
         TraceAnimationStart(cards, arrivals, anchoredMods);
-        overlay.Children.Clear();
         RestoreRepeater();
+    }
+
+    private Dictionary<ModCard, Vector2> GetRetainedExits(ItemsSourceView source, VisibleCard[] cards, Rect viewport)
+    {
+        var exits = new Dictionary<ModCard, Vector2>();
+        if (cards.Length == 0 || repeater.Layout is not UniformGridLayout layout)
+            return exits;
+
+        int firstVisible = cards[0].Index;
+        int lastVisible = cards[^1].Index;
+        var groups = overlay.Children.OfType<ModCard>()
+            .Select(copy => (Card: copy, Index: source.IndexOf(copy.DataContext),
+                Previous: Array.Find(_previousCards, entry => ReferenceEquals(entry.Mod, copy.DataContext))))
+            .Where(exit => exit.Previous is not null && exit.Index >= 0 &&
+                (exit.Index < firstVisible || exit.Index > lastVisible))
+            .GroupBy(exit => exit.Index > lastVisible);
+
+        foreach (var group in groups)
+        {
+            double travel = ModCardTransitionProvider.GetViewportExitTravel(
+                group.Select(exit => exit.Previous!.Bounds), viewport, layout.MinRowSpacing, group.Key);
+            if (travel != 0)
+            {
+                foreach (var exit in group)
+                    exits.Add(exit.Card, new Vector2(0, (float)travel));
+            }
+        }
+
+        return exits;
     }
 
     private static bool IsSamePosition(Rect first, Rect second) =>
@@ -327,7 +378,7 @@ internal sealed class ModGridNarrowingTransition(
         var previous = _lastFrame;
         double offset = scrollView.VerticalOffset;
         double limit = scrollView.ScrollableHeight;
-        Debug.WriteLine($"[BrowseNarrowing] Timeout after {LayoutTimeoutMs} ms. " +
+        Debug.WriteLine($"[{traceTag}] Timeout after {LayoutTimeoutMs} ms. " +
             $"Offset={offset:F3}/{limit:F3}, items={source.Count}, visible={cards.Length}, " +
             $"previous offset={previous?.Offset:F3}/{previous?.ScrollLimit:F3}, previous visible={previous?.Cards.Length}, " +
             $"matching viewport={previous?.Viewport.Equals(viewport)}, matching cards={previous?.Cards.SequenceEqual(cards)}.");
@@ -373,7 +424,7 @@ internal sealed class ModGridNarrowingTransition(
             return;
 
         _lastLayoutTrace = snapshot;
-        Debug.WriteLine($"[BrowseNarrowing] {phase}. {snapshot}.");
+        Debug.WriteLine($"[{traceTag}] {phase}. {snapshot}.");
     }
 
     [Conditional("DEBUG")]
@@ -390,7 +441,7 @@ internal sealed class ModGridNarrowingTransition(
                 : "new match";
             return $"{FormatSlot(index, entry.Slot)} ({(entry.FromAbove ? "top" : "bottom")}, {origin})";
         });
-        Debug.WriteLine($"[BrowseNarrowing] Handoff. Arrivals=[{string.Join("; ", plannedArrivals)}], " +
+        Debug.WriteLine($"[{traceTag}] Handoff. Arrivals=[{string.Join("; ", plannedArrivals)}], " +
             $"anchors=[{string.Join(", ", cards.Where(entry => anchoredMods.Contains(entry.Mod)).Select(entry => entry.Index))}].");
 
         _animationTraceCards = cards.ToDictionary(entry => entry.Card, entry => entry.Card.RecycleGeneration);
@@ -414,7 +465,7 @@ internal sealed class ModGridNarrowingTransition(
         string slots = string.Join(", ", unscheduled);
         if (slots.Length > 0 && slots != _lastUnscheduledCards)
         {
-            Debug.WriteLine($"[BrowseNarrowing] Unscheduled visible cards {Environment.TickCount64 - _animationTraceStart} ms into animation. " +
+            Debug.WriteLine($"[{traceTag}] Unscheduled visible cards {Environment.TickCount64 - _animationTraceStart} ms into animation. " +
                 $"Offset={scrollView.VerticalOffset:F3}/{scrollView.ScrollableHeight:F3}, slots=[{slots}].");
         }
         _lastUnscheduledCards = slots;

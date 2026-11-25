@@ -95,7 +95,6 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private List<ModCardViewModel> _allMods = [];
     private GameProfile? _currentProfile;
     private List<SelectionPresetItemViewModel> _allPresets = [];
-    private CancellationTokenSource? _pendingScrollReset;
 
     public AdvancedCollectionView Mods { get; }
     public ObservableCollection<SelectionPresetItemViewModel> Presets { get; } = [];
@@ -104,10 +103,8 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     private readonly Subject<Unit> _contentRefreshed = new();
     public IObservable<Unit> ContentRefreshed => _contentRefreshed.AsObservable();
 
-    private readonly Subject<Unit> _modsFilterRefreshing = new();
-    public IObservable<Unit> ModsFilterRefreshing => _modsFilterRefreshing.AsObservable();
-
-    public Func<CancellationToken, Task>? BeforeRemovingMods { get; set; }
+    private readonly Subject<bool> _modsFilterRefreshing = new();
+    public IObservable<bool> ModsFilterRefreshing => _modsFilterRefreshing.AsObservable();
 
     [ObservableProperty]
     public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
@@ -210,10 +207,10 @@ public sealed partial class SelectionPageViewModel : ObservableObject
         }
     }
 
-    public void RefreshSelectionSnapshot()
-    {
-        CancelPendingScrollReset();
+    public void RefreshSelectionSnapshot() => RefreshSelectionSnapshot(animateNarrowing: false);
 
+    private void RefreshSelectionSnapshot(bool animateNarrowing)
+    {
         var visibleCards = Mods.Cast<ModCardViewModel>().ToHashSet();
         foreach (var card in _allMods)
         {
@@ -221,50 +218,19 @@ public sealed partial class SelectionPageViewModel : ObservableObject
                 card.RefreshState();
         }
 
-        _modsFilterRefreshing.OnNext(Unit.Default);
+        _modsFilterRefreshing.OnNext(animateNarrowing);
         Mods.RefreshFilter();
         NotifyModCountProperties();
     }
 
-    private async Task RefreshSelectionAfterLayerChangeAsync(bool disabledAnyMod)
+    private void RefreshSelectionAfterLayerChange(bool disabledAnyMod)
     {
-        bool scrollResetRequested = disabledAnyMod || _pendingScrollReset is not null;
-        CancelPendingScrollReset();
-        if (scrollResetRequested && BeforeRemovingMods is { } beforeRemoving)
-        {
-            using var pending = new CancellationTokenSource();
-            _pendingScrollReset = pending;
-            try
-            {
-                await beforeRemoving(pending.Token);
-            }
-            catch (OperationCanceledException) when (pending.IsCancellationRequested)
-            {
-                return;
-            }
-            finally
-            {
-                if (ReferenceEquals(_pendingScrollReset, pending))
-                    _pendingScrollReset = null;
-            }
-
-            if (pending.IsCancellationRequested)
-                return;
-        }
-
-        RefreshSelectionSnapshot();
-    }
-
-    private void CancelPendingScrollReset()
-    {
-        var pending = _pendingScrollReset;
-        _pendingScrollReset = null;
-        pending?.Cancel();
+        bool animateNarrowing = disabledAnyMod || _allMods.Count(card => !card.Model.Mod.IsDisabled) < Mods.Count;
+        RefreshSelectionSnapshot(animateNarrowing);
     }
 
     private void RebuildModCards(IReadOnlyCollection<ParsedMod> mods, GameProfile profile)
     {
-        CancelPendingScrollReset();
         _allMods = _runtime.ResolveMods(mods, profile)
             .OrderBy(mod => mod.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
             .ThenBy(mod => mod.TargetDisplayName, StringComparer.OrdinalIgnoreCase)
@@ -285,19 +251,19 @@ public sealed partial class SelectionPageViewModel : ObservableObject
     public async Task ApplyPresetAsync(string presetId, PresetMixMode mode)
     {
         bool disabledAnyMod = await _runtime.ApplyPresetToMixAsync(presetId, mode);
-        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
+        RefreshSelectionAfterLayerChange(disabledAnyMod);
     }
 
     public async Task RemoveMixLayerAsync(Guid layerId)
     {
         bool disabledAnyMod = await _runtime.RemoveMixLayerAsync(layerId);
-        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
+        RefreshSelectionAfterLayerChange(disabledAnyMod);
     }
 
     public async Task ClearMixAndDisableAllAsync()
     {
         bool disabledAnyMod = await _runtime.ClearMixAndDisableAllAsync();
-        await RefreshSelectionAfterLayerChangeAsync(disabledAnyMod);
+        RefreshSelectionAfterLayerChange(disabledAnyMod);
     }
 
     partial void OnPresetSearchTextChanged(string value)
@@ -312,7 +278,6 @@ public sealed partial class SelectionPageViewModel : ObservableObject
 
     private void ClearSelection()
     {
-        CancelPendingScrollReset();
         _allMods = [];
         Mods.Source = _allMods;
         CurrentCardTheme = null!;

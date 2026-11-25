@@ -86,7 +86,7 @@ public sealed partial class BrowsePage : Page
         var transitionProvider = new ModCardTransitionProvider(
             animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
         _narrowingTransition = new ModGridNarrowingTransition(
-            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider);
+            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider, "BrowseNarrowing");
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;

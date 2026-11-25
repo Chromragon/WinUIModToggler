@@ -17,7 +17,8 @@ namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
 internal sealed partial class ModCardTransitionProvider(
     bool animateResetRemovals = false,
     ModCardExitOverlay? exitOverlay = null,
-    ScrollView? scrollView = null)
+    ScrollView? scrollView = null,
+    bool raiseArrivalsFromAbove = false)
     : ItemCollectionTransitionProvider
 {
     // Each phase waits for the preceding phase when both are present.
@@ -53,19 +54,29 @@ internal sealed partial class ModCardTransitionProvider(
     internal static void ShrinkViewportCopy(ModCard card) =>
         StartScale(card, removing: true, delay: TimeSpan.Zero);
 
-    internal void AnimateViewportArrivals(
+    internal void AnimateViewportMoves(
         ItemsRepeater repeater,
+        Compositor compositor,
         IReadOnlyList<(ModCard Card, bool FromAbove, Rect Slot)> arrivals,
+        IReadOnlyList<(ModCard Card, Vector2 Offset)> repositions,
+        IReadOnlyDictionary<ModCard, Vector2> exits,
         Rect viewport)
     {
-        if (arrivals.Count == 0)
+        if (arrivals.Count == 0 && repositions.Count == 0 && exits.Count == 0)
             return;
 
-        var compositor = ElementCompositionPreview.GetElementVisual(arrivals[0].Card).Compositor;
         var batch = new AnimationBatch(compositor.CreateScopedBatch(CompositionBatchTypes.Animation)) { Repeater = repeater };
         _activeBatch = batch;
         batch.Composition.Completed += OnBatchCompleted;
         WatchOverlaySource(batch, repeater);
+
+        var movementDuration = arrivals.Count > 0 ? ViewportEntranceDuration : RepositionDuration;
+        foreach (var (card, offset) in repositions)
+            StartTranslation(batch, card, offset, TimeSpan.Zero, movementDuration);
+
+        foreach (var (copy, offset) in exits)
+            StartTranslation(batch, copy, Vector2.Zero, TimeSpan.Zero, movementDuration, finalOffset: offset);
+
         StartViewportEntrances(batch, arrivals, viewport, TimeSpan.Zero);
         batch.Composition.End();
     }
@@ -320,7 +331,7 @@ internal sealed partial class ModCardTransitionProvider(
         }
     }
 
-    private static bool StartViewportEntrances(
+    private bool StartViewportEntrances(
         AnimationBatch batch,
         ItemsRepeater repeater,
         HashSet<ModCard> incomingCards,
@@ -351,7 +362,7 @@ internal sealed partial class ModCardTransitionProvider(
         return StartViewportEntrances(batch, arrivals, viewport, delay);
     }
 
-    private static bool StartViewportEntrances(
+    private bool StartViewportEntrances(
         AnimationBatch batch, IEnumerable<(ModCard Card, bool FromAbove, Rect Slot)> entries,
         Rect viewport, TimeSpan delay)
     {
@@ -364,9 +375,10 @@ internal sealed partial class ModCardTransitionProvider(
                 ? viewport.Top - arrivals.Max(arrival => arrival.Slot.Bottom) - ViewportEntranceGap
                 : viewport.Bottom - arrivals.Min(arrival => arrival.Slot.Top) + ViewportEntranceGap;
             var offset = new Vector2(0, (float)offsetY);
+            int zIndex = raiseArrivalsFromAbove && arrivals.Key ? 1 : -1;
             foreach (var (card, _, _) in arrivals)
             {
-                card.LowerDuringTransition();
+                card.SetTransitionZIndex(zIndex);
                 StartTranslation(batch, card, offset, delay, ViewportEntranceDuration);
             }
         }
@@ -597,7 +609,7 @@ internal sealed partial class ModCardTransitionProvider(
     private void FinishBatch(AnimationBatch batch, bool interrupted)
     {
         if (interrupted && batch.Transitions.Count == 0)
-            Debug.WriteLine($"[BrowseNarrowing] Animation interrupted. Collection changed={batch.ItemsChanged}.");
+            Debug.WriteLine($"[ModGridNarrowing] Animation interrupted. Collection changed={batch.ItemsChanged}.");
 
         _activeBatch = null;
         batch.Composition.Completed -= OnBatchCompleted;
