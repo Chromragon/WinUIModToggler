@@ -56,6 +56,11 @@ public sealed partial class ModCard : UserControl
     private ModCardViewModel? _subscribedVm;
     private bool _isVisualTreeBuilt;
     private ModCardViewModel? _previewOperationViewModel;
+    private IReadOnlyList<string>? _boundPreviewPaths;
+    private int _previewPresentationVersion;
+    private bool _keepPreviewPlaceholder;
+    private List<(Grid Grid, UIElement Layer, int Index)>? _raisedPreviewLayers;
+    private bool _isExitCopy;
     private bool _resetCollectionTransitionOnRebind;
     private int? _zIndexBeforeTransition;
 
@@ -147,6 +152,8 @@ public sealed partial class ModCard : UserControl
         if (IsLoaded)
             return;
 
+        ResetPreviewPresentation();
+
         if (_isLayoutHooked)
         {
             CardRoot.LayoutUpdated -= CardRoot_LayoutUpdated;
@@ -164,6 +171,7 @@ public sealed partial class ModCard : UserControl
 
     private void ModCard_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
+        ResetPreviewPresentation();
         if (_subscribedVm != null)
         {
             _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
@@ -212,7 +220,7 @@ public sealed partial class ModCard : UserControl
 
     internal static ModCard CreateExitCopy(ModCardViewModel mod, int previewIndex)
     {
-        var copy = new ModCard { DataContext = mod, IsTabStop = false };
+        var copy = new ModCard { _isExitCopy = true, DataContext = mod, IsTabStop = false };
         if (copy._flipView is { } flipView && flipView.SelectedIndex != previewIndex)
             flipView.SetImages(mod.PreviewImagePaths, previewIndex);
 
@@ -316,6 +324,7 @@ public sealed partial class ModCard : UserControl
         _stackShadows.Clear();
         _stackShadowLinks.Clear();
         _needsShadowBoundsSync = false;
+        ResetPreviewPresentation();
         _flipView = null;
         _flipViewDef = null;
         _prevButton = null;
@@ -602,7 +611,7 @@ public sealed partial class ModCard : UserControl
                 var (flipWidth, flipHeight) = CardThemeLayoutHelper.ResolveFlipViewDimensions(style);
                 var flipView = new CustomFlipView();
                 flipView.SetViewportSize(flipWidth, flipHeight);
-                flipView.SelectedIndexChanged += (s, e) => UpdatePreviewNavigationButtons();
+                flipView.SelectedIndexChanged += OnPreviewIndexChanged;
                 _flipView = flipView;
                 _flipViewDef = sys;
                 return flipView;
@@ -934,16 +943,25 @@ public sealed partial class ModCard : UserControl
 
     private void UpdateBindingValues(ModCardViewModel? vm, bool refreshPreviewImages = true)
     {
-        UpdateConditionalElementsAndLabels(vm);
+        var paths = vm?.PreviewImagePaths;
+        if (_flipView is { } flipView && refreshPreviewImages && !ReferenceEquals(paths, _boundPreviewPaths))
+        {
+            ResetPreviewPresentation();
+            flipView.SetImages(paths ?? []);
+            if (vm?.IsInBrowsePage == true && !_isExitCopy && _flipViewDef?.IsVisible != false &&
+                flipView.SelectedIndex >= 0)
+            {
+                HoldPlaceholderForPreviewLoad(flipView);
+            }
+        }
 
-        bool hasPreviewImages = vm?.HasPreviews ?? false;
+        _boundPreviewPaths = paths;
+        UpdateConditionalElementsAndLabels(vm);
 
         if (_flipView != null)
         {
-            if (refreshPreviewImages)
-                _flipView.SetImages(vm?.PreviewImagePaths ?? []);
-
-            bool isFlipViewVisible = (_flipViewDef?.IsVisible ?? true) && hasPreviewImages;
+            bool isFlipViewVisible = (_flipViewDef?.IsVisible ?? true) && vm?.HasPreviews == true &&
+                (!_keepPreviewPlaceholder || _raisedPreviewLayers is not null);
             var targetFlipVisibility = isFlipViewVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_flipView.Visibility != targetFlipVisibility)
             {
@@ -970,9 +988,43 @@ public sealed partial class ModCard : UserControl
         }
     }
 
+    private void HoldPlaceholderForPreviewLoad(CustomFlipView flipView)
+    {
+        var load = flipView.PreloadSelectedPreviewAsync();
+        if (load.IsCompletedSuccessfully)
+        {
+            _keepPreviewPlaceholder = !load.Result;
+            return;
+        }
+
+        _keepPreviewPlaceholder = true;
+        _ = ShowPreviewWhenLoadedAsync(load, _previewPresentationVersion);
+    }
+
+    private async Task ShowPreviewWhenLoadedAsync(Task<bool> load, int version)
+    {
+        if (await load && version == _previewPresentationVersion)
+            CompletePreviewPresentation();
+    }
+
+    private void ResetPreviewPresentation()
+    {
+        _previewPresentationVersion++;
+        _boundPreviewPaths = null;
+        _keepPreviewPlaceholder = false;
+        RestorePreviewDrawingOrder();
+    }
+
+    private void CompletePreviewPresentation()
+    {
+        _keepPreviewPlaceholder = false;
+        UpdateBindingValues(ViewModel, refreshPreviewImages: false);
+        RestorePreviewDrawingOrder();
+    }
+
     private void UpdateConditionalElementsAndLabels(ModCardViewModel? vm)
     {
-        bool hasPreviewImages = vm?.HasPreviews ?? false;
+        bool hasPreviewImages = vm?.HasPreviews == true && !_keepPreviewPlaceholder;
         bool hasTarget = vm?.HasTarget ?? true;
         bool hasAuthor = vm?.HasAuthor ?? true;
         bool hasVersion = vm?.HasVersion ?? true;
@@ -1022,6 +1074,19 @@ public sealed partial class ModCard : UserControl
                 tb.Text = text;
             }
         }
+    }
+
+    private void OnPreviewIndexChanged(object? sender, EventArgs e)
+    {
+        if (_keepPreviewPlaceholder && _raisedPreviewLayers is null && _previewOperationViewModel is null)
+        {
+            // The user navigated away from the preview the card was waiting for.
+            ResetPreviewPresentation();
+            UpdateBindingValues(ViewModel, refreshPreviewImages: false);
+            return;
+        }
+
+        UpdatePreviewNavigationButtons();
     }
 
     private void UpdatePreviewNavigationButtons()
@@ -1537,32 +1602,43 @@ public sealed partial class ModCard : UserControl
             return;
         }
 
-        var vm = ViewModel;
+        int version = _previewPresentationVersion;
         bool isReady = await flipView.PreloadPreviewAsync(imagePaths[0]);
-        if (!ReferenceEquals(ViewModel, vm) || !ReferenceEquals(_flipView, flipView) || flipView.HasImages)
+        if (version != _previewPresentationVersion || flipView.HasImages)
             return;
 
         flipView.SetImages(imagePaths);
-        if (!isReady || !IsLoaded)
-            return;
+        _keepPreviewPlaceholder = !isReady;
+        if (isReady && IsLoaded)
+            await FadePreviewOverPlaceholderAsync(flipView, version);
+    }
 
-        var movedLayers = RaisePreviewAbovePlaceholders(flipView);
+    private async Task FadePreviewOverPlaceholderAsync(CustomFlipView flipView, int version)
+    {
+        _keepPreviewPlaceholder = true;
+        _raisedPreviewLayers = RaisePreviewAbovePlaceholders(flipView);
         try
         {
-            await flipView.FadeInFirstPreviewAsync();
+            await flipView.FadeInSelectedPreviewAsync();
         }
         finally
         {
-            // Collapse the empty-state layers before restoring the theme's drawing order.
-            if (ReferenceEquals(ViewModel, vm) && ReferenceEquals(_flipView, flipView))
-                UpdateConditionalElementsAndLabels(vm);
+            if (version == _previewPresentationVersion)
+                CompletePreviewPresentation();
+        }
+    }
 
-            foreach (var (grid, layer, index) in movedLayers)
-            {
-                int currentIndex = grid.Children.IndexOf(layer);
-                if (currentIndex >= 0 && currentIndex != index)
-                    grid.Children.Move((uint)currentIndex, (uint)index);
-            }
+    private void RestorePreviewDrawingOrder()
+    {
+        if (_raisedPreviewLayers is not { } layers)
+            return;
+
+        _raisedPreviewLayers = null;
+        foreach (var (grid, layer, index) in layers)
+        {
+            int currentIndex = grid.Children.IndexOf(layer);
+            if (currentIndex >= 0 && currentIndex != index)
+                grid.Children.Move((uint)currentIndex, (uint)index);
         }
     }
 
@@ -1717,12 +1793,14 @@ public sealed partial class ModCard : UserControl
             if (!ReferenceEquals(ViewModel, vm))
                 return;
 
+            ResetPreviewPresentation();
             if (present is null || flipView is null || !ReferenceEquals(_flipView, flipView))
             {
                 UpdateBindingValues(vm);
                 return;
             }
 
+            _boundPreviewPaths = vm.PreviewImagePaths;
             await present(flipView, previousPaths, vm.PreviewImagePaths, index);
 
             if (ReferenceEquals(ViewModel, vm))

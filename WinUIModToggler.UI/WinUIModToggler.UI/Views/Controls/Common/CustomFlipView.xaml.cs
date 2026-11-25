@@ -111,9 +111,11 @@ public sealed partial class CustomFlipView : UserControl
     public async Task<bool> PreloadPreviewAsync(string path) =>
         await _imageCache.GetLoadedAsync(path, _itemWidth, _itemHeight) is not null;
 
-    public Task FadeInFirstPreviewAsync()
+    internal Task<bool> PreloadSelectedPreviewAsync() => PreloadPreviewAsync(_imagePaths[_selectedIndex]);
+
+    internal Task FadeInSelectedPreviewAsync()
     {
-        if (Count != 1)
+        if (_selectedIndex < 0 || _selectedIndex >= Count)
             return Task.CompletedTask;
 
         Visibility = Visibility.Visible;
@@ -124,7 +126,7 @@ public sealed partial class CustomFlipView : UserControl
             Duration = TimeSpan.FromMilliseconds(200)
         };
 
-        return StartTransitionAsync(ItemsHost.Children[0], nameof(Opacity), animation);
+        return StartTransitionAsync(ItemsHost.Children[_selectedIndex], nameof(Opacity), animation);
     }
 
     public async Task InsertImageAndSlideAsync(IReadOnlyList<string> imagePaths, int insertIndex)
