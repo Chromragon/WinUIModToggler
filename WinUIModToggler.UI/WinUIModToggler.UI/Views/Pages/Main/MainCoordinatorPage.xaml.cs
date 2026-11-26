@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
@@ -68,25 +67,8 @@ public sealed partial class MainCoordinatorPage : Page
         RoutedEventArgs e)
     {
         Loaded -= MainCoordinatorPage_Loaded;
-
-        await Task.Delay(400);
-
         GameProfileSelector.Visibility = Visibility.Visible;
-
-        var animation = new DoubleAnimation
-        {
-            From = 0,
-            To = 1,
-            Duration = new Duration(TimeSpan.FromMilliseconds(500))
-        };
-
-        Storyboard.SetTarget(animation, GameProfileSelector);
-        Storyboard.SetTargetProperty(animation, "Opacity");
-
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(animation);
-
-        storyboard.Begin();
+        await Task.Delay(400);
 
         var initialRoute = NavService.Graph.InitialTarget;
         ContentFrame.Navigate(NavService.GetPageType(initialRoute));
