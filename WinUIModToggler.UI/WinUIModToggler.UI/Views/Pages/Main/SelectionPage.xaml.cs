@@ -36,6 +36,7 @@ public sealed partial class SelectionPage : Page
     private TimeSpan _scrollStepCooldown = TimeSpan.Zero;
 
     private CompositeDisposable? _disposables;
+    private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
     private readonly ModGridNarrowingTransition _narrowingTransition;
 
@@ -46,6 +47,7 @@ public sealed partial class SelectionPage : Page
         ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
         InitializeComponent();
 
+        _scrollNavigation = new ModGridScrollNavigation(ModsScrollView, ResetKeyboardScrollState);
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
         var transitionProvider = new ModCardTransitionProvider(
             exitOverlay: _cardExits, scrollView: ModsScrollView, raiseArrivalsFromAbove: true);
@@ -218,6 +220,8 @@ public sealed partial class SelectionPage : Page
 
     private void HandleModsFilterRefreshing(bool animateNarrowing)
     {
+        _scrollNavigation.Cancel();
+
         if (animateNarrowing && ModsScrollView.VerticalOffset > 0.5)
         {
             ResetKeyboardScrollState();
@@ -231,6 +235,7 @@ public sealed partial class SelectionPage : Page
 
     private void ResetModsScrollPosition()
     {
+        _scrollNavigation.Cancel();
         _narrowingTransition.Cancel("Selection content refreshed");
         ResetKeyboardScrollState();
         ModsScrollView.ScrollTo(
@@ -267,10 +272,7 @@ public sealed partial class SelectionPage : Page
         _scrollStepCooldown = CalculateCooldownForDistance(distance);
         _targetScrollOffset = nextOffset;
 
-        ModsScrollView.ScrollTo(
-            0,
-            nextOffset,
-            new ScrollingScrollOptions(ScrollingAnimationMode.Enabled, ScrollingSnapPointsMode.Ignore));
+        _scrollNavigation.ScrollTo(nextOffset, ScrollingAnimationMode.Enabled);
     }
 
     private void ResetKeyboardScrollState()

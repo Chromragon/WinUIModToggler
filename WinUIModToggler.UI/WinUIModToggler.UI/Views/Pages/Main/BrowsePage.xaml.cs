@@ -46,13 +46,6 @@ public sealed partial class BrowsePage : Page
 
     // Tracks programmatic navigation to prevent sidebar section flicker during section jump animations
     private bool _isSectionNavigating;
-    private SerialDisposable? _distantScrollSubscription;
-
-    private const int DistantScrollJumpDelayMs = 150;
-    private const double DistantScrollInitialViewportMultiplier = 4.0;
-    private const double DistantScrollApproachViewportMultiplier = 4.0;
-    private const double DistantScrollThresholdViewportMultiplier = 8.0;
-
     private const double FullRowCooldownMs = 500.0;
 
     // Tracks the active target offset across discrete key steps or section clicks
@@ -69,6 +62,7 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     public BrowsePageViewModel ViewModel { get; }
     private readonly ModalService _modalService;
+    private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
     private readonly ModGridNarrowingTransition _narrowingTransition;
 
@@ -82,6 +76,12 @@ public sealed partial class BrowsePage : Page
 
         InitializeComponent();
 
+        _scrollNavigation = new ModGridScrollNavigation(ModsScrollView, () =>
+        {
+            _isSectionNavigating = false;
+            _userScrolledSidebar = false;
+            ResetKeyboardScrollState();
+        });
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
         var transitionProvider = new ModCardTransitionProvider(
             animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
@@ -98,7 +98,6 @@ public sealed partial class BrowsePage : Page
     {
         _disposables = new CompositeDisposable();
         _sectionTrackingDisposables = new CompositeDisposable();
-        _distantScrollSubscription = new SerialDisposable().DisposeWith(_disposables);
 
         ModsScrollView.Focus(FocusState.Pointer);
 
@@ -191,19 +190,20 @@ public sealed partial class BrowsePage : Page
 
     private void HandleFiltersChanged()
     {
-        CancelDistantSectionJump();
+        _scrollNavigation.Cancel();
         _isSectionNavigating = false;
         UpdateSectionTracking(disableScrolling: true);
     }
 
     private void HandleFiltersApplying(bool narrowing)
     {
+        _scrollNavigation.Cancel();
+
         if (narrowing)
             Debug.WriteLine($"[BrowseNarrowing] Filter applying. Offset={ModsScrollView.VerticalOffset:F3}/{ModsScrollView.ScrollableHeight:F3}, items={ViewModel.Mods.Count}.");
 
         if (narrowing && ModsScrollView.VerticalOffset > 0.5)
         {
-            CancelDistantSectionJump();
             _isSectionNavigating = false;
             if (_narrowingTransition.TryBegin())
                 return;
@@ -215,7 +215,7 @@ public sealed partial class BrowsePage : Page
 
     private void ResetModsScrollPosition()
     {
-        CancelDistantSectionJump();
+        _scrollNavigation.Cancel();
         _isSectionNavigating = false;
 
         ModsScrollView.ScrollTo(
@@ -230,7 +230,6 @@ public sealed partial class BrowsePage : Page
         _narrowingTransition.Cancel("page unloaded");
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
-        CancelDistantSectionJump();
         _disposables?.Dispose();
         _sectionTrackingDisposables?.Dispose();
     }
@@ -393,7 +392,6 @@ public sealed partial class BrowsePage : Page
                if (ModsScrollView.State is ScrollingInteractionState.Interaction
                                        or ScrollingInteractionState.Inertia)
                {
-                   CancelDistantSectionJump();
                    _userScrolledSidebar = false;
                    _isSectionNavigating = false;
                    ResetKeyboardScrollState();
@@ -514,69 +512,12 @@ public sealed partial class BrowsePage : Page
         if (targetOffset is null)
             return;
 
-        CancelDistantSectionJump();
-
         _keyboardScrollDirection = null;
         _userScrolledSidebar = false;
         ModsScrollView.Focus(FocusState.Pointer);
 
-        double currentOffset = ModsScrollView.VerticalOffset;
-        double destinationOffset = targetOffset.Value;
-        double distantThreshold = ModsScrollView.ActualHeight * DistantScrollThresholdViewportMultiplier;
-        double distance = Math.Abs(destinationOffset - currentOffset);
-
         _isSectionNavigating = true;
-
-        if (distance > distantThreshold)
-        {
-            StartDistantSectionScroll(destinationOffset);
-        }
-        else
-        {
-            ApplyScrollOffset(destinationOffset, ScrollingAnimationMode.Enabled);
-        }
-    }
-
-    private void StartDistantSectionScroll(double targetOffset)
-    {
-        double startOffset = ModsScrollView.VerticalOffset;
-        double viewportHeight = ModsScrollView.ActualHeight;
-        double direction = Math.Sign(targetOffset - startOffset);
-
-        double phase1TargetOffset = Math.Clamp(
-            startOffset + direction * viewportHeight * DistantScrollInitialViewportMultiplier,
-            0,
-            ModsScrollView.ScrollableHeight);
-
-        double jumpOffset = Math.Clamp(
-            targetOffset - direction * viewportHeight * DistantScrollApproachViewportMultiplier,
-            0,
-            ModsScrollView.ScrollableHeight);
-
-        // Phase 1: Start animated scroll a fixed number of viewports toward target
-        ApplyScrollOffset(phase1TargetOffset, ScrollingAnimationMode.Enabled);
-
-        if (_distantScrollSubscription is null)
-            return;
-
-        _distantScrollSubscription.Disposable = Observable
-            .Timer(TimeSpan.FromMilliseconds(DistantScrollJumpDelayMs))
-            .ObserveOnWinUI()
-            .Where(_ => IsLoaded)
-            .Subscribe(_ =>
-            {
-                // Phase 2 & 3: Snap closer without animation, then animate to target
-                ApplyScrollOffset(jumpOffset, ScrollingAnimationMode.Disabled);
-                ApplyScrollOffset(targetOffset, ScrollingAnimationMode.Enabled);
-            });
-    }
-
-    private void CancelDistantSectionJump()
-    {
-        if (_distantScrollSubscription is not null)
-        {
-            _distantScrollSubscription.Disposable = null;
-        }
+        _scrollNavigation.NavigateTo(targetOffset.Value);
     }
 
     private void UpdateSectionTracking(
@@ -707,19 +648,8 @@ public sealed partial class BrowsePage : Page
         _lastScrollStepTime = now;
         _scrollStepCooldown = CalculateCooldownForDistance(distance);
 
-        ApplyScrollOffset(nextOffset, ScrollingAnimationMode.Enabled);
-    }
-
-    private void ApplyScrollOffset(double offset, ScrollingAnimationMode animationMode = ScrollingAnimationMode.Enabled)
-    {
-        _targetScrollOffset = offset;
-
-        ModsScrollView.ScrollTo(
-            0,
-            offset,
-            new ScrollingScrollOptions(
-                animationMode,
-                ScrollingSnapPointsMode.Ignore));
+        _targetScrollOffset = nextOffset;
+        _scrollNavigation.ScrollTo(nextOffset, ScrollingAnimationMode.Enabled);
     }
 
     private void ResetKeyboardScrollState()

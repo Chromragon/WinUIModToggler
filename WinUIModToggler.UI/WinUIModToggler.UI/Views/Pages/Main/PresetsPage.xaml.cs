@@ -39,6 +39,7 @@ public sealed partial class PresetsPage : Page
 
     private CompositeDisposable? _disposables;
     private readonly ModalService _modalService;
+    private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
 
     public PresetsPageViewModel ViewModel { get; }
@@ -49,6 +50,7 @@ public sealed partial class PresetsPage : Page
         _modalService = App.Services.GetRequiredService<ModalService>();
         InitializeComponent();
 
+        _scrollNavigation = new ModGridScrollNavigation(ModsScrollView, ResetKeyboardScrollState);
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
         var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits, scrollView: ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
@@ -81,7 +83,11 @@ public sealed partial class PresetsPage : Page
             .DisposeWith(_disposables);
 
         ViewModel.ModsUpdating
-            .Subscribe(_ => _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset))
+            .Subscribe(_ =>
+            {
+                _scrollNavigation.Cancel();
+                _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
+            })
             .DisposeWith(_disposables);
 
         ViewModel.PresetSwitched
@@ -241,6 +247,7 @@ public sealed partial class PresetsPage : Page
 
     private void ResetModsScrollPosition()
     {
+        _scrollNavigation.Cancel();
         ResetKeyboardScrollState();
         ModsScrollView.ScrollTo(
             horizontalOffset: 0,
@@ -276,10 +283,7 @@ public sealed partial class PresetsPage : Page
         _scrollStepCooldown = CalculateCooldownForDistance(distance);
         _targetScrollOffset = nextOffset;
 
-        ModsScrollView.ScrollTo(
-            0,
-            nextOffset,
-            new ScrollingScrollOptions(ScrollingAnimationMode.Enabled, ScrollingSnapPointsMode.Ignore));
+        _scrollNavigation.ScrollTo(nextOffset, ScrollingAnimationMode.Enabled);
     }
 
     private void ResetKeyboardScrollState()
