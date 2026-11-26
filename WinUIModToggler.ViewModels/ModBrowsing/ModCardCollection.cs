@@ -5,6 +5,21 @@ namespace WinUIModToggler.ViewModels.Mods;
 
 internal static class ModCardCollection
 {
+    public static void ApplyPreviewChange(
+        IEnumerable<ModCardViewModel> cards, GameProfile? profile, ModPreviewChange change)
+    {
+        if (!string.Equals(profile?.Settings.ProfileId, change.ProfileId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        foreach (var card in cards)
+        {
+            if (string.Equals(card.FolderPath, change.FolderPath, StringComparison.OrdinalIgnoreCase))
+                card.UpdatePreviewImagePaths(change.PreviewImagePaths);
+            else if (ReferenceEquals(card.Model.Mod, change.Mod))
+                card.RefreshPreviewImagePaths();
+        }
+    }
+
     public static void Sync(
         ObservableCollection<ModCardViewModel> cards,
         IEnumerable<ResolvedMod> mods,

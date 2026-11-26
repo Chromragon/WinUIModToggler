@@ -146,6 +146,10 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());
 
+        _runtime.ModPreviewsChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change => ModCardCollection.ApplyPreviewChange(Mods, _currentProfile, change));
+
         _runtime.ModStatesChanged
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ =>

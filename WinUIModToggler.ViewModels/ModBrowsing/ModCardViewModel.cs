@@ -55,7 +55,7 @@ public sealed partial class ModCardViewModel : ObservableObject
 
     public string Namespace => Model.NamespaceRoutingKeyword;
     public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
-    public List<string> PreviewImagePaths { get; set; } = [];
+    public IReadOnlyList<string> PreviewImagePaths { get; private set; } = [];
     public bool HasPreviews => PreviewImagePaths.Count > 0;
     public bool HasTarget => !string.IsNullOrWhiteSpace(Model.TargetDisplayName);
     public bool HasAuthor => !string.IsNullOrWhiteSpace(Model.Mod.Author) &&
@@ -138,34 +138,32 @@ public sealed partial class ModCardViewModel : ObservableObject
     {
         IsEnabled = ShowActivationState && !Model.Mod.IsDisabled;
         IsDisabled = !IsEnabled;
-        PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
+        RefreshPreviewImagePaths();
+    }
 
+    internal void RefreshPreviewImagePaths() =>
+        UpdatePreviewImagePaths(_runtime.FindPreviewImages(Model.Mod));
+
+    public void UpdatePreviewImagePaths(IReadOnlyList<string> paths)
+    {
+        if (ReferenceEquals(PreviewImagePaths, paths))
+            return;
+
+        PreviewImagePaths = paths;
         OnPropertyChanged(nameof(PreviewImagePaths));
     }
 
     public Task<Result> ReplacePreviewImageAsync(int index, string sourceImagePath) =>
-        RefreshPreviewsAfterEditAsync(_runtime.ReplaceModPreviewImageAsync(Model.Mod, index, sourceImagePath));
+        _runtime.ReplaceModPreviewImageAsync(Model.Mod, index, sourceImagePath);
 
     public Task<Result> InsertPreviewImageAsync(int insertIndex, string sourceImagePath) =>
-        RefreshPreviewsAfterEditAsync(_runtime.InsertModPreviewImageAsync(Model.Mod, insertIndex, sourceImagePath));
+        _runtime.InsertModPreviewImageAsync(Model.Mod, insertIndex, sourceImagePath);
 
     public Task<Result> MovePreviewImageAsync(int previewIndex, int destinationIndex) =>
-        RefreshPreviewsAfterEditAsync(_runtime.MoveModPreviewImageAsync(Model.Mod, previewIndex, destinationIndex));
+        _runtime.MoveModPreviewImageAsync(Model.Mod, previewIndex, destinationIndex);
 
     public Task<Result> DeletePreviewImageAsync(int previewIndex) =>
-        RefreshPreviewsAfterEditAsync(_runtime.DeleteModPreviewImageAsync(Model.Mod, previewIndex));
-
-    private async Task<Result> RefreshPreviewsAfterEditAsync(Task<Result> edit)
-    {
-        var result = await edit;
-        if (result.IsSuccess)
-        {
-            PreviewImagePaths = _runtime.FindPreviewImages(Model.Mod);
-            OnPropertyChanged(nameof(PreviewImagePaths));
-        }
-
-        return result;
-    }
+        _runtime.DeleteModPreviewImageAsync(Model.Mod, previewIndex);
 
     private static string Truncate(string value, int maxLength)
     {

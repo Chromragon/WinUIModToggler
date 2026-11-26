@@ -1769,6 +1769,9 @@ public sealed partial class ModCard : UserControl
         if (!allowEmpty && (index < 0 || index >= previousPaths.Count))
             return;
 
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        string? profileId = runtime.CurrentGameProfile?.Settings.ProfileId;
+        var editedMod = vm.Model.Mod;
         _previewOperationViewModel = vm;
         try
         {
@@ -1780,15 +1783,22 @@ public sealed partial class ModCard : UserControl
                 return;
             }
 
+            string folderPath = editedMod.FolderPath;
+            var previewPaths = ModPreviewImages.FindPreviewImages(folderPath);
             var cache = App.Services.GetRequiredService<PreviewImageCacheService>();
-            if (moveOffset is not int offset || !cache.TryRemapMove(previousPaths, vm.PreviewImagePaths, index, index + offset))
+            if (moveOffset is not int offset || !cache.TryRemapMove(previousPaths, previewPaths, index, index + offset))
             {
                 var changedPaths = invalidateRemovedPathsOnly
-                    ? previousPaths.Except(vm.PreviewImagePaths, StringComparer.Ordinal)
-                    : previousPaths.Concat(vm.PreviewImagePaths).Distinct(StringComparer.OrdinalIgnoreCase);
+                    ? previousPaths.Except(previewPaths, StringComparer.Ordinal)
+                    : previousPaths.Concat(previewPaths).Distinct(StringComparer.OrdinalIgnoreCase);
                 foreach (string path in changedPaths)
                     cache.Invalidate(path);
             }
+
+            // Rebinding a card can immediately request the bitmap at the edited path.
+            vm.UpdatePreviewImagePaths(previewPaths);
+            if (profileId is not null)
+                runtime.NotifyModPreviewsChanged(new ModPreviewChange(profileId, editedMod, folderPath, previewPaths));
 
             if (!ReferenceEquals(ViewModel, vm))
                 return;
@@ -1800,11 +1810,14 @@ public sealed partial class ModCard : UserControl
                 return;
             }
 
-            _boundPreviewPaths = vm.PreviewImagePaths;
-            await present(flipView, previousPaths, vm.PreviewImagePaths, index);
+            _boundPreviewPaths = previewPaths;
+            await present(flipView, previousPaths, previewPaths, index);
 
             if (ReferenceEquals(ViewModel, vm))
-                UpdateBindingValues(vm, refreshPreviewImages: !ReferenceEquals(_flipView, flipView));
+            {
+                UpdateBindingValues(vm, refreshPreviewImages:
+                    !ReferenceEquals(_flipView, flipView) || !ReferenceEquals(vm.PreviewImagePaths, previewPaths));
+            }
         }
         finally
         {

@@ -32,6 +32,7 @@ public sealed class AppRuntimeContext
     private readonly BehaviorSubject<List<ModPreset>> _presets = new([]);
     private readonly BehaviorSubject<SelectionMixSnapshot> _mixSnapshot = new(SelectionMixSnapshot.Empty);
     private readonly Subject<Unit> _modStatesChanged = new();
+    private readonly Subject<ModPreviewChange> _modPreviewsChanged = new();
     private GameProfileMixState _mixState = new();
 
     private static readonly TimeSpan FileWatcherGracePeriod = TimeSpan.FromMilliseconds(250);
@@ -58,6 +59,7 @@ public sealed class AppRuntimeContext
     public IObservable<SelectionMixSnapshot> MixSnapshot => _mixSnapshot;
     public SelectionMixSnapshot CurrentMixSnapshot => _mixSnapshot.Value;
     public IObservable<Unit> ModStatesChanged => _modStatesChanged;
+    public IObservable<ModPreviewChange> ModPreviewsChanged => _modPreviewsChanged.AsObservable();
 
     // ===========================================================================
     // 
@@ -1913,6 +1915,8 @@ public sealed class AppRuntimeContext
     {
         return ModPreviewImages.FindPreviewImages(mod.FolderPath);
     }
+
+    public void NotifyModPreviewsChanged(ModPreviewChange change) => _modPreviewsChanged.OnNext(change);
 
     public Task<Result> ReplaceModPreviewImageAsync(
         ParsedMod mod,
