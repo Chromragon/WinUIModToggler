@@ -224,18 +224,13 @@ public sealed partial class MainCoordinatorPage : Page
         }
 
         var requestedRoute = NavigationMap.GetRoute(tag);
+        // A deep route also selects the hub that contains it.
+        if (NavService.GetPath(NavService.CurrentView).Any(node => node.View == requestedRoute))
+            return;
 
-        // Resolve coordinator/top-level routes to their concrete landing routes
         var targetRoute = RouteRedirects.TryGetValue(requestedRoute, out var resolvedRoute)
             ? resolvedRoute
             : requestedRoute;
-
-        // Prevent redundant navigation if we are already on that exact view
-        if (NavService.CurrentView == targetRoute)
-        {
-            return;
-        }
-
         NavService.NavigateTo(targetRoute);
     }
 }

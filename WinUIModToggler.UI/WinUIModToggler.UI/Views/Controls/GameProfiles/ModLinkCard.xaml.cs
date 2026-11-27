@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.System;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.ViewModels.GameProfiles;
 
@@ -56,12 +55,7 @@ public sealed partial class ModLinkCard : SettingsCard
 
         try
         {
-            if (!Uri.TryCreate(link.Url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-                || !await Launcher.LaunchUriAsync(uri))
-            {
-                OperationFailed?.Invoke(this, "Couldn't open the link. Check that it points to a web address.");
-            }
+            await ModLinkLauncher.OpenAsync(link.Url);
         }
         catch (Exception ex)
         {

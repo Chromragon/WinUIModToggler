@@ -53,6 +53,7 @@ public sealed partial class AppRuntimeContext
     public IObservable<List<GameProfile>> EnabledGameProfiles =>
     _enabledGameProfiles;
     public IObservable<ObservableCollection<ParsedMod>> ParsedMods => _parsedMods;
+    public IReadOnlyList<ParsedMod> CurrentParsedMods => _parsedMods.Value;
     public IObservable<ObservableCollection<UnresolvedMod>> UnresolvedMods => _unresolvedMods;
     public IObservable<List<ModPreset>> Presets => _presets;
     public List<ModPreset> CurrentPresets => _presets.Value;
@@ -1812,15 +1813,20 @@ public sealed partial class AppRuntimeContext
     //    SaveProfileToDisk(target);
     //}
 
-    public Task<ModLinkInfo> AddModLinkAsync(
+    public async Task<ModLinkInfo> AddModLinkAsync(
         string folderPath,
         string displayName,
         string url)
     {
-        return ModLinkResolver.CreateLink(
-            folderPath,
-            displayName,
-            url);
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            return await ModLinkResolver.CreateLink(folderPath, displayName, url);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
     }
 
     public Task<ModLinkInfo> UpdateModLinkAsync(

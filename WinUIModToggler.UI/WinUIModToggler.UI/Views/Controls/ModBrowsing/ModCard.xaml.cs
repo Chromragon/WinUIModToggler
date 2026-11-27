@@ -22,9 +22,12 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Extensions;
+using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Controls.Common;
 using WinUIModToggler.Utilities;
+using WinUIModToggler.ViewModels.GameProfiles;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
@@ -1415,6 +1418,19 @@ public sealed partial class ModCard : UserControl
             menu.Items.Add(BuildPresetsMenu(vm));
         }
 
+        if (vm is not null && !IsPreview)
+        {
+            menu.Items.Add(BuildLinksMenu(vm));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var openSettingsItem = new MenuFlyoutItem
+            {
+                Text = "Open in Settings",
+                Icon = new FontIcon { Glyph = "\uE713" }
+            };
+            openSettingsItem.Click += (_, _) => OpenInSettings(vm);
+            menu.Items.Add(openSettingsItem);
+        }
+
         if (vm is not null && vm.CanRemoveFromPreset)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -1429,6 +1445,117 @@ public sealed partial class ModCard : UserControl
         }
 
         return menu;
+    }
+
+    private MenuFlyoutSubItem BuildLinksMenu(ModCardViewModel card)
+    {
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        var menu = new MenuFlyoutSubItem
+        {
+            Text = "Links",
+            Icon = new FontIcon { Glyph = "\uE774" }
+        };
+
+        try
+        {
+            foreach (var link in runtime.FindLinks(card.FolderPath))
+            {
+                var item = new MenuFlyoutItem { Text = link.DisplayName };
+                item.Click += async (_, _) => await OpenLinkAsync(link.Url);
+                menu.Items.Add(item);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = "Couldn't read links", IsEnabled = false });
+        }
+
+        if (menu.Items.Count > 0)
+            menu.Items.Add(new MenuFlyoutSeparator());
+
+        var createItem = new MenuFlyoutItem
+        {
+            Text = "Create link",
+            Icon = new FontIcon { Glyph = "\uE710" }
+        };
+        createItem.Click += async (_, _) => await CreateLinkAsync(runtime, card.FolderPath);
+        menu.Items.Add(createItem);
+        return menu;
+    }
+
+    private async Task OpenLinkAsync(string url)
+    {
+        try
+        {
+            await ModLinkLauncher.OpenAsync(url);
+        }
+        catch (Exception ex)
+        {
+            await ShowLinkErrorAsync("Couldn't open link", ex.Message);
+        }
+    }
+
+    private async Task CreateLinkAsync(AppRuntimeContext runtime, string folderPath)
+    {
+        if (XamlRoot is null)
+            return;
+
+        try
+        {
+            var links = new ModLinksViewModel(runtime, folderPath);
+            var modalService = App.Services.GetRequiredService<ModalService>();
+            await modalService.ShowAsync(new CreateModLinkModalContent(links.AddLinkForm, modalService.CloseAsync));
+        }
+        catch (Exception ex)
+        {
+            await ShowLinkErrorAsync("Couldn't create link", ex.Message);
+        }
+    }
+
+    private async Task ShowLinkErrorAsync(string title, string message)
+    {
+        if (XamlRoot is not { } root)
+            return;
+
+        var dialog = new ContentDialog { Title = title, Content = message, CloseButtonText = "OK", XamlRoot = root };
+        await dialog.ShowAsync();
+    }
+
+    private static void OpenInSettings(ModCardViewModel card)
+    {
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        if (runtime.CurrentGameProfile is not { } profile)
+            return;
+
+        var mods = runtime.CurrentParsedMods;
+        ParsedMod? parsed = card.Model.Mod;
+        if (!mods.Contains(parsed))
+        {
+            string path = Path.GetFullPath(parsed.FolderPath);
+            parsed = mods.FirstOrDefault(mod =>
+                string.Equals(Path.GetFullPath(mod.FolderPath), path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (parsed is null || runtime.ResolveMod(parsed, profile) is not { } resolved)
+            return;
+
+        string? icon = resolved is { NamespaceDefinition: { } ns, SectionDefinition: { } section }
+            ? GameProfileAssets.GetSectionIconPath(ns.NamespaceFolderPath, section.Key)
+            : null;
+        var mod = new ModListItemViewModel(resolved, icon);
+        var navigation = App.Services.GetRequiredService<AppNavigationService>();
+        navigation.UpdatePresentation(AppRoute.GameProfileDetails, presentation => presentation.Label = profile.Settings.DisplayName);
+        navigation.UpdatePresentation(AppRoute.ModDetails, presentation => presentation.Label = mod.Name);
+        navigation.NavigateTo(AppRoute.ModDetails, new NavigationContext
+        {
+            GameProfileId = profile.Settings.ProfileId,
+            GameDisplayName = profile.Settings.DisplayName,
+            Mod = mod,
+            KnownModNamespaces = mods.Select(item => item.NamespaceRoutingKeyword)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            ModsList = new ModsListState()
+        });
     }
 
     private MenuFlyoutSubItem BuildPresetsMenu(ModCardViewModel vm)

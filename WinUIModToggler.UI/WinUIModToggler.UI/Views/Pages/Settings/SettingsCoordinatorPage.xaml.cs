@@ -108,14 +108,10 @@ public sealed partial class SettingsCoordinatorPage : Page
             return;
         }
 
-        var route = NavigationMap.GetRoute(tag);
-        route = ResolveNavigationTarget(route);
-
-        if (NavService.CurrentView == route)
-        {
+        var requestedRoute = NavigationMap.GetRoute(tag);
+        if (NavService.GetPath(NavService.CurrentView).Any(node => node.View == requestedRoute))
             return;
-        }
 
-        NavService.NavigateTo(route);
+        NavService.NavigateTo(ResolveNavigationTarget(requestedRoute));
     }
 }

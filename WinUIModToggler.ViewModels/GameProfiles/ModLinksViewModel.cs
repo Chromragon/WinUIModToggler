@@ -15,6 +15,12 @@ public sealed class ModLinksViewModel
     public ObservableCollection<ModLinkViewModel> Links { get; } = [];
     public FormGroup<ModLinkFields, Unit> AddLinkForm { get; }
 
+    public ModLinksViewModel(AppRuntimeContext runtime, string folderPath)
+        : this(runtime, new SemaphoreSlim(1, 1))
+    {
+        Load(folderPath);
+    }
+
     internal ModLinksViewModel(AppRuntimeContext runtime, SemaphoreSlim editLock)
     {
         _runtime = runtime;
