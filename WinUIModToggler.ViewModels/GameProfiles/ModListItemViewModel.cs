@@ -11,6 +11,9 @@ public sealed record ModListItemViewModel(ResolvedMod Resolved, string? IconPath
     public string Namespace => Resolved.NamespaceRoutingKeyword;
     public string TargetName => Resolved.TargetDisplayName;
     public bool HasIcon => IconPath is not null;
+    public bool CanEditAuthor => !string.IsNullOrWhiteSpace(ParsedMod.Target);
+    public bool HasAuthor => !string.IsNullOrWhiteSpace(ParsedMod.Author);
+    public bool HasVersion => !string.IsNullOrWhiteSpace(ParsedMod.Version);
     public string AuthorDisplay => ParsedMod.Author ?? "Unspecified";
     public string VersionDisplay => ParsedMod.Version ?? "Unspecified";
 

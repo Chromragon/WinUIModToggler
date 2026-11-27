@@ -1,62 +1,123 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using System.Collections.ObjectModel;
+using System.Reactive;
+using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
-using WinUIModToggler.AppRuntime.Utilities;
+using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
-public sealed partial class ModDetailsPageViewModel(AppRuntimeContext runtime) : ObservableObject
+public sealed partial class ModDetailsPageViewModel : ObservableObject
 {
+    private readonly AppRuntimeContext _runtime;
+    private readonly SemaphoreSlim _editLock = new(1, 1);
     private string _profileId = string.Empty;
 
     [ObservableProperty]
     public partial ModListItemViewModel? Mod { get; private set; }
 
-    public ObservableCollection<ModLinkInfo> Links { get; } = [];
+    public FormGroup<RenameModFields, Unit> RenameModForm { get; }
+    public FormGroup<EditAuthorFields, Unit> EditAuthorForm { get; }
+    public FormGroup<EditVersionFields, Unit> EditVersionForm { get; }
+    public ModLinksViewModel ModLinks { get; }
+
+    public ModDetailsPageViewModel(AppRuntimeContext runtime)
+    {
+        _runtime = runtime;
+        ModLinks = new ModLinksViewModel(runtime, _editLock);
+
+        var renameFields = new RenameModFields
+        {
+            ModName = new FormField<string>(
+                string.Empty,
+                Validators.Required("Mod name cannot be blank."),
+                Validators.NoLeadingOrTrailingSpaces("Mod name cannot start or end with spaces."),
+                Validators.ValidFolderNamePart("Mod name contains characters that cannot be used in folder names."))
+        };
+
+        RenameModForm = FormGroup
+            .Create(renameFields)
+            .OnSubmit(fields => RenameAsync(fields.ModName.Value))
+            .AcceptChangesOnSubmit()
+            .ResetOnSubmit()
+            .Build();
+
+        var authorFields = new EditAuthorFields
+        {
+            Author = new FormField<string>(
+                string.Empty,
+                Validators.Required("Author cannot be blank."),
+                Validators.NoLeadingOrTrailingSpaces("Author cannot start or end with spaces."),
+                Validators.ValidFolderNamePart("Author contains characters that cannot be used in folder names."))
+        };
+
+        EditAuthorForm = FormGroup
+            .Create(authorFields)
+            .OnSubmit(fields => UpdateAuthorAsync(fields.Author.Value))
+            .AcceptChangesOnSubmit()
+            .ResetOnSubmit()
+            .Build();
+
+        var versionFields = new EditVersionFields
+        {
+            Version = new FormField<string>(
+                string.Empty,
+                Validators.Version("Use digits separated by dots, like 1.2."),
+                Validators.ValidFileName("Version must end with a digit."))
+        };
+
+        EditVersionForm = FormGroup
+            .Create(versionFields)
+            .OnSubmit(fields => UpdateVersionAsync(fields.Version.Value))
+            .AcceptChangesOnSubmit()
+            .ResetOnSubmit()
+            .Build();
+    }
 
     public void Initialize(string profileId, ModListItemViewModel mod)
     {
         _profileId = profileId;
         Mod = mod;
-
-        Links.Clear();
-        foreach (var link in runtime.FindLinks(mod.FolderPath))
-            Links.Add(link);
+        ModLinks.Load(mod.FolderPath);
     }
 
-    public async Task UpdateMetadataAsync(string name, string? author, string? version)
-    {
-        var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
-        var updated = await runtime.UpdateModMetadataAsync(_profileId, mod.FolderPath, name, author, version);
-        Mod = mod with { Resolved = mod.Resolved with { Mod = updated } };
+    public Task RenameAsync(string name) =>
+        UpdateMetadataAsync(mod => (name, mod.Author, mod.Version));
 
-        for (int index = 0; index < Links.Count; index++)
+    public Task UpdateAuthorAsync(string? author) =>
+        UpdateMetadataAsync(mod => (mod.ModName, author, mod.Version));
+
+    public Task UpdateVersionAsync(string? version) =>
+        UpdateMetadataAsync(mod => (mod.ModName, mod.Author, version));
+
+    private async Task UpdateMetadataAsync(Func<ParsedMod, (string Name, string? Author, string? Version)> edit)
+    {
+        await _editLock.WaitAsync();
+        try
         {
-            var link = Links[index];
-            string path = Path.Combine(updated.FolderPath, Path.GetFileName(link.ShortcutPath));
-            if (path != link.ShortcutPath)
-                Links[index] = link with { ShortcutPath = path };
+            var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
+            var (name, author, version) = edit(mod.ParsedMod);
+            var updated = await _runtime.UpdateModMetadataAsync(_profileId, mod.FolderPath, name, author, version);
+            ModLinks.UpdateFolderPath(updated.FolderPath);
+            Mod = mod with { Resolved = mod.Resolved with { Mod = updated } };
+        }
+        finally
+        {
+            _editLock.Release();
         }
     }
+}
 
-    public async Task SaveLinkAsync(ModLinkInfo? existing, string displayName, string url)
-    {
-        var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
-        if (existing is null)
-        {
-            var link = await runtime.AddModLinkAsync(mod.FolderPath, displayName, url);
-            Links.Add(link);
-        }
-        else
-        {
-            var updated = await runtime.UpdateModLinkAsync(existing.ShortcutPath, displayName, url);
-            Links[Links.IndexOf(existing)] = updated;
-        }
-    }
+public sealed class RenameModFields
+{
+    public required FormField<string> ModName { get; init; }
+}
 
-    public async Task DeleteLinkAsync(ModLinkInfo link)
-    {
-        await runtime.DeleteModLinkAsync(link.ShortcutPath);
-        Links.Remove(link);
-    }
+public sealed class EditAuthorFields
+{
+    public required FormField<string> Author { get; init; }
+}
+
+public sealed class EditVersionFields
+{
+    public required FormField<string> Version { get; init; }
 }

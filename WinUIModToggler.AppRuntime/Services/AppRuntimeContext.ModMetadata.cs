@@ -81,8 +81,10 @@ public sealed partial class AppRuntimeContext
 
                 if (CurrentGameProfile is { } active && active.Settings.ProfileId == profileId)
                 {
+                    // A scan can preserve the path separators from the configured mods folder.
+                    var renamedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { folderPath, destination };
                     var mods = _parsedMods.Value
-                        .Where(mod => !string.Equals(mod.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase))
+                        .Where(mod => !renamedPaths.Contains(Path.GetFullPath(mod.FolderPath)))
                         .Append(updated)
                         .OrderBy(mod => mod.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
                         .ThenBy(mod => mod.Target, StringComparer.OrdinalIgnoreCase)
