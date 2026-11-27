@@ -153,6 +153,14 @@ public sealed partial class BrowsePage : Page
             .DisposeWith(_disposables);
 
         ViewModel
+            .ObserveProperty(x => x.SectionSearchText)
+            .Skip(1)
+            .ObserveOnWinUI()
+            .Where(_ => ViewModel.BrowseMode == BrowseMode.Focused)
+            .Subscribe(_ => SyncFocusedSectionSelection())
+            .DisposeWith(_disposables);
+
+        ViewModel
             .ObserveProperty(x => x.BrowseMode)
             .Where(_ => !_contentTransition.IsApplying)
             .ObserveOnWinUI()
@@ -161,6 +169,7 @@ public sealed partial class BrowsePage : Page
                 if (mode == BrowseMode.Focused)
                 {
                     StopSectionTracking();
+                    SyncFocusedSectionSelection(bringIntoView: true);
                     return;
                 }
 
@@ -193,6 +202,7 @@ public sealed partial class BrowsePage : Page
         _narrowingTransition.Cancel("Browse content refreshed");
         if (ViewModel.BrowseMode == BrowseMode.Focused)
         {
+            SyncFocusedSectionSelection();
             ResetModsScrollPosition();
             return;
         }      
@@ -219,7 +229,10 @@ public sealed partial class BrowsePage : Page
     {
         _scrollNavigation.Cancel();
         _isSectionNavigating = false;
-        UpdateSectionTracking(disableScrolling: true);
+        if (ViewModel.BrowseMode == BrowseMode.Focused)
+            SyncFocusedSectionSelection();
+        else
+            UpdateSectionTracking(disableScrolling: true);
     }
 
     private void HandleFiltersApplying(bool narrowing)
@@ -664,6 +677,29 @@ public sealed partial class BrowsePage : Page
             NamespacePicker.SelectedItem = ViewModel.NamespaceSelection.SelectedOption;
         else if (kind == BrowseContentChangeKind.Mode)
             BrowseModePicker.SelectedIndex = (int)ViewModel.BrowseMode;
+    }
+
+    private void SyncFocusedSectionSelection(bool bringIntoView = false)
+    {
+        var section = ViewModel.FocusedSectionKey is string key
+            ? ViewModel.GetVisibleSectionByKey(key)
+            : null;
+
+        var selectedItems = SectionsList.SelectedItems;
+        if (section is null)
+        {
+            selectedItems.Clear();
+            return;
+        }
+
+        if (selectedItems.Count != 1 || !ReferenceEquals(selectedItems[0], section))
+        {
+            selectedItems.Clear();
+            selectedItems.Add(section);
+        }
+
+        if (bringIntoView)
+            SectionsList.ScrollIntoView(section);
     }
 
     private void UpdateSectionTracking(
