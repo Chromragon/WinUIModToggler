@@ -41,6 +41,8 @@ public sealed partial class PresetsPage : Page
     private readonly ModalService _modalService;
     private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
+    private readonly ModGridContentTransition _contentTransition;
+    private PresetListItemViewModel? _pendingPreset;
 
     public PresetsPageViewModel ViewModel { get; }
 
@@ -53,6 +55,9 @@ public sealed partial class PresetsPage : Page
         _scrollNavigation = new ModGridScrollNavigation(ModsScrollView, ResetKeyboardScrollState);
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
         var transitionProvider = new ModCardTransitionProvider(exitOverlay: _cardExits, scrollView: ModsScrollView);
+        _contentTransition = new ModGridContentTransition(
+            ModsScrollView, _cardExits, transitionProvider,
+            () => ViewModel.HasMods || ViewModel.HasMissingMods || ViewModel.ShowEmptyModsMessage || ViewModel.HasNoPresets);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -83,14 +88,17 @@ public sealed partial class PresetsPage : Page
             .DisposeWith(_disposables);
 
         ViewModel.ModsUpdating
+            .Where(_ => !_contentTransition.IsApplying)
             .Subscribe(_ =>
             {
+                CancelPresetSwitch();
                 _scrollNavigation.Cancel();
                 _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
             })
             .DisposeWith(_disposables);
 
         ViewModel.PresetSwitched
+            .Where(_ => !_contentTransition.IsApplying)
             .ObserveOnWinUI()
             .Subscribe(_ => ResetModsScrollPosition())
             .DisposeWith(_disposables);
@@ -98,8 +106,16 @@ public sealed partial class PresetsPage : Page
         SetupKeyboardScrollObservable();
     }
 
+    internal void AnimateGameProfileChange(Action apply)
+    {
+        CancelPresetSwitch();
+        _scrollNavigation.Cancel();
+        _contentTransition.StartProfileChange(apply, ResetModsScrollPosition);
+    }
+
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        CancelPresetSwitch();
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
@@ -145,11 +161,60 @@ public sealed partial class PresetsPage : Page
 
     private void PresetsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (e.AddedItems.FirstOrDefault() is PresetListItemViewModel selected &&
-            !ReferenceEquals(ViewModel.SelectedPreset, selected))
+        if (!IsLoaded || e.AddedItems.FirstOrDefault() is not PresetListItemViewModel selected)
+            return;
+
+        if (ReferenceEquals(ViewModel.SelectedPreset, selected))
         {
-            ViewModel.SelectedPreset = selected;
+            if (_pendingPreset is not null)
+                CancelPresetSwitch();
+
+            return;
         }
+
+        if (_contentTransition.IsProfileChangePending)
+        {
+            PresetsList.SelectedItem = ViewModel.SelectedPreset;
+            return;
+        }
+
+        if (_contentTransition.IsApplying)
+            return;
+
+        bool alreadyPending = _pendingPreset is not null;
+        _pendingPreset = selected;
+        if (alreadyPending)
+            return;
+
+        _scrollNavigation.Cancel();
+        _contentTransition.Start(ApplyPendingPreset);
+    }
+
+    private void ApplyPendingPreset()
+    {
+        if (_pendingPreset is not { } pending)
+            return;
+
+        _pendingPreset = null;
+        var selected = ViewModel.Presets.FirstOrDefault(
+            preset => string.Equals(preset.Id, pending.Id, StringComparison.OrdinalIgnoreCase));
+        if (selected is null)
+        {
+            PresetsList.SelectedItem = ViewModel.SelectedPreset;
+            return;
+        }
+
+        ViewModel.SelectedPreset = selected;
+        ResetModsScrollPosition();
+    }
+
+    private void CancelPresetSwitch()
+    {
+        bool restoreSelection = _pendingPreset is not null;
+        _pendingPreset = null;
+        _contentTransition.Cancel();
+        if (restoreSelection)
+            PresetsList.SelectedItem = ViewModel.SelectedPreset;
     }
 
     private void NewPresetButton_Click(object sender, RoutedEventArgs e)

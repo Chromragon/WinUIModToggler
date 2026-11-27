@@ -62,12 +62,13 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     private IReadOnlyList<ResolvedMod> _currentNamespaceMods = [];
 
     private string? _currentNamespaceKeyword;
-    private string? _focusedSectionKey;
+
+    public string? FocusedSectionKey { get; private set; }
 
     public bool ShowSectionPickerPrompt =>
         BrowseMode == BrowseMode.Focused &&
         _currentNamespaceKeyword is not null &&
-        _focusedSectionKey is null &&
+        FocusedSectionKey is null &&
         LoadingState == LoadingState.Success;
 
     public BrowsePageViewModel(AppRuntimeContext runtime, IUiScheduler uiScheduler)
@@ -155,7 +156,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         string? namespaceKeyword = option?.Value;
         if (!string.Equals(_currentNamespaceKeyword, namespaceKeyword, StringComparison.OrdinalIgnoreCase))
         {
-            _focusedSectionKey = null;
+            FocusedSectionKey = null;
             _currentNamespaceKeyword = namespaceKeyword;
         }
 
@@ -228,7 +229,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         if (isProfileChanged)
         {
             SectionSearchText = string.Empty;
-            _focusedSectionKey = null;
+            FocusedSectionKey = null;
         }
 
         var previousSelection = NamespaceSelection.SelectedOption?.Value;
@@ -450,7 +451,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     public void SetFocusedSection(string? sectionKey)
     {
-        _focusedSectionKey = sectionKey;
+        FocusedSectionKey = sectionKey;
 
         if (BrowseMode == BrowseMode.Focused)
             RefreshVisibleMods();
@@ -462,7 +463,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         {
             RefreshModCards(_currentNamespaceMods);
         }
-        else if (_focusedSectionKey is null)
+        else if (FocusedSectionKey is null)
         {
             RefreshModCards([]);
         }
@@ -471,7 +472,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             var focusedMods = _currentNamespaceMods
                 .Where(x => string.Equals(
                     GetSectionKey(x),
-                    _focusedSectionKey,
+                    FocusedSectionKey,
                     StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
@@ -490,7 +491,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     partial void OnBrowseModeChanged(BrowseMode value)
     {
         if (value == BrowseMode.Focused)
-            _focusedSectionKey = null;
+            FocusedSectionKey = null;
 
         RefreshVisibleMods();
     }

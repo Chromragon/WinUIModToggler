@@ -39,6 +39,7 @@ public sealed partial class SelectionPage : Page
     private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
     private readonly ModGridNarrowingTransition _narrowingTransition;
+    private readonly ModGridContentTransition _contentTransition;
 
     public SelectionPageViewModel ViewModel { get; }
 
@@ -54,6 +55,11 @@ public sealed partial class SelectionPage : Page
         _narrowingTransition = new ModGridNarrowingTransition(
             ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider,
             "SelectionNarrowing", animateRetainedCardsSeparately: true);
+        _contentTransition = new ModGridContentTransition(
+            ModsScrollView, _cardExits, transitionProvider,
+            // The grid also shows the empty selection message.
+            hasVisibleContent: () => true,
+            prepareSwap: () => _narrowingTransition.Cancel("game profile changed"));
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -90,10 +96,12 @@ public sealed partial class SelectionPage : Page
             .DisposeWith(_disposables);
 
         ViewModel.ModsFilterRefreshing
+            .Where(_ => !_contentTransition.IsApplying)
             .Subscribe(HandleModsFilterRefreshing)
             .DisposeWith(_disposables);
 
         ViewModel.ContentRefreshed
+            .Where(_ => !_contentTransition.IsApplying)
             .ObserveOnWinUI()
             .Subscribe(_ => ResetModsScrollPosition())
             .DisposeWith(_disposables);
@@ -101,8 +109,15 @@ public sealed partial class SelectionPage : Page
         SetupKeyboardScrollObservable();
     }
 
+    internal void AnimateGameProfileChange(Action apply)
+    {
+        _scrollNavigation.Cancel();
+        _contentTransition.StartProfileChange(apply, ResetModsScrollPosition);
+    }
+
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        _contentTransition.Cancel();
         _narrowingTransition.Cancel("page unloaded");
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
@@ -220,6 +235,9 @@ public sealed partial class SelectionPage : Page
 
     private void HandleModsFilterRefreshing(bool animateNarrowing)
     {
+        if (_contentTransition.IsReplacing)
+            _contentTransition.Cancel();
+
         _scrollNavigation.Cancel();
 
         if (animateNarrowing && ModsScrollView.VerticalOffset > 0.5)

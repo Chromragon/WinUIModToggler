@@ -16,6 +16,7 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UIPrimitives.Models;
 using WinUIModToggler.ViewModels;
 
 namespace WinUIModToggler.UI.Views.Pages.Main;
@@ -41,6 +42,7 @@ public sealed partial class MainCoordinatorPage : Page
     };
     private IDisposable? _navigationSubscription;
     private IDisposable? _previewWarmupSubscription;
+    private Action? _pendingGameProfileChange;
 
     public MainCoordinatorPage()
     {
@@ -52,6 +54,7 @@ public sealed partial class MainCoordinatorPage : Page
         Loaded += MainCoordinatorPage_Loaded;
         Unloaded += MainCoordinatorPage_Unloaded;
         ContentFrame.Navigated += ContentFrame_Navigated;
+        GameProfileSelector.ProfileRequested += GameProfileSelector_ProfileRequested;
     }
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
@@ -76,6 +79,46 @@ public sealed partial class MainCoordinatorPage : Page
 
         SubscribeToNavigation();
         SubscribeToPreviewWarmup();
+    }
+
+    private void GameProfileSelector_ProfileRequested(object? sender, StringSelectionOption? option)
+    {
+        var selection = ViewModel.GameProfileSelection;
+        bool changePending = _pendingGameProfileChange is not null;
+        if (!changePending && ReferenceEquals(selection.SelectedOption, option))
+            return;
+
+        _pendingGameProfileChange = () =>
+        {
+            if (option is null || selection.Options.Contains(option))
+                selection.SelectedOption = option;
+        };
+
+        if (changePending)
+            return;
+
+        switch (ContentFrame.Content)
+        {
+            case SelectionPage selectionPage when selectionPage.IsLoaded:
+                selectionPage.AnimateGameProfileChange(ApplyPendingGameProfile);
+                break;
+            case BrowsePage browsePage when browsePage.IsLoaded:
+                browsePage.AnimateGameProfileChange(ApplyPendingGameProfile);
+                break;
+            case PresetsPage presetsPage when presetsPage.IsLoaded:
+                presetsPage.AnimateGameProfileChange(ApplyPendingGameProfile);
+                break;
+            default:
+                ApplyPendingGameProfile();
+                break;
+        }
+    }
+
+    private void ApplyPendingGameProfile()
+    {
+        var change = _pendingGameProfileChange;
+        _pendingGameProfileChange = null;
+        change?.Invoke();
     }
 
     private void SubscribeToPreviewWarmup()

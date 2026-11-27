@@ -55,7 +55,8 @@
                 IsItemClickEnabled="True"
                 ItemsSource="{x:Bind Selection.Options, Mode=OneWay}"
                 ItemTemplate="{StaticResource GameProfileTemplate}"
-                SelectedItem="{x:Bind Selection.SelectedOption, Mode=TwoWay}"
+                SelectedItem="{x:Bind Selection.SelectedOption, Mode=OneWay}"
+                SelectionChanged="GameProfiles_SelectionChanged"
                 SelectionMode="Single" />
         </Flyout>
     </DropDownButton.Flyout>

@@ -21,6 +21,7 @@ using WinUIModToggler.UI.Models.Scrolling;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UIPrimitives.Extensions;
+using WinUIModToggler.UIPrimitives.Models;
 using WinUIModToggler.ViewModels.Mods;
 
 namespace WinUIModToggler.UI.Views.Pages.Main;
@@ -65,6 +66,16 @@ public sealed partial class BrowsePage : Page
     private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
     private readonly ModGridNarrowingTransition _narrowingTransition;
+    private readonly ModGridContentTransition _contentTransition;
+
+    private enum BrowseContentChangeKind
+    {
+        Section,
+        Namespace,
+        Mode
+    }
+
+    private (Action Apply, BrowseContentChangeKind Kind)? _pendingBrowseContentChange;
 
     // ==========================================
     // 🏗️ Constructor & Lifecycle Management
@@ -87,6 +98,10 @@ public sealed partial class BrowsePage : Page
             animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
         _narrowingTransition = new ModGridNarrowingTransition(
             ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider, "BrowseNarrowing");
+        _contentTransition = new ModGridContentTransition(
+            ModsScrollView, _cardExits, transitionProvider,
+            () => ViewModel.Mods.Count > 0 || ViewModel.ShowSectionPickerPrompt,
+            () => _narrowingTransition.Cancel("browse content changed"));
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -120,21 +135,26 @@ public sealed partial class BrowsePage : Page
             .DisposeWith(_disposables);
 
         ViewModel.BrowseContentRefreshed
+            .Where(_ => !_contentTransition.IsApplying)
+            .Do(_ => CancelBrowseContentTransition())
             .ObserveOnWinUI()
             .Subscribe(_ => HandleBrowseContentRefreshed())
             .DisposeWith(_disposables);
 
         ViewModel.ModFiltersApplying
+            .Where(_ => !_contentTransition.IsApplying)
             .Subscribe(HandleFiltersApplying)
             .DisposeWith(_disposables);
 
         ViewModel.ModFiltersApplied
+            .Where(_ => !_contentTransition.IsApplying)
             .ObserveOnWinUI()
             .Subscribe(_ => HandleFiltersChanged())
             .DisposeWith(_disposables);
 
         ViewModel
             .ObserveProperty(x => x.BrowseMode)
+            .Where(_ => !_contentTransition.IsApplying)
             .ObserveOnWinUI()
             .Subscribe(mode =>
             {
@@ -159,6 +179,13 @@ public sealed partial class BrowsePage : Page
 
         _sectionTrackingDisposables?.Dispose();
         _sectionTrackingDisposables = new CompositeDisposable();
+    }
+
+    internal void AnimateGameProfileChange(Action apply)
+    {
+        CancelBrowseContentTransition();
+        _scrollNavigation.Cancel();
+        _contentTransition.StartProfileChange(apply, HandleBrowseContentRefreshed);
     }
 
     private void HandleBrowseContentRefreshed()
@@ -197,6 +224,9 @@ public sealed partial class BrowsePage : Page
 
     private void HandleFiltersApplying(bool narrowing)
     {
+        if (_contentTransition.IsReplacing)
+            CancelBrowseContentTransition();
+
         _scrollNavigation.Cancel();
 
         if (narrowing)
@@ -227,6 +257,7 @@ public sealed partial class BrowsePage : Page
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        CancelBrowseContentTransition();
         _narrowingTransition.Cancel("page unloaded");
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
@@ -498,9 +529,14 @@ public sealed partial class BrowsePage : Page
     // ==========================================
     private void OnSectionClicked(BrowseSectionViewModel section)
     {
+        // The outgoing section list remains visible during the fade-out.
+        if (_contentTransition.IsProfileChangePending || _contentTransition.IsApplying
+            || _pendingBrowseContentChange?.Kind is BrowseContentChangeKind.Namespace or BrowseContentChangeKind.Mode)
+            return;
+
         if (ViewModel.BrowseMode == BrowseMode.Focused)
         {
-            ViewModel.SetFocusedSection(section.Key);
+            NavigateToFocusedSection(section.Key);
             return;
         }
 
@@ -518,6 +554,116 @@ public sealed partial class BrowsePage : Page
 
         _isSectionNavigating = true;
         _scrollNavigation.NavigateTo(targetOffset.Value);
+    }
+
+    private void OnNamespaceSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        var option = e.AddedItems.FirstOrDefault() as StringSelectionOption;
+        var selection = ViewModel.NamespaceSelection;
+        if (ReferenceEquals(option, selection.SelectedOption))
+        {
+            if (_pendingBrowseContentChange?.Kind == BrowseContentChangeKind.Namespace)
+                CancelBrowseContentTransition();
+
+            return;
+        }
+
+        if (_contentTransition.IsProfileChangePending)
+        {
+            RestoreBrowseSelection(BrowseContentChangeKind.Namespace);
+            return;
+        }
+
+        if (!_contentTransition.IsApplying && (option is null || selection.Options.Contains(option)))
+            NavigateBrowseContent(() => selection.SelectedOption = option, BrowseContentChangeKind.Namespace);
+    }
+
+    private void OnBrowseModeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        var mode = (BrowseMode)BrowseModePicker.SelectedIndex;
+        if (mode == ViewModel.BrowseMode)
+        {
+            if (_pendingBrowseContentChange?.Kind == BrowseContentChangeKind.Mode)
+                CancelBrowseContentTransition();
+
+            return;
+        }
+
+        if (_contentTransition.IsProfileChangePending)
+        {
+            RestoreBrowseSelection(BrowseContentChangeKind.Mode);
+            return;
+        }
+
+        if (mode == BrowseMode.Tracking)
+            NavigateBrowseContent(() => ViewModel.BrowseMode = mode, BrowseContentChangeKind.Mode);
+        else if (mode == BrowseMode.Focused)
+            ViewModel.BrowseMode = mode;
+    }
+
+    private void NavigateToFocusedSection(string sectionKey)
+    {
+        if (string.Equals(ViewModel.FocusedSectionKey, sectionKey, StringComparison.OrdinalIgnoreCase))
+        {
+            if (_pendingBrowseContentChange is not null)
+                CancelBrowseContentTransition();
+
+            ResetModsScrollPosition();
+            return;
+        }
+
+        NavigateBrowseContent(() => ViewModel.SetFocusedSection(sectionKey), BrowseContentChangeKind.Section);
+    }
+
+    private void NavigateBrowseContent(Action apply, BrowseContentChangeKind kind)
+    {
+        var change = (apply, kind);
+        if (_pendingBrowseContentChange is { } previous)
+        {
+            // Use the latest choice when the outgoing grid finishes fading.
+            _pendingBrowseContentChange = change;
+            if (previous.Kind != kind)
+                RestoreBrowseSelection(previous.Kind);
+
+            return;
+        }
+
+        _scrollNavigation.Cancel();
+        _pendingBrowseContentChange = change;
+        _contentTransition.Start(ApplyPendingBrowseContent);
+    }
+
+    private void ApplyPendingBrowseContent()
+    {
+        if (_pendingBrowseContentChange is not { } change)
+            return;
+
+        _pendingBrowseContentChange = null;
+        change.Apply();
+        HandleBrowseContentRefreshed();
+    }
+
+    private void CancelBrowseContentTransition()
+    {
+        var pending = _pendingBrowseContentChange;
+        _pendingBrowseContentChange = null;
+        _contentTransition.Cancel();
+        if (pending is { } change)
+            RestoreBrowseSelection(change.Kind);
+    }
+
+    private void RestoreBrowseSelection(BrowseContentChangeKind kind)
+    {
+        if (kind == BrowseContentChangeKind.Namespace)
+            NamespacePicker.SelectedItem = ViewModel.NamespaceSelection.SelectedOption;
+        else if (kind == BrowseContentChangeKind.Mode)
+            BrowseModePicker.SelectedIndex = (int)ViewModel.BrowseMode;
     }
 
     private void UpdateSectionTracking(

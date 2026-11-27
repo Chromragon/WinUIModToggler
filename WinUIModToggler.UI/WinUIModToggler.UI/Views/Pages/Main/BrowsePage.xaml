@@ -71,12 +71,14 @@
             </Grid.RowDefinitions>
 
             <controls:TokenView
+                x:Name="NamespacePicker"
                 Grid.Row="0"
                 Margin="8,8,8,0"
                 CanRemoveTokens="False"
                 IsWrapped="False"
                 SelectionMode="Single"
-                SelectedItem="{x:Bind ViewModel.NamespaceSelection.SelectedOption, Mode=TwoWay}"
+                SelectedItem="{x:Bind ViewModel.NamespaceSelection.SelectedOption, Mode=OneWay}"
+                SelectionChanged="OnNamespaceSelectionChanged"
                 ItemsSource="{x:Bind ViewModel.NamespaceSelection.Options, Mode=OneWay}"
                 DisplayMemberPath="Label" />
 
@@ -109,9 +111,11 @@
 
                 <!-- Segmented Toggle Mode -->
                 <controls:Segmented
+                    x:Name="BrowseModePicker"
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
-                    SelectedIndex="{x:Bind ViewModel.BrowseMode, Mode=TwoWay, Converter={StaticResource BrowseModeToSelectedIndexConverter}}">
+                    SelectedIndex="{x:Bind ViewModel.BrowseMode, Mode=OneWay, Converter={StaticResource BrowseModeToSelectedIndexConverter}}"
+                    SelectionChanged="OnBrowseModeSelectionChanged">
                     <controls:SegmentedItem
                         Content="Tracking"
                         Icon="{ui:FontIcon Glyph=&#xE762;}" />
