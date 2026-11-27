@@ -12,6 +12,10 @@ public sealed partial class BrowseDimensionFilterControl : UserControl
     [GeneratedDependencyProperty]
     public partial BrowseDimensionFilterViewModel? ViewModel { get; set; }
 
+    private const long SameTokenDebounceMs = 300;
+
+    private BrowseDimensionFilterOptionViewModel? _lastToggledOption;
+    private long _lastToggleTime;
     private bool _isUpdatingSelection;
     private IDisposable? _selectionSyncedSubscription;
 
@@ -19,13 +23,18 @@ public sealed partial class BrowseDimensionFilterControl : UserControl
     {
         InitializeComponent();
         ValuesTokenView.Loaded += ValuesTokenView_Loaded;
+        ValuesTokenView.PreviewKeyDown += (_, _) => _lastToggledOption = null;
         Unloaded += OnUnloaded;
     }
 
     private void ValuesTokenView_Loaded(object sender, RoutedEventArgs e)
     {
         _selectionSyncedSubscription?.Dispose();
-        _selectionSyncedSubscription = ViewModel?.SelectionSynced.Subscribe(_ => SyncSelectionFromViewModel());
+        _selectionSyncedSubscription = ViewModel?.SelectionSynced.Subscribe(_ =>
+        {
+            _lastToggledOption = null;
+            SyncSelectionFromViewModel();
+        });
 
         SyncSelectionFromViewModel();
     }
@@ -34,6 +43,7 @@ public sealed partial class BrowseDimensionFilterControl : UserControl
     {
         _selectionSyncedSubscription?.Dispose();
         _selectionSyncedSubscription = null;
+        _lastToggledOption = null;
     }
 
     private void SyncSelectionFromViewModel()
@@ -69,6 +79,13 @@ public sealed partial class BrowseDimensionFilterControl : UserControl
     {
         if (_isUpdatingSelection || ViewModel is null)
             return;
+
+        if (IsRepeatedTokenToggle(e))
+        {
+            // TokenView has already toggled the chip. Restore it before publishing a filter change.
+            SyncSelectionFromViewModel();
+            return;
+        }
 
         _isUpdatingSelection = true;
         try
@@ -112,5 +129,24 @@ public sealed partial class BrowseDimensionFilterControl : UserControl
         {
             _isUpdatingSelection = false;
         }
+    }
+
+    private bool IsRepeatedTokenToggle(SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count + e.RemovedItems.Count != 1)
+        {
+            _lastToggledOption = null;
+            return false;
+        }
+
+        var option = (e.AddedItems.Count == 1 ? e.AddedItems[0] : e.RemovedItems[0])
+            as BrowseDimensionFilterOptionViewModel;
+        long now = Environment.TickCount64;
+        bool repeated = option is not null && ReferenceEquals(option, _lastToggledOption) &&
+            now - _lastToggleTime < SameTokenDebounceMs;
+
+        _lastToggledOption = option;
+        _lastToggleTime = now;
+        return repeated;
     }
 }
