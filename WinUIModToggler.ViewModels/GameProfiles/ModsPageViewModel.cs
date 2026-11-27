@@ -20,7 +20,7 @@ public sealed partial class ModsPageViewModel : ObservableObject
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsLoading { get; private set; }
+    public partial LoadingState LoadingState { get; private set; } = LoadingState.Loading;
 
     [ObservableProperty]
     public partial string? LoadError { get; private set; }
@@ -46,7 +46,7 @@ public sealed partial class ModsPageViewModel : ObservableObject
 
     public async Task LoadAsync(string profileId, string? selectedNamespace, CancellationToken cancellationToken)
     {
-        IsLoading = true;
+        LoadingState = LoadingState.Loading;
         LoadError = null;
         EmptyMessage = null;
 
@@ -76,17 +76,16 @@ public sealed partial class ModsPageViewModel : ObservableObject
             }
 
             UpdateEmptyMessage();
+            LoadingState = LoadingState.Success;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            LoadingState = LoadingState.Idle;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             LoadError = $"Couldn't load mods. {ex.Message}";
-        }
-        finally
-        {
-            IsLoading = false;
+            LoadingState = LoadingState.Error;
         }
     }
 
@@ -121,7 +120,7 @@ public sealed partial class ModsPageViewModel : ObservableObject
     private void RefreshFilter()
     {
         Mods.RefreshFilter();
-        if (!IsLoading && LoadError is null)
+        if (LoadingState == LoadingState.Success)
             UpdateEmptyMessage();
     }
 

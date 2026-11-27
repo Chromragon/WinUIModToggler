@@ -24,18 +24,13 @@
                     ItemsSource="{x:Bind ViewModel.Sections, Mode=OneWay}"
                     SelectionMode="None"
                     IsItemClickEnabled="False"
-                    HorizontalAlignment="Stretch"
-                    ShowsScrollingPlaceholders="False">
+                    HorizontalAlignment="Stretch">
 
                     <ListView.Header>
                         <StackPanel
                             MaxWidth="1064"
                             HorizontalAlignment="Stretch"
                             Spacing="{StaticResource SettingsCardSpacing}">
-
-                            <StackPanel.ChildrenTransitions>
-                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                            </StackPanel.ChildrenTransitions>
 
                             <toolkitControls:SettingsCard
                                 Header="Dimensions"

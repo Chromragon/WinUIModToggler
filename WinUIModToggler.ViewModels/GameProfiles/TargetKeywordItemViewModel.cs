@@ -14,7 +14,7 @@ public sealed partial class TargetKeywordItemViewModel : ObservableObject
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
     [ObservableProperty]
-    public partial string Keyword { get; private set; }
+    public partial string Keyword { get; internal set; }
 
     // ==========================================
     // 🧪 Validation & Form Infrastructure

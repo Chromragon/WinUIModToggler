@@ -93,10 +93,10 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject
     public ModTargetEditorViewModel CreateTargetEditor(IEnumerable<string> knownNamespaces)
     {
         var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
-        return new ModTargetEditorViewModel(_runtime.GetGameProfile(_profileId), mod.Resolved, knownNamespaces);
+        return new ModTargetEditorViewModel(_runtime.GetGameProfile(_profileId), mod.Resolved, knownNamespaces, UpdateTargetAsync);
     }
 
-    public Task UpdateTargetAsync(ModTargetChange change) => UpdateModAsync(async mod =>
+    private Task UpdateTargetAsync(ModTargetChange change) => UpdateModAsync(async mod =>
     {
         var resolved = await _runtime.UpdateModTargetAsync(_profileId, mod.FolderPath, change);
         string? iconPath = resolved is { NamespaceDefinition: { } ns, SectionDefinition: { } section }

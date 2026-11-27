@@ -64,7 +64,6 @@ namespace WinUIModToggler.UI
             services.AddSingleton<ModalService>();
 
             services.AddTransient<GameProfileDetailsPageViewModel>();
-            services.AddTransient<NamespacesPageViewModel>();
             services.AddTransient<NamespaceDetailsPageViewModel>();
             services.AddTransient<SectionDetailsPageViewModel>();
             services.AddTransient<DimensionsPageViewModel>();

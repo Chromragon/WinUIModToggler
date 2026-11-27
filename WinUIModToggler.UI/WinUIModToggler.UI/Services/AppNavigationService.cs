@@ -192,7 +192,6 @@ public sealed class AppNavigationService
         SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
         SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
         SetInitialPresentation(AppRoute.GameProfileDetails, "Game Profile");
-        SetInitialPresentation(AppRoute.Namespaces, "Namespaces");
         SetInitialPresentation(AppRoute.NamespaceDetails, "Namespace");
         SetInitialPresentation(AppRoute.Dimensions, "Dimensions");
         SetInitialPresentation(AppRoute.SectionDetails, "Section");
@@ -237,7 +236,6 @@ public sealed class AppNavigationService
         GameProfilesCoordinator,
         GameProfiles,
         GameProfileDetails,
-        Namespaces,
         NamespaceDetails,
         Dimensions,
         SectionDetails,
@@ -325,9 +323,6 @@ public sealed class NavigationGraph
                                                     AppRoute.SectionDetails,
                                                     typeof(SectionDetailsPage))
                                             ),
-                                        new NavigationNode(
-                                            AppRoute.Namespaces,
-                                            typeof(NamespacesPage)),
                                         new NavigationNode(
                                             AppRoute.Mods,
                                             typeof(ModsPage))

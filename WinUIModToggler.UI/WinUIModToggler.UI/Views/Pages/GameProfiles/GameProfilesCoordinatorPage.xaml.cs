@@ -29,7 +29,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     {
         [AppRoute.GameProfiles] = "GameProfiles",
         [AppRoute.GameProfileDetails] = "GameProfileDetails",
-        [AppRoute.Namespaces] = "Namespaces",
         [AppRoute.NamespaceDetails] = "NamespaceDetails",
         [AppRoute.Dimensions] = "Dimensions",
         [AppRoute.SectionDetails] = "SectionDetails",

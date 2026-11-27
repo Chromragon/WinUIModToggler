@@ -51,53 +51,9 @@ public sealed partial class ModDetailsPage : Page
         try
         {
             var draft = ViewModel.CreateTargetEditor(_knownNamespaces);
-            var editor = new ModTargetEditor(draft);
-            var dialog = new ContentDialog
-            {
-                Title = "Change mod target",
-                Content = editor,
-                PrimaryButtonText = "Save",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                IsPrimaryButtonEnabled = draft.CanSave,
-                XamlRoot = XamlRoot
-            };
-
-            draft.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName == nameof(draft.Change))
-                    editor.SetSaveError(null);
-                if (args.PropertyName == nameof(draft.CanSave))
-                    dialog.IsPrimaryButtonEnabled = draft.CanSave;
-            };
-
-            dialog.PrimaryButtonClick += async (_, args) =>
-            {
-                if (draft.Change is not { } change)
-                {
-                    args.Cancel = true;
-                    return;
-                }
-
-                var deferral = args.GetDeferral();
-                editor.IsEnabled = false;
-                try
-                {
-                    await ViewModel.UpdateTargetAsync(change);
-                }
-                catch (Exception ex)
-                {
-                    args.Cancel = true;
-                    editor.SetSaveError(ex.Message);
-                }
-                finally
-                {
-                    editor.IsEnabled = true;
-                    deferral.Complete();
-                }
-            };
-
-            await dialog.ShowAsync();
+            var modalService = App.Services.GetRequiredService<ModalService>();
+            await modalService.ShowAsync(
+                new ModTargetEditor(draft, modalService.CloseAsync));
         }
         catch (Exception ex)
         {

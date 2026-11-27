@@ -234,3 +234,8 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         // _runtime.UpdateProfileSetting(_profileId, p => p.Settings.IsProfileEnabled = isEnabled);
     }
 }
+
+public sealed class AddNamespaceFields
+{
+    public required FormField<string> RoutingKeyword { get; init; }
+}

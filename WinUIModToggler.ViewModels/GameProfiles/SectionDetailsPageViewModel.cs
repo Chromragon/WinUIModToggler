@@ -147,7 +147,7 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
         IconPath = _runtime.GetSectionIconPath(GameProfileId, NamespaceRoutingKeyword, SectionKey);
 
         RebuildDimensions();
-        RebuildTargets();
+        SyncTargets();
 
         var displayNameFields = new EditSectionDisplayNameFields
         {
@@ -232,37 +232,80 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
         }
     }
 
-    private void RebuildTargets()
+    private void SyncTargets()
     {
-        Targets.Clear();
-        if (_currentSection is null) return;
+        if (_currentSection is not { } section)
+            return;
 
-        foreach (var target in _currentSection.Targets)
-        {
-            var targetId = target.Id;
-            var targetVm = new TargetListItemViewModel(
-                target.Id,
-                target.DisplayName,
-                GetAvailableKeywords,
-                keyword => AddKeywordToTarget(targetId, keyword),
-                newName => UpdateTargetDisplayName(targetId, newName),
-                () => DeleteTarget(targetId),
-                () => Targets.Select(t => t.DisplayName));
-
-            foreach (var kw in target.Keywords)
+        SyncItems(Targets, section.Targets, item => item.Id, target => target.Id, CreateTarget,
+            (item, target) =>
             {
-                var keyword = kw;
-                var kwVm = new TargetKeywordItemViewModel(
-                    keyword,
-                    GetAvailableKeywords,
-                    (oldK, newK) => UpdateKeywordInTarget(targetId, oldK, newK),
-                    k => RemoveKeywordFromTarget(targetId, k));
+                item.DisplayName = target.DisplayName;
+                SyncKeywords(item, target.Keywords);
+            });
+    }
 
-                targetVm.Keywords.Add(kwVm);
+    private TargetListItemViewModel CreateTarget(TargetDefinition target)
+    {
+        string targetId = target.Id;
+        return new TargetListItemViewModel(
+            targetId,
+            target.DisplayName,
+            GetAvailableKeywords,
+            keyword => AddKeywordToTarget(targetId, keyword),
+            name => UpdateTargetDisplayName(targetId, name),
+            () => DeleteTarget(targetId),
+            () => Targets.Select(item => item.DisplayName));
+    }
+
+    private void SyncKeywords(TargetListItemViewModel target, IReadOnlyList<string> keywords) =>
+        SyncItems(target.Keywords, keywords, item => item.Keyword, keyword => keyword,
+            keyword => new TargetKeywordItemViewModel(
+                keyword,
+                GetAvailableKeywords,
+                (oldKeyword, newKeyword) => UpdateKeywordInTarget(target.Id, oldKeyword, newKeyword),
+                removedKeyword => RemoveKeywordFromTarget(target.Id, removedKeyword)),
+            (item, keyword) => item.Keyword = keyword);
+
+    private static void SyncItems<TItem, TData>(
+        ObservableCollection<TItem> items,
+        IReadOnlyList<TData> data,
+        Func<TItem, string> itemKey,
+        Func<TData, string> dataKey,
+        Func<TData, TItem> create,
+        Action<TItem, TData> update)
+        where TItem : class
+    {
+        var keys = data.Select(dataKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (int index = items.Count - 1; index >= 0; index--)
+        {
+            if (!keys.Contains(itemKey(items[index])))
+                items.RemoveAt(index);
+        }
+
+        for (int index = 0; index < data.Count; index++)
+        {
+            var entry = data[index];
+            string key = dataKey(entry);
+            var item = items.Skip(index).FirstOrDefault(candidate =>
+                string.Equals(itemKey(candidate), key, StringComparison.OrdinalIgnoreCase));
+            if (item is null)
+            {
+                item = create(entry);
+                items.Insert(index, item);
+            }
+            else
+            {
+                int currentIndex = items.IndexOf(item);
+                if (currentIndex != index)
+                    items.Move(currentIndex, index);
             }
 
-            Targets.Add(targetVm);
+            update(item, entry);
         }
+
+        while (items.Count > data.Count)
+            items.RemoveAt(items.Count - 1);
     }
 
     // ==========================================
@@ -295,53 +338,20 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
 
     public void AddTarget(string targetName)
     {
-        var cleanedName = targetName.Trim();
-        var targetDef = _runtime.AddTarget(GameProfileId, NamespaceRoutingKeyword, SectionKey, cleanedName);
-
-        var targetId = targetDef.Id;
-        var targetVm = new TargetListItemViewModel(
-            targetDef.Id,
-            targetDef.DisplayName,
-            GetAvailableKeywords,
-            keyword => AddKeywordToTarget(targetId, keyword),
-            newName => UpdateTargetDisplayName(targetId, newName),
-            () => DeleteTarget(targetId),
-            () => Targets.Select(t => t.DisplayName));
-
-        foreach (var kw in targetDef.Keywords)
-        {
-            var keyword = kw;
-            var kwVm = new TargetKeywordItemViewModel(
-                keyword,
-                GetAvailableKeywords,
-                (oldK, newK) => UpdateKeywordInTarget(targetId, oldK, newK),
-                k => RemoveKeywordFromTarget(targetId, k));
-
-            targetVm.Keywords.Add(kwVm);
-        }
-
-        Targets.Add(targetVm);
+        _runtime.AddTarget(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetName.Trim());
+        SyncTargets();
     }
 
     public void DeleteTarget(string targetId)
     {
         _runtime.DeleteTarget(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetId);
-        var targetVm = Targets.FirstOrDefault(t => t.Id == targetId);
-        if (targetVm is not null)
-        {
-            Targets.Remove(targetVm);
-        }
+        SyncTargets();
     }
 
     public void UpdateTargetDisplayName(string targetId, string newDisplayName)
     {
-        var cleanedName = newDisplayName.Trim();
-        _runtime.UpdateTargetDisplayName(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetId, cleanedName);
-        var targetVm = Targets.FirstOrDefault(t => t.Id == targetId);
-        if (targetVm is not null)
-        {
-            targetVm.DisplayName = cleanedName;
-        }
+        _runtime.UpdateTargetDisplayName(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetId, newDisplayName.Trim());
+        SyncTargets();
     }
 
     public void AddKeywordToTarget(string targetId, string newKeyword)
@@ -356,13 +366,7 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
         currentKeywords.Add(cleanedKeyword);
         _runtime.UpdateTargetKeywords(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetId, currentKeywords);
 
-        var kwVm = new TargetKeywordItemViewModel(
-            cleanedKeyword,
-            GetAvailableKeywords,
-            (oldK, newK) => UpdateKeywordInTarget(targetId, oldK, newK),
-            k => RemoveKeywordFromTarget(targetId, k));
-
-        targetVm.Keywords.Add(kwVm);
+        SyncKeywords(targetVm, currentKeywords);
     }
 
     public void RemoveKeywordFromTarget(string targetId, string targetKeyword)
@@ -377,12 +381,7 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
 
         _runtime.UpdateTargetKeywords(GameProfileId, NamespaceRoutingKeyword, SectionKey, targetId, updatedKeywords);
 
-        var kwVm = targetVm.Keywords.FirstOrDefault(
-            k => string.Equals(k.Keyword, targetKeyword, StringComparison.OrdinalIgnoreCase));
-        if (kwVm is not null)
-        {
-            targetVm.Keywords.Remove(kwVm);
-        }
+        SyncKeywords(targetVm, updatedKeywords);
     }
 
     public void UpdateKeywordInTarget(string targetId, string oldKeyword, string newKeyword)

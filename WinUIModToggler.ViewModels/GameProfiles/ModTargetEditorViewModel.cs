@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.ComponentModel;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UIPrimitives.Forms;
@@ -9,15 +10,30 @@ namespace WinUIModToggler.ViewModels.GameProfiles;
 public sealed partial class ModTargetEditorViewModel : ObservableObject
 {
     private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
-    private static readonly Func<string, string?> ValidateKeyword = Validators.ValidRoutingKeyword();
+    private static readonly Func<string, string?> ValidateNamespaceName = CreateNameValidator("Namespace name");
+    private static readonly Func<string, string?> ValidateTargetName = CreateNameValidator("Target name");
+
+    private static Func<string, string?> CreateNameValidator(string fieldName)
+    {
+        var validateKeyword = Validators.ValidRoutingKeyword(
+            $"{fieldName} contains characters or names that cannot be used in folder names.",
+            $"{fieldName} cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming).");
+
+        return value => string.IsNullOrWhiteSpace(value)
+            ? $"{fieldName} cannot be blank."
+            : validateKeyword(value.Trim());
+    }
 
     private readonly GameProfile _profile;
     private readonly ResolvedMod _original;
+    private readonly Func<ModTargetChange, Task> _save;
+    private bool _specifyTarget;
 
     public Selection<StringSelectionOption> NamespaceSelection { get; }
     public Selection<StringSelectionOption> SectionSelection { get; }
     public Selection<StringSelectionOption> TargetSelection { get; }
     public IReadOnlyList<string> InferredNamespaceNames { get; }
+    public FormGroup<InferredModTargetFields, bool> InferredForm { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsManaged), nameof(IsInferred))]
@@ -27,14 +43,18 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
     public bool IsInferred => ModeIndex == 1;
     public bool HasNoManagedNamespaces => _profile.Namespaces.Count == 0;
 
-    [ObservableProperty]
-    public partial string InferredNamespace { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string InferredTarget { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool SpecifyTarget { get; set; }
+    public bool SpecifyTarget
+    {
+        get => _specifyTarget;
+        set
+        {
+            if (SetProperty(ref _specifyTarget, value))
+            {
+                InferredForm.Fields.TargetName.Validate();
+                EvaluateDraft();
+            }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
@@ -48,10 +68,13 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
 
     public bool HasValidationMessage => ValidationMessage is not null;
 
-    public ModTargetEditorViewModel(GameProfile profile, ResolvedMod original, IEnumerable<string> knownNamespaces)
+    public ModTargetEditorViewModel(
+        GameProfile profile, ResolvedMod original, IEnumerable<string> knownNamespaces, Func<ModTargetChange, Task> save)
     {
         _profile = profile;
         _original = original;
+        _save = save;
+        _specifyTarget = original.IsNamespaceManaged || original.Mod.Target.Length > 0;
 
         NamespaceSelection = new(_ => RefreshSections());
         SectionSelection = new(_ => RefreshTargets());
@@ -67,9 +90,29 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
             .Order(NameComparer)
             .ToArray();
 
-        InferredNamespace = original.IsNamespaceManaged ? string.Empty : original.NamespaceRoutingKeyword;
-        InferredTarget = original.Mod.Target;
-        SpecifyTarget = original.IsNamespaceManaged || original.Mod.Target.Length > 0;
+        var fields = new InferredModTargetFields
+        {
+            NamespaceName = new FormField<string>(
+                original.IsNamespaceManaged ? string.Empty : original.NamespaceRoutingKeyword,
+                ValidateNamespaceName,
+                value => _profile.Namespaces.Any(ns => NameComparer.Equals(ns.RoutingKeyword, value.Trim()))
+                    ? "Namespace name matches a managed namespace. Select it under Managed."
+                    : null),
+            TargetName = new FormField<string>(
+                original.Mod.Target,
+                value => SpecifyTarget ? ValidateTargetName(value) : null)
+        };
+
+        InferredForm = FormGroup.Create(fields)
+            .OnSubmit(async values =>
+            {
+                await _save(ReadInferredChange(values));
+                return true;
+            })
+            .Build();
+
+        fields.NamespaceName.PropertyChanged += OnInferredFieldChanged;
+        fields.TargetName.PropertyChanged += OnInferredFieldChanged;
         ModeIndex = original.IsNamespaceManaged ? 0 : 1;
 
         NamespaceSelection.SetSelectedOption(FindOption(NamespaceSelection, original.NamespaceDefinition?.RoutingKeyword));
@@ -115,9 +158,29 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
         selection.Options.FirstOrDefault(option => NameComparer.Equals(option.Value, value));
 
     partial void OnModeIndexChanged(int value) => EvaluateDraft();
-    partial void OnSpecifyTargetChanged(bool value) => EvaluateDraft();
-    partial void OnInferredNamespaceChanged(string value) => EvaluateDraft();
-    partial void OnInferredTargetChanged(string value) => EvaluateDraft();
+    private void OnInferredFieldChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(FormField<string>.Value))
+            EvaluateDraft();
+    }
+
+    public async Task<bool> SaveAsync()
+    {
+        if (Change is not { } change)
+            return false;
+
+        if (change is ModTargetChange.Inferred)
+        {
+            if (await InferredForm.SubmitAsync())
+                return true;
+
+            EvaluateDraft();
+            return false;
+        }
+
+        await _save(change);
+        return true;
+    }
 
     private void EvaluateDraft()
     {
@@ -125,7 +188,7 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
         Change = ModeIndex switch
         {
             0 => GetManagedChange(out message),
-            1 => GetInferredChange(out message),
+            1 => GetInferredChange(),
             _ => null
         };
         ValidationMessage = message;
@@ -158,30 +221,28 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
         return new ModTargetChange.Managed(ns.RoutingKeyword, section.Key, target.Id);
     }
 
-    private ModTargetChange? GetInferredChange(out string? message)
+    private ModTargetChange? GetInferredChange()
     {
-        string ns = InferredNamespace.Trim();
-        string target = SpecifyTarget ? InferredTarget.Trim() : string.Empty;
-        message = ValidateKeyword(ns) ?? ValidateKeyword(target);
-        if (message is not null || ns.Length == 0)
+        if (!InferredForm.IsValid)
             return null;
 
-        if (_profile.Namespaces.Any(managed => NameComparer.Equals(managed.RoutingKeyword, ns)))
-        {
-            message = "This namespace is managed. Select it under Managed.";
-            return null;
-        }
-
-        if (SpecifyTarget && target.Length == 0)
-            return null;
-
+        var change = ReadInferredChange(InferredForm.Fields);
         if (!_original.IsNamespaceManaged
-            && NameComparer.Equals(_original.NamespaceRoutingKeyword, ns)
-            && NameComparer.Equals(_original.Mod.Target, target))
+            && NameComparer.Equals(_original.NamespaceRoutingKeyword, change.NamespaceKeyword)
+            && NameComparer.Equals(_original.Mod.Target, change.Target ?? string.Empty))
         {
             return null;
         }
 
-        return new ModTargetChange.Inferred(ns, SpecifyTarget ? target : null);
+        return change;
     }
+
+    private ModTargetChange.Inferred ReadInferredChange(InferredModTargetFields fields) =>
+        new(fields.NamespaceName.Value.Trim(), SpecifyTarget ? fields.TargetName.Value.Trim() : null);
+}
+
+public sealed class InferredModTargetFields
+{
+    public required FormField<string> NamespaceName { get; init; }
+    public required FormField<string> TargetName { get; init; }
 }
