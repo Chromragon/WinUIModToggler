@@ -6,17 +6,29 @@ namespace WinUIModToggler.AppRuntime.Services;
 
 public sealed partial class AppRuntimeContext
 {
-    public async Task<ParsedMod> UpdateModMetadataAsync(
-        string profileId, string folderPath, string name, string? author, string? version)
-    {
-        name = name.Trim();
-        author = string.IsNullOrWhiteSpace(author) ? null : author.Trim();
-        version = string.IsNullOrWhiteSpace(version) ? null : version.Trim();
+    public Task<ParsedMod> UpdateModMetadataAsync(
+        string profileId, string folderPath, string name, string? author, string? version) =>
+        UpdateModFolderAsync(profileId, folderPath, (_, original) =>
+            (name.Trim(),
+                string.IsNullOrWhiteSpace(author) ? null : author.Trim(),
+                string.IsNullOrWhiteSpace(version) ? null : version.Trim(),
+                original.TargetNamespace, original.Target),
+            (_, _, updated) => updated,
+            "Enter a valid mod name and a version such as 1.2. Author is available for mods with a target.");
 
+    private async Task<TResult> UpdateModFolderAsync<TResult>(
+        string profileId,
+        string folderPath,
+        Func<GameProfile, ModFolderParseResult,
+            (string Name, string? Author, string? Version, string NamespaceTag, string Target)> edit,
+        Func<GameProfile, ParsedMod, ParsedMod, TResult> validate,
+        string validationError)
+    {
         await _modOperationLock.WaitAsync();
         try
         {
-            var settings = GetGameProfile(profileId).Settings;
+            var profile = GetGameProfile(profileId);
+            var settings = profile.Settings;
             string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(settings.ModsFolderPath));
             folderPath = Path.GetFullPath(folderPath);
             if (!string.Equals(Path.GetDirectoryName(folderPath), root, StringComparison.OrdinalIgnoreCase)
@@ -30,38 +42,29 @@ public sealed partial class AppRuntimeContext
             if (!ModFolderParser.TryParse(folderName, disabledPrefix, out var original))
                 throw new ArgumentException("This folder name could not be interpreted as a mod.");
 
+            var (name, author, version, namespaceTag, target) = edit(profile, original);
             string newName = ModFolderNameBuilder.Build(
-                name, author, original.TargetNamespace, original.Target, version, original.IsDisabled, disabledPrefix);
+                name, author, namespaceTag, target, version, original.IsDisabled, disabledPrefix);
             if (name.Length == 0 || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || newName.EndsWith('.')
                 || !ModFolderParser.TryParse(newName, disabledPrefix, out var renamed)
                 || renamed.ModName != name || renamed.Author != author || renamed.Version != version
-                || renamed.Target != original.Target || renamed.TargetNamespace != original.TargetNamespace
+                || renamed.Target != target || renamed.TargetNamespace != namespaceTag
                 || renamed.IsDisabled != original.IsDisabled)
             {
-                throw new ArgumentException(
-                    "Enter a valid mod name and a version such as 1.2. Author is available for mods with a target.");
+                throw new ArgumentException(validationError);
             }
 
-            if (original.ModName == name && original.Author == author && original.Version == version)
+            if (original.ModName == name && original.Author == author && original.Version == version
+                && original.Target == target && original.TargetNamespace == namespaceTag)
+            {
                 newName = folderName;
+            }
 
             string destination = Path.Combine(root, newName);
-            var updated = new ParsedMod
-            {
-                FolderName = newName,
-                FolderPath = destination,
-                IsDisabled = renamed.IsDisabled,
-                HasExplicitNamespace = renamed.TargetNamespace.Length > 0,
-                NamespaceRoutingKeyword = string.IsNullOrEmpty(renamed.TargetNamespace)
-                    ? settings.PrimaryNamespaceRoutingKeyword : renamed.TargetNamespace,
-                Target = renamed.Target,
-                ModName = name,
-                Author = author,
-                Version = version
-            };
-
+            var updated = CreateParsedMod(renamed, destination, settings);
+            var result = validate(profile, CreateParsedMod(original, folderPath, settings), updated);
             if (destination == folderPath)
-                return updated;
+                return result;
 
             string oldKey = original.NormalizedFolderName;
             string newKey = renamed.NormalizedFolderName;
@@ -75,9 +78,10 @@ public sealed partial class AppRuntimeContext
             var presets = UserWorkspaceStorage.LoadPresets(profileId);
             var mix = UserWorkspaceStorage.LoadMixState(profileId);
 
+            bool routingChanged = original.Target != target || original.TargetNamespace != namespaceTag;
             await ExecuteFileOperationAsync(() =>
             {
-                RenameModFolder(profileId, folderPath, destination, oldKey, newKey, presets, mix);
+                RenameModFolder(profile, folderPath, destination, oldKey, newKey, presets, mix, routingChanged);
 
                 if (CurrentGameProfile is { } active && active.Settings.ProfileId == profileId)
                 {
@@ -101,7 +105,7 @@ public sealed partial class AppRuntimeContext
                 return Task.CompletedTask;
             });
 
-            return updated;
+            return result;
         }
         finally
         {
@@ -109,10 +113,26 @@ public sealed partial class AppRuntimeContext
         }
     }
 
+    private static ParsedMod CreateParsedMod(ModFolderParseResult parsed, string path, GameProfileSettings settings) =>
+        new()
+        {
+            FolderName = Path.GetFileName(path),
+            FolderPath = path,
+            IsDisabled = parsed.IsDisabled,
+            HasExplicitNamespace = parsed.TargetNamespace.Length > 0,
+            NamespaceRoutingKeyword = parsed.TargetNamespace.Length == 0
+                ? settings.PrimaryNamespaceRoutingKeyword : parsed.TargetNamespace,
+            Target = parsed.Target,
+            ModName = parsed.ModName,
+            Author = parsed.Author,
+            Version = parsed.Version
+        };
+
     private static void RenameModFolder(
-        string profileId, string source, string destination, string oldKey, string newKey,
-        List<ModPreset> presets, GameProfileMixState mix)
+        GameProfile profile, string source, string destination, string oldKey, string newKey,
+        List<ModPreset> presets, GameProfileMixState mix, bool routingChanged)
     {
+        string profileId = profile.Settings.ProfileId;
         var originals = new List<(List<string> Entries, string[] Values)>();
         bool ReplaceName(IEnumerable<List<string>> lists)
         {
@@ -141,6 +161,16 @@ public sealed partial class AppRuntimeContext
         bool presetsSaved = false;
         try
         {
+            if (routingChanged)
+            {
+                // A new conflict key can change what existing layers would enable.
+                // Keep the layers consistent with the folder states the user already has on disk.
+                var scan = ModScanner.ScanMods(profile);
+                var resolved = ModResolver.Resolve(scan.ParsedMods, profile);
+                ReconcileMixWithDisk(profile, scan.ParsedMods, resolved, presets, mix, out bool reconciled);
+                mixChanged |= reconciled;
+            }
+
             if (presetsChanged)
             {
                 UserWorkspaceStorage.SavePresets(profileId, presets);

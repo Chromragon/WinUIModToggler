@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using System.Linq;
 using System.Threading;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
@@ -61,7 +62,8 @@ public sealed partial class ModsPage : Page
         _navigation.NavigateTo(AppRoute.ModDetails, new NavigationContext
         {
             GameProfileId = _profileId,
-            Mod = mod
+            Mod = mod,
+            KnownModNamespaces = ViewModel.NamespaceFilter.Options.Select(option => option.Value).ToArray()
         });
     }
 }

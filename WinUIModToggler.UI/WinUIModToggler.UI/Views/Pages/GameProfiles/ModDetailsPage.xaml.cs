@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
+using WinUIModToggler.UI.Views.Controls.GameProfiles;
 using WinUIModToggler.UIPrimitives.Forms;
 using WinUIModToggler.ViewModels.GameProfiles;
 
@@ -16,6 +17,7 @@ namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
 public sealed partial class ModDetailsPage : Page
 {
     private readonly AppNavigationService _navigation;
+    private string[] _knownNamespaces = [];
     public ModDetailsPageViewModel ViewModel { get; }
 
     public ModDetailsPage()
@@ -34,7 +36,68 @@ public sealed partial class ModDetailsPage : Page
 
         try
         {
+            _knownNamespaces = context.KnownModNamespaces;
             ViewModel.Initialize(context.GameProfileId, mod);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
+        }
+    }
+
+    private async void ChangeTarget_Click(object sender, RoutedEventArgs e)
+    {
+        PageError.IsOpen = false;
+        try
+        {
+            var draft = ViewModel.CreateTargetEditor(_knownNamespaces);
+            var editor = new ModTargetEditor(draft);
+            var dialog = new ContentDialog
+            {
+                Title = "Change mod target",
+                Content = editor,
+                PrimaryButtonText = "Save",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+                IsPrimaryButtonEnabled = draft.CanSave,
+                XamlRoot = XamlRoot
+            };
+
+            draft.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(draft.Change))
+                    editor.SetSaveError(null);
+                if (args.PropertyName == nameof(draft.CanSave))
+                    dialog.IsPrimaryButtonEnabled = draft.CanSave;
+            };
+
+            dialog.PrimaryButtonClick += async (_, args) =>
+            {
+                if (draft.Change is not { } change)
+                {
+                    args.Cancel = true;
+                    return;
+                }
+
+                var deferral = args.GetDeferral();
+                editor.IsEnabled = false;
+                try
+                {
+                    await ViewModel.UpdateTargetAsync(change);
+                }
+                catch (Exception ex)
+                {
+                    args.Cancel = true;
+                    editor.SetSaveError(ex.Message);
+                }
+                finally
+                {
+                    editor.IsEnabled = true;
+                    deferral.Complete();
+                }
+            };
+
+            await dialog.ShowAsync();
         }
         catch (Exception ex)
         {

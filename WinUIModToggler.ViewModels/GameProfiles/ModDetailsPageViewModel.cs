@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using System.Reactive;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
@@ -89,16 +90,38 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject
     public Task UpdateVersionAsync(string? version) =>
         UpdateMetadataAsync(mod => (mod.ModName, mod.Author, version));
 
-    private async Task UpdateMetadataAsync(Func<ParsedMod, (string Name, string? Author, string? Version)> edit)
+    public ModTargetEditorViewModel CreateTargetEditor(IEnumerable<string> knownNamespaces)
+    {
+        var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
+        return new ModTargetEditorViewModel(_runtime.GetGameProfile(_profileId), mod.Resolved, knownNamespaces);
+    }
+
+    public Task UpdateTargetAsync(ModTargetChange change) => UpdateModAsync(async mod =>
+    {
+        var resolved = await _runtime.UpdateModTargetAsync(_profileId, mod.FolderPath, change);
+        string? iconPath = resolved is { NamespaceDefinition: { } ns, SectionDefinition: { } section }
+            ? GameProfileAssets.GetSectionIconPath(ns.NamespaceFolderPath, section.Key)
+            : null;
+        return new ModListItemViewModel(resolved, iconPath);
+    });
+
+    private Task UpdateMetadataAsync(Func<ParsedMod, (string Name, string? Author, string? Version)> edit) =>
+        UpdateModAsync(async mod =>
+        {
+            var (name, author, version) = edit(mod.ParsedMod);
+            var updated = await _runtime.UpdateModMetadataAsync(_profileId, mod.FolderPath, name, author, version);
+            return mod with { Resolved = mod.Resolved with { Mod = updated } };
+        });
+
+    private async Task UpdateModAsync(Func<ModListItemViewModel, Task<ModListItemViewModel>> edit)
     {
         await _editLock.WaitAsync();
         try
         {
             var mod = Mod ?? throw new InvalidOperationException("No mod is open.");
-            var (name, author, version) = edit(mod.ParsedMod);
-            var updated = await _runtime.UpdateModMetadataAsync(_profileId, mod.FolderPath, name, author, version);
+            var updated = await edit(mod);
             ModLinks.UpdateFolderPath(updated.FolderPath);
-            Mod = mod with { Resolved = mod.Resolved with { Mod = updated } };
+            Mod = updated;
         }
         finally
         {

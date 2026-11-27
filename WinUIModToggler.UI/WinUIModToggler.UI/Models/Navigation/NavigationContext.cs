@@ -12,6 +12,7 @@ public sealed class NavigationContext
     public string CharacterName { get; init; } = string.Empty;
     public string CharacterKey { get; init; } = string.Empty;
     public ModListItemViewModel? Mod { get; init; }
+    public string[] KnownModNamespaces { get; init; } = [];
     public ModsListState? ModsList { get; init; }
     public NavigationContext() { }
 }

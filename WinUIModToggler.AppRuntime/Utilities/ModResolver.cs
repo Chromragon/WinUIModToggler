@@ -24,6 +24,33 @@ public static class ModResolver
             .ToList();
     }
 
+    public static string? FindTargetKeyword(
+        GameProfile profile,
+        NamespaceDefinition ns,
+        SectionDefinition section,
+        TargetDefinition target,
+        string preferredKeyword)
+    {
+        var index = BuildNamespaceIndex(profile);
+        var candidate = new ParsedMod { NamespaceRoutingKeyword = ns.RoutingKeyword, HasExplicitNamespace = true };
+        foreach (string keyword in target.Keywords.Prepend(preferredKeyword))
+        {
+            if (string.IsNullOrWhiteSpace(keyword) || keyword != keyword.Trim()
+                || keyword.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || keyword.Contains('-') || keyword.Contains('(') || keyword.Contains(')'))
+            {
+                continue;
+            }
+
+            candidate.Target = keyword;
+            var resolved = Resolve(candidate, index);
+            if (resolved is not null && resolved.SectionDefinition == section && resolved.TargetDefinition == target)
+                return keyword;
+        }
+
+        return null;
+    }
+
     private static ResolvedMod? Resolve(
         ParsedMod mod,
         IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex)

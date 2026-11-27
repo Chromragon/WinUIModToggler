@@ -275,8 +275,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         LoadingState = LoadingState.Success;
     }
 
-    private void RefreshModCards(
-    IReadOnlyCollection<ResolvedMod> namespaceMods)
+    private void RefreshModCards(IEnumerable<ResolvedMod> namespaceMods)
     {
         _allMods.Clear();
 
@@ -423,7 +422,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     {
         return Mods
             .Cast<ModCardViewModel>()
-            .FirstOrDefault(x => x.SectionKey == sectionKey);
+            .FirstOrDefault(x => string.Equals(x.SectionKey, sectionKey, StringComparison.OrdinalIgnoreCase));
     }
 
     private bool FilterMod(object item)
@@ -443,7 +442,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     {
         return Sections
             .Cast<BrowseSectionViewModel>()
-            .FirstOrDefault(x => x.Key == sectionKey);
+            .FirstOrDefault(x => string.Equals(x.Key, sectionKey, StringComparison.OrdinalIgnoreCase));
     }
 
     public void SetFocusedSection(string? sectionKey)
@@ -458,7 +457,13 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     {
         if (BrowseMode == BrowseMode.Tracking)
         {
-            RefreshModCards(_currentNamespaceMods);
+            // Match the sidebar's section order even when folder names use routing aliases.
+            var sectionOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int index = 0; index < _allSections.Count; index++)
+                sectionOrder.TryAdd(_allSections[index].Key, index);
+
+            RefreshModCards(_currentNamespaceMods.OrderBy(mod =>
+                sectionOrder.GetValueOrDefault(GetSectionKey(mod), int.MaxValue)));
         }
         else if (FocusedSectionKey is null)
         {

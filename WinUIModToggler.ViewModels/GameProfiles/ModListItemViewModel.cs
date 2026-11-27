@@ -19,7 +19,7 @@ public sealed record ModListItemViewModel(ResolvedMod Resolved, string? IconPath
 
     private string? SectionName => Resolved.SectionDefinition?.DisplayName;
 
-    public string TargetDisplay => string.IsNullOrWhiteSpace(TargetName) ? "Unassigned"
+    public string TargetDisplay => string.IsNullOrWhiteSpace(TargetName) ? "No target"
         : SectionName is { } section && !string.Equals(section, TargetName, StringComparison.OrdinalIgnoreCase)
             ? $"{section} · {TargetName}" : TargetName;
 

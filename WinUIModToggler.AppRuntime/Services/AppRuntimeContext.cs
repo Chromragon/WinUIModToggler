@@ -870,7 +870,9 @@ public sealed partial class AppRuntimeContext
             var mixState = UserWorkspaceStorage.LoadMixState(gameProfile.Settings.ProfileId);
             var resolvedMods = ModResolver.Resolve(result.ParsedMods, gameProfile);
 
-            var eval = ReconcileMixWithDisk(gameProfile, result.ParsedMods, resolvedMods, presets, mixState);
+            var eval = ReconcileMixWithDisk(gameProfile, result.ParsedMods, resolvedMods, presets, mixState, out bool mixChanged);
+            if (mixChanged)
+                UserWorkspaceStorage.SaveMixState(gameProfile.Settings.ProfileId, mixState);
 
             _presets.OnNext(presets);
             _mixState = mixState;
@@ -1359,12 +1361,13 @@ public sealed partial class AppRuntimeContext
         return conflicts;
     }
 
-    private SelectionMixEvaluationResult ReconcileMixWithDisk(
+    private static SelectionMixEvaluationResult ReconcileMixWithDisk(
         GameProfile profile,
         IReadOnlyList<ParsedMod> parsedMods,
         IReadOnlyList<ResolvedMod> resolvedMods,
         List<ModPreset> presets,
-        GameProfileMixState mixState)
+        GameProfileMixState mixState,
+        out bool mutated)
     {
         string prefix = profile.Settings.DisabledFolderPrefix;
         var existingNorms = parsedMods
@@ -1378,7 +1381,7 @@ public sealed partial class AppRuntimeContext
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Older mix files lack layer IDs. Assign them once so reloads preserve row identity.
-        bool mutated = false;
+        mutated = false;
         foreach (var layer in mixState.Layers.Where(layer => layer.Id == Guid.Empty))
         {
             layer.Id = Guid.NewGuid();
@@ -1403,10 +1406,7 @@ public sealed partial class AppRuntimeContext
         }
 
         if (mutated)
-        {
             mixState.LastExpectedEnabledMods = eval.ExpectedEnabledMods.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
-            UserWorkspaceStorage.SaveMixState(profile.Settings.ProfileId, mixState);
-        }
 
         return eval;
     }

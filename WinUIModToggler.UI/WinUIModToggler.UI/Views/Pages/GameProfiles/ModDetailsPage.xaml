@@ -175,7 +175,7 @@
                     </toolkitControls:SettingsCard>
 
                     <toolkitControls:SettingsCard
-                        Description="Target metadata interpreted from the mod's folder name"
+                        Description="Where this mod applies"
                         Header="Target"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xF272;}">
 
@@ -195,7 +195,18 @@
                                     Source="{x:Bind ViewModel.Mod.IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}" />
                             </Border>
 
-                            <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.Mod.TargetDisplay, Mode=OneWay}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind ViewModel.Mod.TargetDisplay, Mode=OneWay}" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind ViewModel.Mod.Namespace, Mode=OneWay}" />
+                            </StackPanel>
+
+                            <Button
+                                AutomationProperties.Name="Change mod target"
+                                Click="ChangeTarget_Click"
+                                Content="Change" />
                         </StackPanel>
                     </toolkitControls:SettingsCard>
 
@@ -279,13 +290,6 @@
                                 </Button.Flyout>
                             </Button>
                         </StackPanel>
-                    </toolkitControls:SettingsCard>
-
-                    <toolkitControls:SettingsCard
-                        Header="Namespace"
-                        Description="The namespace used to interpret this mod"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}">
-                        <TextBlock Text="{x:Bind ViewModel.Mod.Namespace, Mode=OneWay}" />
                     </toolkitControls:SettingsCard>
 
                     <toolkitControls:SettingsCard
