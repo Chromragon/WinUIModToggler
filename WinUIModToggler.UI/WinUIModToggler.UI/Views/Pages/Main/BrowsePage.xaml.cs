@@ -614,10 +614,17 @@ public sealed partial class BrowsePage : Page
             return;
         }
 
-        if (mode == BrowseMode.Tracking)
-            NavigateBrowseContent(() => ViewModel.BrowseMode = mode, BrowseContentChangeKind.Mode);
-        else if (mode == BrowseMode.Focused)
-            ViewModel.BrowseMode = mode;
+        if (mode is BrowseMode.Tracking or BrowseMode.Focused)
+        {
+            NavigateBrowseContent(() =>
+            {
+                // The mode observer skips changes applied during the pane transition.
+                if (mode == BrowseMode.Focused)
+                    StopSectionTracking();
+
+                ViewModel.BrowseMode = mode;
+            }, BrowseContentChangeKind.Mode);
+        }
     }
 
     private void NavigateToFocusedSection(string sectionKey)
