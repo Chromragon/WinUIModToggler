@@ -17,7 +17,6 @@ namespace WinUIModToggler.UI.Services;
 
 public sealed class PreviewImageCacheService
 {
-    private const int ProfileWarmupCardCount = 24;
     private readonly AppRuntimeContext _runtime;
     private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<bool> Load)> _cache = [];
     private int _activeLoads;
@@ -46,7 +45,7 @@ public sealed class PreviewImageCacheService
         if (!ReferenceEquals(_runtime.CurrentGameProfile, profile) || cancellationToken.IsCancellationRequested)
             return Task.CompletedTask;
 
-        var folders = mods.Take(ProfileWarmupCardCount).Select(mod => mod.FolderPath).ToArray();
+        var folders = mods.Select(mod => mod.FolderPath).ToArray();
         var (width, height) = CardThemeLayoutHelper.ResolveFlipViewDimensions(_runtime.GetCurrentCardTheme());
 
         // Directory enumeration runs off the UI thread. Bitmap creation and cache access stay on it.
