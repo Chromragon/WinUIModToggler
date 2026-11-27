@@ -58,6 +58,7 @@ public static class ModScanner
                 FolderPath = folderPath,
                 IsDisabled = parsed.IsDisabled,
 
+                HasExplicitNamespace = parsed.TargetNamespace.Length > 0,
                 NamespaceRoutingKeyword = namespaceRoutingKeyword,
                 Target = parsed.Target,
 

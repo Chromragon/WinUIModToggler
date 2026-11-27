@@ -168,30 +168,12 @@
                         </toolkitControls:SettingsExpander.ItemTemplate>
                     </toolkitControls:SettingsExpander>
 
-                    <toolkitControls:SettingsExpander
+                    <toolkitControls:SettingsCard
                         Header="Mods"
-                        Description="Manage interpreted mods and review unresolved discoveries"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE7B8;}">
-                        <toolkitControls:SettingsExpander.Items>
-                            <toolkitControls:SettingsCard
-                                Header="Character Mods"
-                                Description="Manage mods targeting playable character outfits"
-                                IsClickEnabled="True"
-                                Click="CharacterMods_Click"/>
-
-                            <toolkitControls:SettingsCard
-                                Header="Other Mods"
-                                Description="Manage mods targeting non-playable assets such as NPCs, weapons, UI, and environment"
-                                IsClickEnabled="True"
-                                Click="OtherMods_Click"/>
-
-                            <toolkitControls:SettingsCard
-                                Header="Unresolved Mods"
-                                Description="Review and resolve mods that could not be interpreted automatically"
-                                IsClickEnabled="True"
-                                Click="UnresolvedMods_Click"/>
-                        </toolkitControls:SettingsExpander.Items>
-                    </toolkitControls:SettingsExpander>
+                        Description="Browse mods and edit their details"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE7B8;}"
+                        IsClickEnabled="True"
+                        Click="ModsCard_Click" />
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 

@@ -70,12 +70,8 @@ namespace WinUIModToggler.UI
             services.AddTransient<DimensionsPageViewModel>();
             //services.AddTransient<CharactersPageViewModel>();
             //services.AddTransient<CharacterDetailsPageViewModel>();
-            //services.AddTransient<CharacterModsPageViewModel>();
-            //services.AddTransient<CharacterModDetailsPageViewModel>();
-            //services.AddTransient<OtherModsPageViewModel>();
-            //services.AddTransient<OtherModDetailsPageViewModel>();
-            //services.AddTransient<UnresolvedModsPageViewModel>();
-            //services.AddTransient<ModsPageViewModel>();
+            services.AddTransient<ModsPageViewModel>();
+            services.AddTransient<ModDetailsPageViewModel>();
         }
     }
 }

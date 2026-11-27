@@ -174,9 +174,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 x.NamespaceRoutingKeyword,
                 option.Value,
                 StringComparison.OrdinalIgnoreCase))
-            .Where(x =>
-                !x.IsNamespaceManaged ||
-                x.SectionDefinition is not null)
             .ToList();
 
         var namespaceDefinition = _gameProfile.Namespaces.FirstOrDefault(

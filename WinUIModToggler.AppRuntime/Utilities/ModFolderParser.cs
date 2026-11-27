@@ -70,6 +70,8 @@ internal static class ModFolderParser
         if (match.Success)
         {
             target = match.Groups["target"].Value.Trim();
+            if (target.Length == 0)
+                return false;
 
             author = match.Groups["author"].Success
                 ? match.Groups["author"].Value.Trim()
@@ -77,12 +79,16 @@ internal static class ModFolderParser
 
             modName = match.Groups["mod"].Value.Trim();
         }
-        else
+        else if (targetNamespace.Length > 0)
         {
-            // A mod can exist without a target.
+            // An explicit namespace can introduce an untargeted mod, such as [Misc] TileGUI.
             target = string.Empty;
             author = null;
             modName = remainder.Trim();
+        }
+        else
+        {
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(modName))

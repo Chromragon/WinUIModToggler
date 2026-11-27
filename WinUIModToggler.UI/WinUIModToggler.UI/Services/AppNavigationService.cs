@@ -19,7 +19,6 @@ public sealed class AppNavigationService
     private readonly BehaviorSubject<NavigationAction?> _actionStream = new(null);
     private readonly Subject<AppRoute> _completionStream = new();
     private readonly Subject<NavigationPresentationUpdate> _presentationChanged = new();
-    private readonly Dictionary<(AppRoute Source, AppRoute Target), List<TransitionStep>> _transitionMap = new();
     private IDisposable? _activeRouteSubscription;
 
     public IObservable<NavigationAction> ActionFired => _actionStream
@@ -37,7 +36,6 @@ public sealed class AppNavigationService
 
     public AppNavigationService()
     {
-        RegisterTransitionMatrix();
         RegisterDefaultPresentation();
     }
 
@@ -95,10 +93,7 @@ public sealed class AppNavigationService
 
         _activeRouteSubscription?.Dispose();
 
-        if (!_transitionMap.TryGetValue((source, target), out var steps))
-        {
-            steps = CalculateRoute(source, target);
-        }
+        var steps = CalculateRoute(source, target);
 
         if (steps.Count == 0)
         {
@@ -186,32 +181,6 @@ public sealed class AppNavigationService
         _presentationChanged.Dispose();
     }
 
-    private void RegisterTransitionMatrix()
-    {
-        // Custom route overrides can live here if the graph-derived route ever needs a special case.
-
-        // Route overrides for navigating to/from CharacterModDetails via ModsCoordinator
-
-        // From CharacterModDetails to sibling mod tabs within ModsCoordinator
-        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.CharacterMods)] =
-        [
-            new TransitionStep(AppRoute.ModsCoordinator),
-            new TransitionStep(AppRoute.CharacterMods)
-        ];
-
-        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.OtherMods)] =
-        [
-            new TransitionStep(AppRoute.ModsCoordinator),
-            new TransitionStep(AppRoute.OtherMods)
-        ];
-
-        _transitionMap[(AppRoute.CharacterModDetails, AppRoute.UnresolvedMods)] =
-        [
-            new TransitionStep(AppRoute.ModsCoordinator),
-            new TransitionStep(AppRoute.UnresolvedMods)
-        ];
-    }
-
     private void RegisterDefaultPresentation()
     {
         SetInitialPresentation(AppRoute.Browse, "Browse");
@@ -229,8 +198,8 @@ public sealed class AppNavigationService
         SetInitialPresentation(AppRoute.SectionDetails, "Section");
         SetInitialPresentation(AppRoute.Characters, "Characters");
         SetInitialPresentation(AppRoute.CharacterDetails, "Character");
-        SetInitialPresentation(AppRoute.ModsCoordinator, "Mods");
-        SetInitialPresentation(AppRoute.CharacterModDetails, "Character Mod");
+        SetInitialPresentation(AppRoute.Mods, "Mods");
+        SetInitialPresentation(AppRoute.ModDetails, "Mod");
     }
 
     private void SetInitialPresentation(AppRoute view, string label)
@@ -274,12 +243,8 @@ public sealed class AppNavigationService
         SectionDetails,
         Characters,
         CharacterDetails,
-            // Mods Coordinator
-            ModsCoordinator,
-            CharacterMods,
-            OtherMods,
-            UnresolvedMods,
-        CharacterModDetails,
+        Mods,
+        ModDetails,
     }
 
 /// <summary>
@@ -362,7 +327,14 @@ public sealed class NavigationGraph
                                             ),
                                         new NavigationNode(
                                             AppRoute.Namespaces,
-                                            typeof(NamespacesPage))
+                                            typeof(NamespacesPage)),
+                                        new NavigationNode(
+                                            AppRoute.Mods,
+                                            typeof(ModsPage))
+                                            .WithChildren(
+                                                new NavigationNode(
+                                                    AppRoute.ModDetails,
+                                                    typeof(ModDetailsPage)))
                                     ))))
     ];
 

@@ -20,26 +20,27 @@ public static class ModFolderNameBuilder
             builder.Append(disabledPrefix);
         }
 
-        if (!string.Equals(
-                targetNamespace,
-                "Character",
-                StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(targetNamespace))
         {
             builder.Append('[');
             builder.Append(targetNamespace);
             builder.Append("] ");
         }
 
-        builder.Append(target);
-
-        if (!string.IsNullOrWhiteSpace(author))
+        if (!string.IsNullOrWhiteSpace(target))
         {
-            builder.Append(" (");
-            builder.Append(author);
-            builder.Append(')');
+            builder.Append(target);
+
+            if (!string.IsNullOrWhiteSpace(author))
+            {
+                builder.Append(" (");
+                builder.Append(author);
+                builder.Append(')');
+            }
+
+            builder.Append(" - ");
         }
 
-        builder.Append(" - ");
         builder.Append(modName);
 
         if (!string.IsNullOrWhiteSpace(version))

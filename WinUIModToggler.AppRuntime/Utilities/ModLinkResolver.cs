@@ -43,7 +43,7 @@ public static class ModLinkResolver
     string displayName,
     string url)
     {
-        displayName = displayName.Trim();
+        displayName = ValidateDisplayName(displayName);
         url = NormalizeUrl(url);
 
         string shortcutPath = Path.Combine(
@@ -71,7 +71,7 @@ public static class ModLinkResolver
     string displayName,
     string url)
     {
-        displayName = displayName.Trim();
+        displayName = ValidateDisplayName(displayName);
         url = NormalizeUrl(url);
 
         if (!File.Exists(existingShortcutPath))
@@ -89,27 +89,26 @@ public static class ModLinkResolver
             StringComparison.OrdinalIgnoreCase);
 
         string shortcutPath = existingShortcutPath;
-
         if (isRename)
         {
-            shortcutPath = Path.Combine(
-                folder,
-                $"{displayName}.url");
+            var replacement = await CreateLink(folder, displayName, url);
+            shortcutPath = replacement.ShortcutPath;
 
-            if (File.Exists(shortcutPath))
+            try
             {
-                throw new IOException(
-                    $"A link named '{displayName}' already exists.");
+                File.Delete(existingShortcutPath);
             }
-
-            File.Move(
-                existingShortcutPath,
-                shortcutPath);
+            catch
+            {
+                File.Delete(shortcutPath);
+                throw;
+            }
         }
-
-        await WriteShortcut(
-            shortcutPath,
-            url);
+        else
+        {
+            displayName = currentFileName;
+            await WriteShortcut(shortcutPath, url, overwrite: true);
+        }
 
         return new ModLinkInfo(
             ShortcutPath: shortcutPath,
@@ -129,33 +128,43 @@ public static class ModLinkResolver
         return Task.CompletedTask;
     }
 
+    private static string ValidateDisplayName(string displayName)
+    {
+        displayName = displayName.Trim();
+        if (displayName.Length == 0 || displayName.EndsWith('.')
+            || displayName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("Enter a valid link name.");
+        }
+
+        return displayName;
+    }
+
     private static string NormalizeUrl(string url)
     {
         url = url.Trim();
-
-        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        string address = url.Contains("://", StringComparison.Ordinal) ? url : "https://" + url;
+        if (url.Contains('\r') || url.Contains('\n') || !Uri.TryCreate(address, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.Host.Length == 0)
         {
-            return "https://" + url;
+            throw new ArgumentException("Enter a valid web address.");
         }
 
-        return url;
+        return uri.AbsoluteUri;
     }
 
-    private static async Task WriteShortcut(
-        string shortcutPath,
-        string url)
+    private static async Task WriteShortcut(string shortcutPath, string url, bool overwrite = false)
     {
-        string contents =
-$"""
-[InternetShortcut]
-URL={url}
-""";
-
-        await File.WriteAllTextAsync(
-            shortcutPath,
-            contents,
-            Encoding.UTF8);
+        string temporaryPath = Path.Combine(Path.GetDirectoryName(shortcutPath)!, Path.GetRandomFileName());
+        try
+        {
+            await File.WriteAllTextAsync(temporaryPath, $"[InternetShortcut]\r\nURL={url}\r\n", Encoding.UTF8);
+            File.Move(temporaryPath, shortcutPath, overwrite);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
 
     private static string? ReadShortcutUrl(string shortcutPath)

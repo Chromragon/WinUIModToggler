@@ -104,36 +104,12 @@ public sealed partial class GameProfileDetailsPage : Page
         }
     }
 
-    private void CharacterMods_Click(object sender, RoutedEventArgs e)
+    private void ModsCard_Click(object sender, RoutedEventArgs e)
     {
-        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-
-        _navService.NavigateTo(AppRoute.CharacterMods, new NavigationContext
+        _navService.NavigateTo(AppRoute.Mods, new NavigationContext
         {
-            GameProfileId = ViewModel.GameProfileId
-        });
-    }
-
-    private void OtherMods_Click(object sender, RoutedEventArgs e)
-    {
-        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-
-        _navService.NavigateTo(AppRoute.OtherMods, new NavigationContext
-        {
-            GameProfileId = ViewModel.GameProfileId
-        });
-    }
-
-    private void UnresolvedMods_Click(object sender, RoutedEventArgs e)
-    {
-        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-        ScrollViewer.SetHorizontalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Hidden);
-
-        _navService.NavigateTo(AppRoute.UnresolvedMods, new NavigationContext
-        {
-            GameProfileId = ViewModel.GameProfileId
+            GameProfileId = ViewModel.GameProfileId,
+            ModsList = new ModsListState()
         });
     }
 }

@@ -15,6 +15,7 @@ public sealed class ParsedMod
     public bool IsDisabled { get; set; }
 
     // Parsed Convention
+    internal bool HasExplicitNamespace { get; init; }
     public string NamespaceRoutingKeyword { get; set; } = string.Empty;
     public string Target { get; set; } = string.Empty;
     public string ModName { get; set; } = string.Empty;

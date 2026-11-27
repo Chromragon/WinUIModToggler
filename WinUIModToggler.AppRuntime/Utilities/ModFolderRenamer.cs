@@ -2,38 +2,28 @@
 
 public static class ModFolderRenamer
 {
-    public static string Rename(
-        string folderPath,
-        string disabledPrefix,
-        string modName,
-        string? author,
-        string? version,
-        string targetNamespace,
-        string target,
-        bool isDisabled) 
+    public static void MoveTo(string source, string destination)
     {
-        var newFolderName = ModFolderNameBuilder.Build(
-            modName: modName,
-            author: author,
-            version: version,
-            targetNamespace: targetNamespace,
-            target: target,
-            isDisabled: isDisabled,
-            disabledPrefix: disabledPrefix);
+        if (string.Equals(source, destination, StringComparison.Ordinal))
+            return;
 
-        var parentDirectory = Path.GetDirectoryName(folderPath)!;
-        var newFolderPath = Path.Combine(parentDirectory, newFolderName);
-
-        if (string.Equals(
-                folderPath,
-                newFolderPath,
-                StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
         {
-            return folderPath;
+            Directory.Move(source, destination);
+            return;
         }
 
-        Directory.Move(folderPath, newFolderPath);
-
-        return newFolderPath;
+        // A case-only rename needs an intermediate path on Windows.
+        string temporaryPath = Path.Combine(Path.GetDirectoryName(source)!, Guid.NewGuid().ToString("N"));
+        Directory.Move(source, temporaryPath);
+        try
+        {
+            Directory.Move(temporaryPath, destination);
+        }
+        catch
+        {
+            Directory.Move(temporaryPath, source);
+            throw;
+        }
     }
 }

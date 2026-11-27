@@ -196,6 +196,20 @@ internal static class UserWorkspaceStorage
         File.WriteAllText(path, json);
     }
 
+    private static void SaveJsonAtomically<T>(string path, T data)
+    {
+        string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+        try
+        {
+            SaveJson(temporaryPath, data);
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
     public static string GetProfilePresetsDirectory(string profileId) =>
         Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Presets", profileId);
 
@@ -218,7 +232,7 @@ internal static class UserWorkspaceStorage
 
         string dir = GetProfilePresetsDirectory(profileId);
         Directory.CreateDirectory(dir);
-        SaveJson(Path.Combine(dir, "Presets.json"), presets);
+        SaveJsonAtomically(Path.Combine(dir, "Presets.json"), presets);
     }
 
     public static GameProfileMixState LoadMixState(string profileId)
@@ -240,7 +254,7 @@ internal static class UserWorkspaceStorage
 
         string dir = GetProfilePresetsDirectory(profileId);
         Directory.CreateDirectory(dir);
-        SaveJson(Path.Combine(dir, "MixState.json"), mixState);
+        SaveJsonAtomically(Path.Combine(dir, "MixState.json"), mixState);
     }
 
     private static void EnsureGamesFolderExists()

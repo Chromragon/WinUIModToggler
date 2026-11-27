@@ -1,0 +1,25 @@
+using WinUIModToggler.AppRuntime.Models;
+
+namespace WinUIModToggler.ViewModels.GameProfiles;
+
+public sealed record ModListItemViewModel(ResolvedMod Resolved, string? IconPath)
+{
+    public ParsedMod ParsedMod => Resolved.Mod;
+    public string FolderPath => ParsedMod.FolderPath;
+    public string FolderName => ParsedMod.FolderName;
+    public string Name => ParsedMod.ModName;
+    public string Namespace => Resolved.NamespaceRoutingKeyword;
+    public string TargetName => Resolved.TargetDisplayName;
+    public bool HasIcon => IconPath is not null;
+    public string AuthorDisplay => ParsedMod.Author ?? "Unspecified";
+    public string VersionDisplay => ParsedMod.Version ?? "Unspecified";
+
+    private string? SectionName => Resolved.SectionDefinition?.DisplayName;
+
+    public string TargetDisplay => string.IsNullOrWhiteSpace(TargetName) ? "Unassigned"
+        : SectionName is { } section && !string.Equals(section, TargetName, StringComparison.OrdinalIgnoreCase)
+            ? $"{section} · {TargetName}" : TargetName;
+
+    public string Description => string.Join(" · ", new[] { Namespace, SectionName ?? TargetName, ParsedMod.Author }
+        .Where(value => !string.IsNullOrWhiteSpace(value)));
+}

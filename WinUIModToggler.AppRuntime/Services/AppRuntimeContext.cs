@@ -8,7 +8,7 @@ using WinUIModToggler.AppRuntime.Utilities;
 
 namespace WinUIModToggler.AppRuntime.Services;
 
-public sealed class AppRuntimeContext
+public sealed partial class AppRuntimeContext
 {
     // ===========================================================================
     // 🛑 INFRASTRUCTURE & SUBSCRIPTIONS
@@ -955,6 +955,8 @@ public sealed class AppRuntimeContext
             var resolvedMods = ModResolver.Resolve(allMods, profile);
             var targetResolved = resolvedMods.FirstOrDefault(x => x.Mod == targetMod)
                 ?? ModResolver.Resolve(targetMod, profile);
+            if (targetResolved is null)
+                return;
 
             var added = new List<string>();
             var removed = new List<string>();
@@ -963,7 +965,7 @@ public sealed class AppRuntimeContext
             {
                 bool turningOn = targetMod.IsDisabled;
 
-                if (turningOn && targetResolved is not null)
+                if (turningOn)
                 {
                     var conflictKey = SelectionMixEngine.GetConflictKey(targetResolved);
                     if (conflictKey is not null)
@@ -1028,7 +1030,7 @@ public sealed class AppRuntimeContext
 
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            return await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, resolvedMods, eval);
         }
         finally
         {
@@ -1051,7 +1053,7 @@ public sealed class AppRuntimeContext
 
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            return await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, resolvedMods, eval);
         }
         finally
         {
@@ -1071,7 +1073,7 @@ public sealed class AppRuntimeContext
             _mixState.Layers.Clear();
             var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
             var eval = EvaluateCurrentMix(profile, resolvedMods);
-            return await ApplyExpectedModsToDiskAsync(profile, eval);
+            return await ApplyExpectedModsToDiskAsync(profile, resolvedMods, eval);
         }
         finally
         {
@@ -1365,13 +1367,14 @@ public sealed class AppRuntimeContext
         GameProfileMixState mixState)
     {
         string prefix = profile.Settings.DisabledFolderPrefix;
-        var existingNorms = resolvedMods
-            .Select(x => SelectionMixEngine.GetNormalizedFolderName(x.Mod, prefix))
+        var existingNorms = parsedMods
+            .Select(mod => SelectionMixEngine.GetNormalizedFolderName(mod, prefix))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var actualEnabledSet = parsedMods
-            .Where(m => !m.IsDisabled)
-            .Select(m => SelectionMixEngine.GetNormalizedFolderName(m, prefix))
+        var actualEnabledSet = resolvedMods
+            .Select(resolved => resolved.Mod)
+            .Where(mod => !mod.IsDisabled)
+            .Select(mod => SelectionMixEngine.GetNormalizedFolderName(mod, prefix))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Older mix files lack layer IDs. Assign them once so reloads preserve row identity.
@@ -1422,16 +1425,17 @@ public sealed class AppRuntimeContext
 
     private async Task<bool> ApplyExpectedModsToDiskAsync(
         GameProfile profile,
+        IReadOnlyList<ResolvedMod> resolvedMods,
         SelectionMixEvaluationResult eval)
     {
         var settings = profile.Settings;
         string prefix = settings.DisabledFolderPrefix;
-        var parsedMods = _parsedMods.Value;
+        var mods = resolvedMods.Select(resolved => resolved.Mod);
         bool disabledAnyMod = false;
 
         await ExecuteFileOperationAsync(() =>
         {
-            foreach (var mod in parsedMods.Where(m => !m.IsDisabled))
+            foreach (var mod in mods.Where(m => !m.IsDisabled))
             {
                 string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
                 if (!eval.ExpectedEnabledMods.Contains(norm))
@@ -1441,7 +1445,7 @@ public sealed class AppRuntimeContext
                 }
             }
 
-            foreach (var mod in parsedMods.Where(m => m.IsDisabled))
+            foreach (var mod in mods.Where(m => m.IsDisabled))
             {
                 string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
                 if (eval.ExpectedEnabledMods.Contains(norm))
@@ -1466,82 +1470,6 @@ public sealed class AppRuntimeContext
             .ToList();
 
         UserWorkspaceStorage.SaveMixState(profileId, _mixState);
-    }
-
-    public async Task<string> RenameModAsync(ParsedMod mod, string modName)
-    {
-        string newFolderPath = mod.FolderPath;
-
-        await ExecuteFileOperationAsync(() =>
-        {
-            newFolderPath = ModFolderRenamer.Rename(
-                mod.FolderPath,
-                // should be profile containing mod
-                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
-                modName: modName,
-                author: mod.Author,
-                version: mod.Version,
-                targetNamespace: mod.NamespaceRoutingKeyword,
-                target: mod.Target,
-                isDisabled: mod.IsDisabled);
-
-            mod.FolderPath = newFolderPath;
-            mod.ModName = modName;
-
-            return Task.CompletedTask;
-        });
-
-        return newFolderPath;
-    }
-
-    public async Task<string> UpdateModAuthorAsync(ParsedMod mod, string? author)
-    {
-        string newFolderPath = mod.FolderPath;
-
-        await ExecuteFileOperationAsync(() =>
-        {
-            newFolderPath = ModFolderRenamer.Rename(
-                mod.FolderPath,
-                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
-                modName: mod.ModName,
-                author: author,
-                version: mod.Version,
-                targetNamespace: mod.NamespaceRoutingKeyword,
-                target: mod.Target,
-                isDisabled: mod.IsDisabled);
-
-            mod.FolderPath = newFolderPath;
-            mod.Author = author;
-
-            return Task.CompletedTask;
-        });
-
-        return newFolderPath;
-    }
-
-    public async Task<string> UpdateModVersionAsync(ParsedMod mod, string? version)
-    {
-        string newFolderPath = mod.FolderPath;
-
-        await ExecuteFileOperationAsync(() =>
-        {
-            newFolderPath = ModFolderRenamer.Rename(
-                mod.FolderPath,
-                disabledPrefix: _selectedGameProfile.Value!.Settings.DisabledFolderPrefix,
-                modName: mod.ModName,
-                author: mod.Author,
-                version: version,
-                targetNamespace: mod.NamespaceRoutingKeyword,
-                target: mod.Target,
-                isDisabled: mod.IsDisabled);
-
-            mod.FolderPath = newFolderPath;
-            mod.Version = version;
-
-            return Task.CompletedTask;
-        });
-
-        return newFolderPath;
     }
 
     // ===========================================================================
@@ -1885,12 +1813,12 @@ public sealed class AppRuntimeContext
     //}
 
     public Task<ModLinkInfo> AddModLinkAsync(
-        ParsedMod mod,
+        string folderPath,
         string displayName,
         string url)
     {
         return ModLinkResolver.CreateLink(
-            mod.FolderPath,
+            folderPath,
             displayName,
             url);
     }

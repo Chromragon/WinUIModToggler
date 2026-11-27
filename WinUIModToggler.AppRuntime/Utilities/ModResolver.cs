@@ -25,17 +25,18 @@ public static class ModResolver
     }
 
     private static ResolvedMod? Resolve(
-    ParsedMod mod,
-    IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex)
+        ParsedMod mod,
+        IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex)
     {
         if (string.IsNullOrWhiteSpace(mod.NamespaceRoutingKeyword))
             return null;
 
-        // An unconfigured namespace is inferred from the filesystem convention.
-        if (!namespaceIndex.TryGetValue(
-                mod.NamespaceRoutingKeyword,
-                out var namespaceDefinition))
+        if (!namespaceIndex.TryGetValue(mod.NamespaceRoutingKeyword, out var namespaceDefinition))
         {
+            // Only a tag in the folder name can introduce an inferred namespace.
+            if (!mod.HasExplicitNamespace)
+                return null;
+
             return new ResolvedMod(
                 mod,
                 NamespaceDefinition: null,
@@ -43,32 +44,25 @@ public static class ModResolver
                 TargetDefinition: null);
         }
 
-        SectionDefinition? section = null;
-        TargetDefinition? target = null;
+        if (string.IsNullOrWhiteSpace(mod.Target))
+            return null;
 
-        if (!string.IsNullOrWhiteSpace(mod.Target))
+        ResolvedMod? resolved = null;
+        foreach (var section in namespaceDefinition.Sections)
         {
-            foreach (var candidateSection in namespaceDefinition.Sections)
-            {
-                var targetIndex = BuildTargetIndex(candidateSection);
+            var targetIndex = BuildTargetIndex(section);
 
-                if (!targetIndex.TryGetValue(mod.Target, out var matchedTarget))
-                    continue;
+            if (!targetIndex.TryGetValue(mod.Target, out var target))
+                continue;
 
-                // The same target keyword resolves to multiple sections.
-                if (section is not null)
-                    return null;
+            // The same target keyword resolves to multiple sections.
+            if (resolved is not null)
+                return null;
 
-                section = candidateSection;
-                target = matchedTarget;
-            }
+            resolved = new ResolvedMod(mod, namespaceDefinition, section, target);
         }
 
-        return new ResolvedMod(
-            mod,
-            namespaceDefinition,
-            section,
-            target);
+        return resolved;
     }
 
     private static Dictionary<string, NamespaceDefinition> BuildNamespaceIndex(

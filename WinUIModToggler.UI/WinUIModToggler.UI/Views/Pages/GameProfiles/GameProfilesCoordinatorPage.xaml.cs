@@ -20,7 +20,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     private readonly AppNavigationService _navService;
     private IDisposable? _navigationSubscription;
     private IDisposable? _presentationSubscription;
-    private IDisposable? _breadcrumbSubscription;
 
     // 💾 Minimalistic cache keeping track of context payloads for backward/forward navigation state
     private readonly Dictionary<AppRoute, object?> _parameterCache = new();
@@ -36,19 +35,9 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         [AppRoute.SectionDetails] = "SectionDetails",
         [AppRoute.Characters] = "Characters",
         [AppRoute.CharacterDetails] = "CharacterDetails",
-        [AppRoute.ModsCoordinator] = "ModsCoordinator",
-        [AppRoute.CharacterModDetails] = "CharacterModDetails"
+        [AppRoute.Mods] = "Mods",
+        [AppRoute.ModDetails] = "ModDetails"
     });
-
-    private AppRoute _activeModRoute = AppRoute.CharacterMods;
-
-    private static bool IsModsTab(AppRoute target) => target switch
-    {
-        AppRoute.CharacterMods => true,
-        AppRoute.OtherMods => true,
-        AppRoute.UnresolvedMods => true,
-        _ => false
-    };
 
     public GameProfilesCoordinatorPage()
     {
@@ -66,14 +55,12 @@ public sealed partial class GameProfilesCoordinatorPage : Page
     {
         SubscribeToNavigation();
         SubscribeToPresentationUpdates();
-        SubscribeToBreadcrumbState();
     }
 
     private void GameProfilesCoordinatorPage_Unloaded(object? sender, RoutedEventArgs e)
     {
         _navigationSubscription?.Dispose();
         _presentationSubscription?.Dispose();
-        _breadcrumbSubscription?.Dispose();
     }
 
     // ==========================================
@@ -102,17 +89,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             .Where(update => NavigationMap.Routes.Contains(update.View))
             .ObserveOnWinUI()
             .Subscribe(HandlePresentationUpdate);
-    }
-
-    private void SubscribeToBreadcrumbState()
-    {
-        _breadcrumbSubscription = _navService.ActionFired
-            .Where(action => IsModsTab(action.Target))
-            .ObserveOnWinUI()
-            .Subscribe(action =>
-            {
-                _activeModRoute = action.Target;
-            });
     }
 
     private void HandlePresentationUpdate(NavigationPresentationUpdate update)
@@ -212,13 +188,6 @@ public sealed partial class GameProfilesCoordinatorPage : Page
 
             // 🔍 Check if we have a historically cached parameter for this parent target view level
             _parameterCache.TryGetValue(targetView, out var cachedContext);
-
-            // 💡 If the user clicked the breadcrumb representing the Mods section, 
-            // redirect the navigation to the active sub-tab route instead!
-            if (targetView == AppRoute.ModsCoordinator || IsModsTab(targetView))
-            {
-                targetView = _activeModRoute;
-            }
 
             // Re-fire navigation targeting the selected level with its original historical parameters intact
             _navService.NavigateTo(targetView, cachedContext);

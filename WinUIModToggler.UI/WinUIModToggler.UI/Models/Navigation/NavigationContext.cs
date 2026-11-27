@@ -1,11 +1,6 @@
-namespace WinUIModToggler.UI.Models.Navigation;
+using WinUIModToggler.ViewModels.GameProfiles;
 
-public enum ModsTab
-{
-    Character,
-    Other,
-    Unresolved
-}
+namespace WinUIModToggler.UI.Models.Navigation;
 
 public sealed class NavigationContext
 {
@@ -16,7 +11,13 @@ public sealed class NavigationContext
     public string SectionDisplayName { get; init; } = string.Empty;
     public string CharacterName { get; init; } = string.Empty;
     public string CharacterKey { get; init; } = string.Empty;
-    public string ModFolderPath { get; init; } = string.Empty;
-    public ModsTab InitialModsTab { get; init; } = ModsTab.Character;
+    public ModListItemViewModel? Mod { get; init; }
+    public ModsListState? ModsList { get; init; }
     public NavigationContext() { }
+}
+
+public sealed class ModsListState
+{
+    public string SearchText { get; set; } = string.Empty;
+    public string? NamespaceKeyword { get; set; }
 }
