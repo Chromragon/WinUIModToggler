@@ -10,7 +10,7 @@ public sealed partial class AppRuntimeContext
         UpdateModFolderAsync(profileId, folderPath, (profile, original) =>
         {
             var (namespaceTag, target) = GetNewRouting(profile, original, change);
-            return (original.ModName, target.Length == 0 ? null : original.Author, original.Version, namespaceTag, target);
+            return (original.ModName, original.Author, original.Version, namespaceTag, target);
         }, ValidateNewRouting,
             "This target and mod name cannot be represented together in a mod folder name.");
 

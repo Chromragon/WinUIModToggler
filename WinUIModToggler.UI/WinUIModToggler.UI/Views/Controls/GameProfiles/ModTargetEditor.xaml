@@ -73,11 +73,6 @@
             IsOpen="{x:Bind ViewModel.HasValidationMessage, Mode=OneWay}"
             Message="{x:Bind ViewModel.ValidationMessage, Mode=OneWay}"
             Severity="Warning" />
-        <InfoBar
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.LosesAuthor, Mode=OneWay}"
-            Message="Saving without a target removes the author from the mod's folder name."
-            Severity="Warning" />
         <InfoBar x:Name="SaveError" IsClosable="False" Severity="Error" />
     </StackPanel>
 </UserControl>

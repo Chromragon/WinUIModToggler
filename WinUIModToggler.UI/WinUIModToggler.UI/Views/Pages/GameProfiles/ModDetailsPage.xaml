@@ -114,7 +114,6 @@
                             <Button
                                 x:Name="AuthorOptionsButton"
                                 AutomationProperties.Name="Author options"
-                                Visibility="{x:Bind ViewModel.Mod.CanEditAuthor, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Width="36"
                                 Height="32"
                                 Padding="0"

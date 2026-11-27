@@ -14,32 +14,38 @@ public static class ModFolderNameBuilder
         string disabledPrefix)
     {
         var builder = new StringBuilder();
+        bool hasNamespace = !string.IsNullOrWhiteSpace(targetNamespace);
+        bool hasTarget = !string.IsNullOrWhiteSpace(target);
+        bool hasAuthor = !string.IsNullOrWhiteSpace(author);
+        // An empty author field keeps a dash in an untargeted mod name unambiguous.
+        bool writeAuthorField = hasTarget ? hasAuthor : hasNamespace && (hasAuthor || modName?.Contains('-') == true);
 
         if (isDisabled && !string.IsNullOrWhiteSpace(disabledPrefix))
         {
             builder.Append(disabledPrefix);
         }
 
-        if (!string.IsNullOrWhiteSpace(targetNamespace))
+        if (hasNamespace)
         {
             builder.Append('[');
             builder.Append(targetNamespace);
             builder.Append("] ");
         }
 
-        if (!string.IsNullOrWhiteSpace(target))
-        {
+        if (hasTarget)
             builder.Append(target);
 
-            if (!string.IsNullOrWhiteSpace(author))
-            {
-                builder.Append(" (");
-                builder.Append(author);
-                builder.Append(')');
-            }
-
-            builder.Append(" - ");
+        if (writeAuthorField)
+        {
+            if (hasTarget)
+                builder.Append(' ');
+            builder.Append('(');
+            builder.Append(hasAuthor ? author : null);
+            builder.Append(')');
         }
+
+        if (hasTarget || writeAuthorField)
+            builder.Append(" - ");
 
         builder.Append(modName);
 

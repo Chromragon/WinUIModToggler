@@ -14,7 +14,7 @@ public sealed partial class AppRuntimeContext
                 string.IsNullOrWhiteSpace(version) ? null : version.Trim(),
                 original.TargetNamespace, original.Target),
             (_, _, updated) => updated,
-            "Enter a valid mod name and a version such as 1.2. Author is available for mods with a target.");
+            "Check the mod name and author. Use a version such as 1.2.");
 
     private async Task<TResult> UpdateModFolderAsync<TResult>(
         string profileId,

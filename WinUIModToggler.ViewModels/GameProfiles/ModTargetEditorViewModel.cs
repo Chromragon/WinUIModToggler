@@ -37,12 +37,10 @@ public sealed partial class ModTargetEditorViewModel : ObservableObject
     public partial bool SpecifyTarget { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSave), nameof(LosesAuthor))]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
     public partial ModTargetChange? Change { get; private set; }
 
     public bool CanSave => Change is not null;
-    public bool LosesAuthor => Change is ModTargetChange.Inferred { Target: null }
-        && _original.Mod.Author is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasValidationMessage))]

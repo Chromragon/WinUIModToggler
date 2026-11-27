@@ -22,6 +22,12 @@ internal static class ModFolderParser
             @"^(?<target>.+?)(?:\s*\((?<author>[^)]*)\))?\s*-\s*(?<mod>.+)$",
             RegexOptions.Compiled);
 
+    // [Namespace] (<Author>) - <Mod Name> with no target.
+    private static readonly Regex UntargetedConventionRegex =
+        new(
+            @"^\((?<author>[^)]*)\)\s*-\s*(?<mod>.+)$",
+            RegexOptions.Compiled);
+
     // [Namespace]
     private static readonly Regex NamespaceRegex =
         new(
@@ -61,7 +67,10 @@ internal static class ModFolderParser
                 return false;
         }
 
-        Match match = ConventionRegex.Match(remainder);
+        // A parenthesized author can stand alone when the folder has an explicit namespace.
+        Match match = targetNamespace.Length > 0 ? UntargetedConventionRegex.Match(remainder) : Match.Empty;
+        if (!match.Success)
+            match = ConventionRegex.Match(remainder);
 
         string target;
         string? author;
@@ -70,7 +79,7 @@ internal static class ModFolderParser
         if (match.Success)
         {
             target = match.Groups["target"].Value.Trim();
-            if (target.Length == 0)
+            if (match.Groups["target"].Success && target.Length == 0)
                 return false;
 
             author = match.Groups["author"].Success

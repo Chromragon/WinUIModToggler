@@ -125,7 +125,7 @@ public sealed partial class ModDetailsPage : Page
 
     private void EditAuthor_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Mod is { CanEditAuthor: true } mod)
+        if (ViewModel.Mod is { } mod)
         {
             var form = ViewModel.EditAuthorForm;
             OpenMetadataEditor(form, form.Fields.Author, mod.ParsedMod.Author,
