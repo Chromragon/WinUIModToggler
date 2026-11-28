@@ -1,0 +1,50 @@
+<toolkitControls:SettingsExpander
+    x:Class="WinUIModToggler.UI.Views.Controls.GameProfiles.ModKeybindCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:utilities="using:WinUIModToggler.UI.Utilities"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
+    xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    Header="{x:Bind ViewModel.Title, Mode=OneWay}"
+    Description="{x:Bind ViewModel.Condition, Mode=OneWay}"
+    HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE765;}">
+
+    <Button Content="Add Shortcut" Click="AddShortcut_Click" />
+
+    <toolkitControls:SettingsExpander.ItemsHeader>
+        <ItemsControl
+            ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}"
+            HorizontalContentAlignment="Stretch"
+            IsTabStop="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:ModShortcutViewModel">
+                    <Grid
+                        ColumnDefinitions="*,Auto"
+                        ColumnSpacing="12"
+                        Padding="58,8,16,8"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <common:KbdGroup
+                                Keys="{x:Bind utilities:ModShortcutKeycaps.FromBinding(Value), Mode=OneWay}"
+                                VerticalAlignment="Center" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind Direction}"
+                                VerticalAlignment="Center"
+                                Visibility="{x:Bind Direction, Converter={StaticResource StringToVisibilityConverter}}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="Edit"
+                            Tag="{x:Bind}"
+                            Click="EditShortcut_Click" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </toolkitControls:SettingsExpander.ItemsHeader>
+</toolkitControls:SettingsExpander>

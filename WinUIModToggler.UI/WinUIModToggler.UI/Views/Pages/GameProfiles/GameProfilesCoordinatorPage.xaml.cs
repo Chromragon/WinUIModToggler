@@ -72,12 +72,7 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         _navigationSubscription = _navService.ActionFired
             .WhereTargetBelongsTo(NavigationMap.Routes)
             .ObserveOnWinUI()
-            .Subscribe(HandleNavigation);
-    }
-
-    private void HandleNavigation(NavigationAction action)
-    {
-        NavigateToInnerView(action.Target, action.Payload);
+            .Subscribe(NavigateToInnerView);
     }
 
     private void SubscribeToPresentationUpdates()
@@ -101,8 +96,10 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         UpdateBreadcrumbs(currentView);
     }
 
-    private void NavigateToInnerView(AppRoute target, object? parameter)
+    private void NavigateToInnerView(NavigationAction action)
     {
+        var target = action.Target;
+        var parameter = action.Payload;
         var pageType = _navService.GetPageType(target);
 
         // 💾 Cache the incoming parameter parameter context for this destination node.
@@ -117,7 +114,8 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             parameter = cachedParam;
         }
 
-        if (ContentFrame.CurrentSourcePageType == pageType) return;
+        var currentPageType = ContentFrame.CurrentSourcePageType;
+        if (currentPageType == pageType) return;
 
         // Kill scrollbars on outgoing page so they don't slide across the screen during transition
         if (ContentFrame.Content is DependencyObject currentContent)
@@ -125,15 +123,20 @@ public sealed partial class GameProfilesCoordinatorPage : Page
             HideScrollBars(currentContent);
         }
 
-        NavigationTransitionInfo transitionInfo;
+        // The enclosing frame handles the entrance when the request starts outside Game Profiles.
+        bool enteringFromOutside = action.Source is AppRoute source
+            && !_navService.GetPath(source).Any(node => node.View == AppRoute.GameProfilesCoordinator);
 
-        if (ContentFrame.CurrentSourcePageType == null)
+        NavigationTransitionInfo transitionInfo;
+        if (enteringFromOutside
+            || currentPageType is null
+            || _navService.GetViewFromPageType(currentPageType) is not AppRoute currentRoute)
         {
             transitionInfo = new SuppressNavigationTransitionInfo();
         }
         else
         {
-            int currentDepth = (BreadcrumbHeader.ItemsSource is List<string> currentCrumbs) ? currentCrumbs.Count : 1;
+            int currentDepth = _navService.GetDepth(currentRoute);
             int targetDepth = _navService.GetDepth(target);
 
             var effect = targetDepth > currentDepth

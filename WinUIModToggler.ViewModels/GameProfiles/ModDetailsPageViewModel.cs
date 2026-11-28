@@ -1,30 +1,49 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.Reactive;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
+using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.UIPrimitives.Forms;
+using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
-public sealed partial class ModDetailsPageViewModel : ObservableObject
+public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposable
 {
     private readonly AppRuntimeContext _runtime;
+    private readonly IUiScheduler _uiScheduler;
     private readonly SemaphoreSlim _editLock = new(1, 1);
+    private readonly SerialDisposable _loadSubscription = new();
     private string _profileId = string.Empty;
 
     [ObservableProperty]
     public partial ModListItemViewModel? Mod { get; private set; }
 
+    [ObservableProperty]
+    public partial LoadingState LoadingState { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadWarning))]
+    public partial string? LoadWarning { get; private set; }
+
+    public bool HasLoadWarning => LoadWarning is not null;
+
     public FormGroup<RenameModFields, Unit> RenameModForm { get; }
     public FormGroup<EditAuthorFields, Unit> EditAuthorForm { get; }
     public FormGroup<EditVersionFields, Unit> EditVersionForm { get; }
     public ModLinksViewModel ModLinks { get; }
+    public ModKeybindsViewModel Keybinds { get; }
 
-    public ModDetailsPageViewModel(AppRuntimeContext runtime)
+    public ModDetailsPageViewModel(AppRuntimeContext runtime, IUiScheduler uiScheduler)
     {
         _runtime = runtime;
+        _uiScheduler = uiScheduler;
         ModLinks = new ModLinksViewModel(runtime, _editLock);
+        Keybinds = new ModKeybindsViewModel(runtime, _editLock, () =>
+            (_profileId, Mod?.FolderPath ?? throw new InvalidOperationException("No mod is open.")));
 
         var renameFields = new RenameModFields
         {
@@ -76,10 +95,32 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject
 
     public void Initialize(string profileId, ModListItemViewModel mod)
     {
+        if (_loadSubscription.IsDisposed)
+            return;
+
+        _loadSubscription.Disposable = Disposable.Empty;
+        LoadingState = LoadingState.Loading;
+        LoadWarning = null;
         _profileId = profileId;
         Mod = mod;
-        ModLinks.Load(mod.FolderPath);
+
+        _loadSubscription.Disposable = Observable
+            .FromAsync(cancellationToken =>
+            {
+                ModLinks.Load(mod.FolderPath);
+                return Keybinds.LoadAsync(cancellationToken);
+            })
+            .Select(_ => (string?)null)
+            .Catch((Exception error) => Observable.Return<string?>(error.Message))
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(warning =>
+            {
+                LoadWarning = warning;
+                LoadingState = LoadingState.Success;
+            });
     }
+
+    public void Dispose() => _loadSubscription.Dispose();
 
     public Task RenameAsync(string name) =>
         UpdateMetadataAsync(mod => (name, mod.Author, mod.Version));

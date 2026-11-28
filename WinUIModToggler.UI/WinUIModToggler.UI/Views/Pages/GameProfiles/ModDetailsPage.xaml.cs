@@ -26,6 +26,8 @@ public sealed partial class ModDetailsPage : Page
         _navigation = App.Services.GetRequiredService<AppNavigationService>();
 
         InitializeComponent();
+
+        Unloaded += (_, _) => ViewModel.Dispose();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -34,15 +36,8 @@ public sealed partial class ModDetailsPage : Page
         if (e.Parameter is not NavigationContext { Mod: { } mod } context)
             return;
 
-        try
-        {
-            _knownNamespaces = context.KnownModNamespaces;
-            ViewModel.Initialize(context.GameProfileId, mod);
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex.Message);
-        }
+        _knownNamespaces = context.KnownModNamespaces;
+        ViewModel.Initialize(context.GameProfileId, mod);
     }
 
     private async void ChangeTarget_Click(object sender, RoutedEventArgs e)
