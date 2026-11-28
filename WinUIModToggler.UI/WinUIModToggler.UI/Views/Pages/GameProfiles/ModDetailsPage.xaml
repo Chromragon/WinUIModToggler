@@ -5,6 +5,7 @@
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
@@ -44,7 +45,7 @@
                                 Severity="Error" />
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Description="Used to identify this mod in the UI and in its folder name"
                                 Header="Mod Name"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE932;}">
@@ -104,9 +105,9 @@
                                         </Button.Flyout>
                                     </Button>
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Description="Optional author information used to identify the creator of this mod"
                                 Header="Author"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE77B;}">
@@ -190,9 +191,9 @@
                                         </Button.Flyout>
                                     </Button>
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Description="Where this mod applies"
                                 Header="Target"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xF272;}">
@@ -226,9 +227,9 @@
                                         Click="ChangeTarget_Click"
                                         Content="Change" />
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Description="The version reported for this mod"
                                 Header="Version"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE823;}">
@@ -308,9 +309,9 @@
                                         </Button.Flyout>
                                     </Button>
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Header="Mod Folder"
                                 Description="The mod's directory on disk"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8B7;}">
@@ -322,7 +323,7 @@
                                         Text="{x:Bind ViewModel.Mod.FolderName, Mode=OneWay}" />
                                     <Button Content="Open folder" Click="OpenFolder_Click" />
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
                             <gameProfilesControls:ModLinksCard ViewModel="{x:Bind ViewModel.ModLinks}" />
 
@@ -332,7 +333,7 @@
                                 <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Keybinds" />
                                 <ItemsControl ItemsSource="{x:Bind ViewModel.Keybinds.Actions}">
                                     <ItemsControl.ItemContainerTransitions>
-                                        <TransitionCollection />
+                                        <RepositionThemeTransition IsStaggeringEnabled="False" />
                                     </ItemsControl.ItemContainerTransitions>
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
