@@ -1,4 +1,3 @@
-using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,8 +8,11 @@ using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-public sealed partial class SectionCard : SettingsCard
+public sealed partial class SectionCard : UserControl
 {
+    public event RoutedEventHandler? Click;
+
+    private void Card_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
     private readonly SectionIconCacheService _sectionIconCacheService;
 
     public static readonly DependencyProperty ViewModelProperty =
@@ -51,6 +53,7 @@ public sealed partial class SectionCard : SettingsCard
 
     private void BindViewModel(SectionListItemViewModel vm)
     {
+        Card.Header = vm.DisplayName;
         DisplayNameText.Text = vm.DisplayName;
         SummaryText.Text = vm.Summary;
 

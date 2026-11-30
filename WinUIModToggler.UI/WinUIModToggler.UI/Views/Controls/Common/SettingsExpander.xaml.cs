@@ -1,4 +1,5 @@
 using CommunityToolkit.WinUI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 
@@ -16,6 +17,12 @@ public sealed partial class SettingsExpander : UserControl
     [GeneratedDependencyProperty]
     public partial IconElement? HeaderIcon { get; set; }
 
+    [GeneratedDependencyProperty(DefaultValue = 20d)]
+    public partial double HeaderIconMaxSize { get; set; }
+
+    [GeneratedDependencyProperty(DefaultValueCallback = nameof(CreateDefaultHeaderIconMargin))]
+    public partial Thickness HeaderIconMargin { get; set; }
+
     [GeneratedDependencyProperty]
     public partial object? HeaderContent { get; set; }
 
@@ -26,4 +33,6 @@ public sealed partial class SettingsExpander : UserControl
     public partial bool IsExpanded { get; set; }
 
     public SettingsExpander() => InitializeComponent();
+
+    private static object CreateDefaultHeaderIconMargin() => SettingsCard.CreateDefaultHeaderIconMargin();
 }

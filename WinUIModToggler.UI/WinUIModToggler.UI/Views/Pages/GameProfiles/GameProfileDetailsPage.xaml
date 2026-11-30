@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
@@ -25,23 +25,23 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Profile Status"
                         Description="Enable or disable mod management injections for this specific profile"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE71A;}">
-                        <ToggleSwitch 
+                        <ToggleSwitch
                             IsOn="{x:Bind ViewModel.IsProfileEnabled, Mode=OneWay}"
                             OnContent="Active"
                             OffContent="Disabled"/>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Display Name"
                         Description="Shown throughout WinUIModToggler. Changing this does not affect the mod directory names"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE932;}">
                         <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                            <TextBlock 
-                                Text="{x:Bind ViewModel.CurrentDisplayName, Mode=OneWay}" 
+                            <TextBlock
+                                Text="{x:Bind ViewModel.CurrentDisplayName, Mode=OneWay}"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource SystemControlPageTextBaseMediumBrush}"/>
 
@@ -51,15 +51,15 @@
                                 Click="EditDisplayNameButton_Click"
                                 Style="{ThemeResource DefaultButtonStyle}"/>
                         </StackPanel>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Mods Folder"
                         Description="The direct deployment target folder where this game's active modifications reside"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8B7;}">
                         <StackPanel Orientation="Horizontal" Spacing="16">
-                            <TextBlock 
-                                Text="{x:Bind ViewModel.CurrentModsFolderPath, Mode=OneWay}" 
+                            <TextBlock
+                                Text="{x:Bind ViewModel.CurrentModsFolderPath, Mode=OneWay}"
                                 VerticalAlignment="Center"
                                 MaxWidth="300"
                                 TextTrimming="CharacterEllipsis"
@@ -83,11 +83,11 @@
                                 </DropDownButton.Flyout>
                             </DropDownButton>
                         </StackPanel>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Mods Interpretation" />
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Primary Namespace"
                         Description="Determines the default category used for mod browsing and direct routing"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8D2;}">
@@ -98,46 +98,47 @@
                             SelectedItem="{x:Bind ViewModel.PrimaryNamespaceSelection.SelectedOption, Mode=TwoWay}"
                             DisplayMemberPath="Label"
                             PlaceholderText="No namespaces" />
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
-                    <toolkitControls:SettingsExpander
+                    <commonControls:SettingsExpander
                         Header="Namespaces"
                         Description="Define categorization namespaces for routing game modifications"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
-                        IsExpanded="False"
-                        ItemsSource="{x:Bind ViewModel.Namespaces, Mode=OneWay}">
+                        IsExpanded="False">
 
-                        <Button
-                            Content="Add Namespace"
-                            VerticalAlignment="Center">
-                            <Button.Flyout>
-                                <Flyout x:Name="AddNamespaceFlyout" Placement="BottomEdgeAlignedRight">
-                                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Namespace" />
+                        <commonControls:SettingsExpander.HeaderContent>
+                            <Button
+                                Content="Add Namespace"
+                                VerticalAlignment="Center">
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddNamespaceFlyout" Placement="BottomEdgeAlignedRight">
+                                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Namespace" />
 
-                                        <TextBox
-                                            Header="Routing Keyword"
-                                            PlaceholderText="e.g., Character, Weapon"
-                                            Text="{x:Bind ViewModel.AddNamespaceForm.Fields.RoutingKeyword.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBox
+                                                Header="Routing Keyword"
+                                                PlaceholderText="e.g., Character, Weapon"
+                                                Text="{x:Bind ViewModel.AddNamespaceForm.Fields.RoutingKeyword.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <InfoBar
-                                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddNamespaceForm, Mode=OneWay}"
-                                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                            Style="{StaticResource SettingsFlyoutInfoBarStyle}"
-                                            IsClosable="False" />
+                                            <InfoBar
+                                                behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddNamespaceForm, Mode=OneWay}"
+                                                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                Style="{StaticResource SettingsFlyoutInfoBarStyle}"
+                                                IsClosable="False" />
 
-                                        <Button
-                                            Content="Create Namespace"
-                                            Style="{StaticResource AccentButtonStyle}"
-                                            HorizontalAlignment="Right"
-                                            IsEnabled="{x:Bind ViewModel.AddNamespaceForm.IsValid, Mode=OneWay}"
-                                            Click="CreateNamespaceConfirm_Click" />
-                                    </StackPanel>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
+                                            <Button
+                                                Content="Create Namespace"
+                                                Style="{StaticResource AccentButtonStyle}"
+                                                HorizontalAlignment="Right"
+                                                IsEnabled="{x:Bind ViewModel.AddNamespaceForm.IsValid, Mode=OneWay}"
+                                                Click="CreateNamespaceConfirm_Click" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </commonControls:SettingsExpander.HeaderContent>
 
-                        <toolkitControls:SettingsExpander.ItemsHeader>
+                        <StackPanel>
                             <Grid
                                 Padding="16,12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -156,19 +157,26 @@
                                         VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
-                        </toolkitControls:SettingsExpander.ItemsHeader>
 
-                        <toolkitControls:SettingsExpander.ItemTemplate>
-                            <DataTemplate x:DataType="viewModels:NamespaceListItemViewModel">
-                                <gameProfilesControls:NamespaceCard
-                                    ViewModel="{x:Bind}"
-                                    IsClickEnabled="True"
-                                    Click="NamespaceCard_Click" />
-                            </DataTemplate>
-                        </toolkitControls:SettingsExpander.ItemTemplate>
-                    </toolkitControls:SettingsExpander>
+                            <ItemsControl
+                                ItemsSource="{x:Bind ViewModel.Namespaces, Mode=OneWay}"
+                                HorizontalContentAlignment="Stretch"
+                                IsTabStop="False">
+                                <ItemsControl.ItemContainerTransitions>
+                                    <TransitionCollection />
+                                </ItemsControl.ItemContainerTransitions>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:NamespaceListItemViewModel">
+                                        <gameProfilesControls:NamespaceCard
+                                            ViewModel="{x:Bind}"
+                                            Click="NamespaceCard_Click" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Mods"
                         Description="Browse mods and edit their details"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE7B8;}"
@@ -177,7 +185,7 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Header="Card Theme"
                         Description="Select a customized card theme for this game workspace"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
@@ -187,7 +195,7 @@
                             <ComboBoxItem Content="Vibrant Glassmorphism"/>
                             <ComboBoxItem Content="High-Contrast Accent"/>
                         </ComboBox>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
                 </StackPanel>
             </Grid>

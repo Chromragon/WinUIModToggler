@@ -1,4 +1,3 @@
-using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -7,8 +6,11 @@ using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-public sealed partial class NamespaceCard : SettingsCard
+public sealed partial class NamespaceCard : UserControl
 {
+    public event RoutedEventHandler? Click;
+
+    private void Card_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
     public static readonly DependencyProperty ViewModelProperty =
         DependencyProperty.Register(
             nameof(ViewModel),
@@ -45,6 +47,7 @@ public sealed partial class NamespaceCard : SettingsCard
 
     private void BindViewModel(NamespaceListItemViewModel vm)
     {
+        Card.Header = vm.RoutingKeyword;
         RoutingKeywordText.Text = vm.RoutingKeyword;
         SummaryText.Text = vm.Summary;
     }

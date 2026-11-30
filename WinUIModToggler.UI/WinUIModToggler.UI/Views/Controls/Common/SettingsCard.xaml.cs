@@ -17,6 +17,12 @@ public sealed partial class SettingsCard : UserControl
     [GeneratedDependencyProperty]
     public partial IconElement? HeaderIcon { get; set; }
 
+    [GeneratedDependencyProperty(DefaultValue = 20d)]
+    public partial double HeaderIconMaxSize { get; set; }
+
+    [GeneratedDependencyProperty(DefaultValueCallback = nameof(CreateDefaultHeaderIconMargin))]
+    public partial Thickness HeaderIconMargin { get; set; }
+
     [GeneratedDependencyProperty]
     public partial UIElement? HeaderContent { get; set; }
 
@@ -36,11 +42,15 @@ public sealed partial class SettingsCard : UserControl
 
     public SettingsCard() => InitializeComponent();
 
+    internal static object CreateDefaultHeaderIconMargin() => new Thickness(2, 0, 20, 0);
+
     private void CardButton_Click(object sender, RoutedEventArgs args)
     {
         if (IsClickEnabled)
             Click?.Invoke(this, args);
     }
+
+    private bool IsPassive(bool isClickEnabled) => !isClickEnabled;
 
     private Visibility GetPassiveSurfaceVisibility(bool isClickEnabled) =>
         isClickEnabled ? Visibility.Collapsed : Visibility.Visible;

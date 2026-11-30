@@ -82,10 +82,6 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:ModLinkViewModel">
                         <localControls:ModLinkCard
-                            MinHeight="52"
-                            Padding="58,8,44,8"
-                            BorderThickness="0,1,0,0"
-                            CornerRadius="0"
                             ViewModel="{x:Bind}"
                             OperationFailed="LinkCard_OperationFailed" />
                     </DataTemplate>

@@ -7,6 +7,7 @@
     xmlns:uiPrimitivesModels="using:WinUIModToggler.UIPrimitives.Models"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
@@ -28,16 +29,13 @@
                                 <RepositionThemeTransition IsStaggeringEnabled="False"/>
                             </StackPanel.ChildrenTransitions>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Header="Add Dimension"
                                 Description="Create a new semantic dimension for section classification"
-                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
-
-                                <toolkitControls:SettingsCard.Resources>
-                                    <x:Double x:Key="SettingsCardHeaderIconMaxSize">24</x:Double>
-                                    <Thickness x:Key="SettingsCardPadding">14,12,16,12</Thickness>
-                                    <Thickness x:Key="SettingsCardHeaderIconMargin">8,0,22,0</Thickness>
-                                </toolkitControls:SettingsCard.Resources>
+                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
+                                Padding="14,12,16,12"
+                                HeaderIconMaxSize="24"
+                                HeaderIconMargin="8,0,22,0">
 
                                 <Button
                                     Content="Add Dimension"
@@ -71,7 +69,7 @@
                                         </Flyout>
                                     </Button.Flyout>
                                 </Button>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
                             <ItemsControl x:Name="DimensionsControl" ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>

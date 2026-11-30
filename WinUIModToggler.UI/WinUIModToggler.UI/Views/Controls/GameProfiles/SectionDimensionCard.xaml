@@ -1,22 +1,25 @@
-<toolkitControls:SettingsCard
+<UserControl
     x:Class="WinUIModToggler.UI.Views.Controls.GameProfiles.SectionDimensionCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
-    Padding="16,12,16,12"
-    Header="{x:Bind ViewModel.Name, Mode=OneWay}"
+    IsTabStop="False"
     mc:Ignorable="d">
 
-    <ComboBox
-        behaviors:CursorFix.Enabled="True"
-        Width="200"
-        DisplayMemberPath="Label"
-        PlaceholderText="Unselected"
-        IsEnabled="{x:Bind ViewModel.Selection.HasOptions, Mode=OneWay}"
-        ItemsSource="{x:Bind ViewModel.Selection.Options, Mode=OneWay}"
-        SelectedItem="{x:Bind ViewModel.Selection.SelectedOption, Mode=TwoWay}" />
-</toolkitControls:SettingsCard>
+    <commonControls:SettingsCard
+        Header="{x:Bind ViewModel.Name, Mode=OneWay}"
+        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
+        <ComboBox
+            behaviors:CursorFix.Enabled="True"
+            Width="200"
+            DisplayMemberPath="Label"
+            PlaceholderText="Unselected"
+            IsEnabled="{x:Bind ViewModel.Selection.HasOptions, Mode=OneWay}"
+            ItemsSource="{x:Bind ViewModel.Selection.Options, Mode=OneWay}"
+            SelectedItem="{x:Bind ViewModel.Selection.SelectedOption, Mode=TwoWay}" />
+    </commonControls:SettingsCard>
+</UserControl>

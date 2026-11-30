@@ -8,6 +8,7 @@
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     xmlns:uiPrimitivesModels="using:WinUIModToggler.UIPrimitives.Models"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
     mc:Ignorable="d">
@@ -28,26 +29,26 @@
 
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Header="Display Name"
                                 Description="The name used to represent this section in the UI"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE932;}">
                                 <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                    <TextBlock 
-                                        Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" 
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
                                         VerticalAlignment="Center"/>
                                     <Button
                                         x:Name="EditDisplayNameButton"
                                         Content="Edit"
                                         Style="{ThemeResource DefaultButtonStyle}">
                                         <Button.Flyout>
-                                            <Flyout 
-                                                x:Name="EditDisplayNameFlyout" 
+                                            <Flyout
+                                                x:Name="EditDisplayNameFlyout"
                                                 Placement="BottomEdgeAlignedRight">
                                                 <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
                                                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Display Name" />
 
-                                                    <TextBox 
+                                                    <TextBox
                                                         Header="New Display Name"
                                                         Text="{x:Bind ViewModel.EditDisplayNameForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -58,8 +59,8 @@
                                                         IsClosable="False" />
 
                                                     <Button
-                                                        Content="Save Changes" 
-                                                        HorizontalAlignment="Right" 
+                                                        Content="Save Changes"
+                                                        HorizontalAlignment="Right"
                                                         Style="{ThemeResource AccentButtonStyle}"
                                                         IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.IsValid, Mode=OneWay}"
                                                         Click="EditDisplayNameConfirm_Click" />
@@ -68,22 +69,22 @@
                                         </Button.Flyout>
                                     </Button>
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Header="Section Icon"
                                 Description="Image shown alongside this section across the UI. Oversized images may lose quality when scaled down"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE91B;}">
 
                                 <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                    <Border 
-                                        Width="40" 
+                                    <Border
+                                        Width="40"
                                         Height="40"
                                         CornerRadius="4"
                                         Background="{ThemeResource LayerFillColorDefaultBrush}"
                                         VerticalAlignment="Center">
-                                        <Image 
-                                            Source="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}" 
+                                        <Image
+                                            Source="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}"
                                             Stretch="UniformToFill"
                                             Height="40"
                                             Width="40" />
@@ -95,10 +96,10 @@
                                             Style="{ThemeResource DefaultButtonStyle}"
                                             Click="SelectIcon_Click" />
 
-                                        <Button 
-                                            x:Name="IconOptionsButton" 
-                                            Width="36" 
-                                            Height="32" 
+                                        <Button
+                                            x:Name="IconOptionsButton"
+                                            Width="36"
+                                            Height="32"
                                             Padding="0"
                                             Visibility="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource NotNullToVisibilityConverter}}"
                                             Style="{ThemeResource DefaultButtonStyle}">
@@ -106,8 +107,8 @@
 
                                             <Button.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                                    <MenuFlyoutItem 
-                                                        Text="Remove Icon" 
+                                                    <MenuFlyoutItem
+                                                        Text="Remove Icon"
                                                         Click="RemoveIcon_Click">
                                                         <MenuFlyoutItem.Icon>
                                                             <FontIcon Glyph="&#xE74D;" />
@@ -118,23 +119,31 @@
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
-                            <toolkitControls:SettingsExpander
+                            <commonControls:SettingsExpander
                                 Header="Dimensions"
                                 Description="Assign dimension values used for filtering"
-                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
-                                ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
-                                <toolkitControls:SettingsExpander.ItemTemplate>
-                                    <DataTemplate x:DataType="viewModels:DimensionItemViewModel">
-                                        <gameProfilesControls:SectionDimensionCard ViewModel="{x:Bind}" />
-                                    </DataTemplate>
-                                </toolkitControls:SettingsExpander.ItemTemplate>
-                            </toolkitControls:SettingsExpander>
+                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}">
+
+                                <ItemsControl
+                                    ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}"
+                                    HorizontalContentAlignment="Stretch"
+                                    IsTabStop="False">
+                                    <ItemsControl.ItemContainerTransitions>
+                                        <TransitionCollection />
+                                    </ItemsControl.ItemContainerTransitions>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="viewModels:DimensionItemViewModel">
+                                            <gameProfilesControls:SectionDimensionCard ViewModel="{x:Bind}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </commonControls:SettingsExpander>
 
                             <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Targets" />
 
-                            <toolkitControls:SettingsCard
+                            <commonControls:SettingsCard
                                 Header="Add Target"
                                 Description="Create a new target with routing keywords that ModToggler can match while parsing mod folders"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
@@ -148,9 +157,9 @@
                                             <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
                                                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="New Target" />
 
-                                                <TextBox 
-                                                    Header="Target Display Name" 
-                                                    PlaceholderText="{x:Bind ViewModel.AddTargetPlaceholder, Mode=OneWay}" 
+                                                <TextBox
+                                                    Header="Target Display Name"
+                                                    PlaceholderText="{x:Bind ViewModel.AddTargetPlaceholder, Mode=OneWay}"
                                                     Text="{x:Bind ViewModel.AddTargetForm.Fields.TargetName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                 <InfoBar
@@ -159,17 +168,17 @@
                                                     Style="{StaticResource SettingsFlyoutInfoBarStyle}"
                                                     IsClosable="False" />
 
-                                                <Button 
-                                                    Content="Create Target" 
+                                                <Button
+                                                    Content="Create Target"
                                                     Style="{StaticResource AccentButtonStyle}"
-                                                    HorizontalAlignment="Right" 
+                                                    HorizontalAlignment="Right"
                                                     IsEnabled="{x:Bind ViewModel.AddTargetForm.IsValid, Mode=OneWay}"
                                                     Click="AddTargetConfirm_Click" />
                                             </StackPanel>
                                         </Flyout>
                                     </Button.Flyout>
                                 </Button>
-                            </toolkitControls:SettingsCard>
+                            </commonControls:SettingsCard>
 
                             <ItemsControl ItemsSource="{x:Bind ViewModel.Targets, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>

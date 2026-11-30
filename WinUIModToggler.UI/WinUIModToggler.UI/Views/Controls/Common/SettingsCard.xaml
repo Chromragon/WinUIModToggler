@@ -85,8 +85,9 @@
                 BorderThickness="{x:Bind BorderThickness, Mode=OneWay}">
                 <local:SettingsCardLayout>
                     <Viewbox
-                        MaxWidth="20"
-                        MaxHeight="20"
+                        MaxWidth="{x:Bind HeaderIconMaxSize, Mode=OneWay}"
+                        MaxHeight="{x:Bind HeaderIconMaxSize, Mode=OneWay}"
+                        Margin="{x:Bind HeaderIconMargin, Mode=OneWay}"
                         StretchDirection="DownOnly"
                         AutomationProperties.AccessibilityView="Raw"
                         IsHitTestVisible="False"
@@ -94,8 +95,10 @@
                         <ContentPresenter Content="{x:Bind HeaderIcon, Mode=OneWay}" />
                     </Viewbox>
 
-                    <Grid IsHitTestVisible="False">
-                        <StackPanel Visibility="{x:Bind HeaderContent, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
+                    <Grid>
+                        <StackPanel
+                            IsHitTestVisible="False"
+                            Visibility="{x:Bind HeaderContent, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
                             <TextBlock
                                 x:Name="HeaderText"
                                 Style="{StaticResource BodyTextBlockStyle}"
@@ -109,7 +112,9 @@
                                 TextWrapping="Wrap"
                                 Visibility="{x:Bind Description, Mode=OneWay, Converter={StaticResource StringToVisibilityConverter}}" />
                         </StackPanel>
-                        <ContentPresenter Content="{x:Bind HeaderContent, Mode=OneWay}" />
+                        <ContentPresenter
+                            Content="{x:Bind HeaderContent, Mode=OneWay}"
+                            IsHitTestVisible="{x:Bind IsPassive(IsClickEnabled), Mode=OneWay}" />
                     </Grid>
 
                     <ContentPresenter

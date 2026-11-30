@@ -11,8 +11,6 @@ public sealed partial class SettingsCardLayout : Panel
     private const double CardHorizontalInset = 2 * (16 + 1);
     private const double WrapWidth = 476 - CardHorizontalInset;
     private const double HideIconWidth = 286 - CardHorizontalInset;
-    private const double IconMarginLeft = 2;
-    private const double IconMarginRight = 20;
     private const double ContentColumnGap = 24;
     private const double ContentRowGap = 8;
     private const double MinimumHeaderWidth = 120;
@@ -26,7 +24,7 @@ public sealed partial class SettingsCardLayout : Panel
     private UIElement Action => Children[2];
 
     private double IconSpace => _showIcon && Icon.DesiredSize.Width > 0
-        ? IconMarginLeft + Icon.DesiredSize.Width + IconMarginRight
+        ? Icon.DesiredSize.Width
         : 0;
 
     private double HeadingHeight => Math.Max(_showIcon ? Icon.DesiredSize.Height : 0, Heading.DesiredSize.Height);
@@ -74,7 +72,7 @@ public sealed partial class SettingsCardLayout : Panel
         double top = Math.Max(0, (finalSize.Height - height) / 2);
 
         if (textStart > 0)
-            ArrangeCentered(Icon, IconMarginLeft, top, Icon.DesiredSize.Width, headingHeight);
+            ArrangeCentered(Icon, 0, top, textStart, headingHeight);
         else
             Icon.Arrange(new Rect(0, 0, 0, 0));
 

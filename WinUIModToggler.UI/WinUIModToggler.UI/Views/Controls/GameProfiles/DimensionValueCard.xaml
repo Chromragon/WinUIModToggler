@@ -1,67 +1,71 @@
-<toolkitControls:SettingsCard
+<UserControl
     x:Class="WinUIModToggler.UI.Views.Controls.GameProfiles.DimensionValueCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
-    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
-    Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}">
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    IsTabStop="False">
 
-    <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button
-            Width="36"
-            Height="32"
-            Padding="0"
-            ToolTipService.ToolTip="Edit Display Name">
-            <FontIcon FontSize="14" Glyph="&#xE70F;" />
+    <commonControls:SettingsCard
+        Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+                Width="36"
+                Height="32"
+                Padding="0"
+                ToolTipService.ToolTip="Edit Display Name">
+                <FontIcon FontSize="14" Glyph="&#xE70F;" />
 
-            <Button.Flyout>
-                <Flyout x:Name="EditFlyout" Placement="BottomEdgeAlignedRight" Opened="EditFlyout_Opened">
-                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Value Name" />
+                <Button.Flyout>
+                    <Flyout x:Name="EditFlyout" Placement="BottomEdgeAlignedRight" Opened="EditFlyout_Opened">
+                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Value Name" />
 
-                        <TextBox
-                            Header="Value Name"
-                            Text="{x:Bind ViewModel.EditForm.Fields.ValueName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                Header="Value Name"
+                                Text="{x:Bind ViewModel.EditForm.Fields.ValueName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <InfoBar
-                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.EditForm, Mode=OneWay}"
-                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                            IsClosable="False"
-                            Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+                            <InfoBar
+                                behaviors:ValidationPresentation.Form="{x:Bind ViewModel.EditForm, Mode=OneWay}"
+                                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                IsClosable="False"
+                                Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
 
-                        <Button
-                            Click="RenameValueConfirm_Click"
-                            Content="Save Changes"
-                            HorizontalAlignment="Right"
-                            IsEnabled="{x:Bind ViewModel.EditForm.IsValid, Mode=OneWay}"
-                            Style="{StaticResource AccentButtonStyle}" />
-                    </StackPanel>
-                </Flyout>
-            </Button.Flyout>
-        </Button>
+                            <Button
+                                Click="RenameValueConfirm_Click"
+                                Content="Save Changes"
+                                HorizontalAlignment="Right"
+                                IsEnabled="{x:Bind ViewModel.EditForm.IsValid, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
 
-        <Button
-            Width="36"
-            Height="32"
-            Padding="0"
-            ToolTipService.ToolTip="Remove Value">
-            <FontIcon FontSize="14" Glyph="&#xE74D;" />
-            <Button.Flyout>
-                <Flyout x:Name="DeleteConfirmationFlyout" Placement="BottomEdgeAlignedRight">
-                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Delete this item?" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            Are you sure you want to delete <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" />?
-                            Sections assigned to this option will revert to <Run FontStyle="Italic">Unselected</Run>.
-                        </TextBlock>
-                        <Button
-                            Click="RemoveValueConfirm_Click"
-                            Content="Yes, Delete Value"
-                            HorizontalAlignment="Stretch"
-                            Style="{ThemeResource AccentButtonStyle}" />
-                    </StackPanel>
-                </Flyout>
-            </Button.Flyout>
-        </Button>
-    </StackPanel>
-</toolkitControls:SettingsCard>
+            <Button
+                Width="36"
+                Height="32"
+                Padding="0"
+                ToolTipService.ToolTip="Remove Value">
+                <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                <Button.Flyout>
+                    <Flyout x:Name="DeleteConfirmationFlyout" Placement="BottomEdgeAlignedRight">
+                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Delete this item?" />
+                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
+                                Are you sure you want to delete <Run FontWeight="SemiBold" Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" />?
+                                Sections assigned to this option will revert to <Run FontStyle="Italic">Unselected</Run>.
+                            </TextBlock>
+                            <Button
+                                Click="RemoveValueConfirm_Click"
+                                Content="Yes, Delete Value"
+                                HorizontalAlignment="Stretch"
+                                Style="{ThemeResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+    </commonControls:SettingsCard>
+</UserControl>

@@ -1,5 +1,4 @@
 using System;
-using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
@@ -9,8 +8,11 @@ using WinUIModToggler.ViewModels.CardThemes;
 
 namespace WinUIModToggler.UI.Views.Controls.Settings;
 
-public sealed partial class CardThemeCard : SettingsCard
+public sealed partial class CardThemeCard : UserControl
 {
+    public event RoutedEventHandler? Click;
+
+    private void Card_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
     public static readonly DependencyProperty ViewModelProperty =
         DependencyProperty.Register(
             nameof(ViewModel),

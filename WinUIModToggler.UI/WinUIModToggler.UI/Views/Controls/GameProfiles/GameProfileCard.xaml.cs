@@ -1,5 +1,4 @@
 using System;
-using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,8 +11,11 @@ using WinUIModToggler.ViewModels;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-public sealed partial class GameProfileCard : SettingsCard
+public sealed partial class GameProfileCard : UserControl
 {
+    public event RoutedEventHandler? Click;
+
+    private void Card_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
     private readonly GameIconCacheService _gameIconCacheService;
 
     public static readonly DependencyProperty ViewModelProperty =
@@ -54,6 +56,7 @@ public sealed partial class GameProfileCard : SettingsCard
 
     private void BindViewModel(GameProfileListItemViewModel viewModel)
     {
+        Card.Header = viewModel.DisplayName;
         DisplayName.Text = viewModel.DisplayName;
         SetGameIcon(viewModel.IconPath);
     }
@@ -63,11 +66,13 @@ public sealed partial class GameProfileCard : SettingsCard
         switch (phase)
         {
             case 0:
+                Card.Header = string.Empty;
                 DisplayName.Text = string.Empty;
                 SetGameIcon(null);
                 break;
 
             case 1:
+                Card.Header = viewModel.DisplayName;
                 DisplayName.Text = viewModel.DisplayName;
                 break;
 

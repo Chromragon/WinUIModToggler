@@ -1,5 +1,4 @@
 using CommunityToolkit.WinUI;
-using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
@@ -9,7 +8,7 @@ using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-public sealed partial class ModLinkCard : SettingsCard
+public sealed partial class ModLinkCard : UserControl
 {
     [GeneratedDependencyProperty]
     public partial ModLinkViewModel? ViewModel { get; set; }

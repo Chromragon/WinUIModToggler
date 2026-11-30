@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     mc:Ignorable="d">
 
@@ -31,7 +31,7 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Description="ModTogglerData stores your game configurations, loadouts, and card themes"
                         Header="User Workspace"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xEC25;}">
@@ -63,11 +63,11 @@
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Description="Another card to show grouping of cards"
                         Header="Another SettingsCard"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE799;}">
@@ -76,29 +76,33 @@
                             <ComboBoxItem>Option 2</ComboBoxItem>
                             <ComboBoxItem>Option 3</ComboBoxItem>
                         </ComboBox>
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
-                    <toolkitControls:SettingsCard
+                    <commonControls:SettingsCard
                         Description="Another card to show grouping of cards"
                         Header="Yet another SettingsCard"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE768;}">
                         <Button Content="Content" />
-                    </toolkitControls:SettingsCard>
+                    </commonControls:SettingsCard>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="About" />
 
-                    <toolkitControls:SettingsExpander Description="(c) 2023. All rights reserved." Header="Community Toolkit Gallery">
-                        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Version 8.0.0" />
-                        <toolkitControls:SettingsExpander.Items>
-                            <toolkitControls:SettingsCard ContentAlignment="Left" HorizontalContentAlignment="Left">
-                                <StackPanel Margin="-12,0,0,0" Orientation="Vertical">
-                                    <HyperlinkButton Content="Link 1" />
-                                    <HyperlinkButton Content="Link 2" />
-                                    <HyperlinkButton Content="Link 3" />
-                                </StackPanel>
-                            </toolkitControls:SettingsCard>
-                        </toolkitControls:SettingsExpander.Items>
-                    </toolkitControls:SettingsExpander>
+                    <commonControls:SettingsExpander Description="(c) 2023. All rights reserved." Header="Community Toolkit Gallery">
+                        <commonControls:SettingsExpander.HeaderContent>
+                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Version 8.0.0" />
+                        </commonControls:SettingsExpander.HeaderContent>
+                        <StackPanel>
+                            <commonControls:SettingsCard MinHeight="52" Padding="16,8" BorderThickness="0,1,0,0" CornerRadius="0">
+                                <commonControls:SettingsCard.HeaderContent>
+                                    <StackPanel Orientation="Vertical">
+                                        <HyperlinkButton Content="Link 1" />
+                                        <HyperlinkButton Content="Link 2" />
+                                        <HyperlinkButton Content="Link 3" />
+                                    </StackPanel>
+                                </commonControls:SettingsCard.HeaderContent>
+                            </commonControls:SettingsCard>
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
 
                     <HyperlinkButton Margin="0,8,0,0" Content="Send feedback" />
 

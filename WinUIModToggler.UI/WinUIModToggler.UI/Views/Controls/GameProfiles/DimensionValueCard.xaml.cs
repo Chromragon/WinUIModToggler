@@ -1,10 +1,10 @@
-using CommunityToolkit.WinUI.Controls;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
 
-public sealed partial class DimensionValueCard : SettingsCard
+public sealed partial class DimensionValueCard : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty =
         DependencyProperty.Register(

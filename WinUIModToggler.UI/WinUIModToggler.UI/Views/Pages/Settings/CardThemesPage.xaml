@@ -7,6 +7,7 @@
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:cardThemesViewModels="using:WinUIModToggler.ViewModels.CardThemes"
     xmlns:settingsControls="using:WinUIModToggler.UI.Views.Controls.Settings"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     xmlns:uiPrimitivesModels="using:WinUIModToggler.UIPrimitives.Models"
@@ -42,12 +43,13 @@
                                 <RepositionThemeTransition IsStaggeringEnabled="False" />
                             </StackPanel.ChildrenTransitions>
 
-                            <toolkitControls:SettingsExpander
+                            <commonControls:SettingsExpander
                                 Description="Create a new card theme from scratch or import an existing theme"
                                 Header="Add Card Theme"
                                 HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
-                                <toolkitControls:SettingsExpander.Items>
-                                    <toolkitControls:SettingsCard
+                                <StackPanel>
+                                    <commonControls:SettingsCard
+                                        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
                                         Description="Import a previously exported card theme archive (.zip), including its layout and assets"
                                         Header="Import Existing Card Theme">
                                         <Button
@@ -56,9 +58,10 @@
                                             Content="Import…"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Center" />
-                                    </toolkitControls:SettingsCard>
+                                    </commonControls:SettingsCard>
 
-                                    <toolkitControls:SettingsCard
+                                    <commonControls:SettingsCard
+                                        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
                                         Description="Create a new card theme starting from the default template"
                                         Header="Create New Card Theme">
                                         <Button
@@ -93,9 +96,9 @@
                                                 </Flyout>
                                             </Button.Flyout>
                                         </Button>
-                                    </toolkitControls:SettingsCard>
-                                </toolkitControls:SettingsExpander.Items>
-                            </toolkitControls:SettingsExpander>
+                                    </commonControls:SettingsCard>
+                                </StackPanel>
+                            </commonControls:SettingsExpander>
 
                             <!-- Card Themes List -->
                             <ItemsControl
@@ -115,7 +118,6 @@
                                     <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
                                         <settingsControls:CardThemeCard
                                             Click="CardThemeCard_Click"
-                                            IsClickEnabled="True"
                                             ViewModel="{x:Bind}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
