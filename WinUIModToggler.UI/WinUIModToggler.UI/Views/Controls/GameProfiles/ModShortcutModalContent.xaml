@@ -79,7 +79,7 @@
                                     ToolTipService.ToolTip="Allow any modifier state" />
                                 <toolkitControls:SegmentedItem
                                     Content="None"
-                                    ToolTipService.ToolTip="Require Ctrl, Shift, Alt, and both Windows keys to be up" />
+                                    ToolTipService.ToolTip="Require all modifiers to be released" />
                                 <toolkitControls:SegmentedItem Content="Custom" />
                             </toolkitControls:Segmented>
                         </StackPanel>
@@ -88,13 +88,6 @@
                             x:Name="ModifierGroups"
                             Spacing="16"
                             Visibility="{x:Bind ViewModel.Binding.IsCustom, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                        <StackPanel
-                            Spacing="4"
-                            Visibility="{x:Bind ViewModel.Binding.AdditionalConstraints, Mode=OneWay, Converter={StaticResource StringToVisibilityConverter}}">
-                            <TextBlock Text="Additional constraints" Style="{StaticResource CaptionTextBlockStyle}" />
-                            <common:KbdGroup Keys="{x:Bind ViewModel.Binding.AdditionalConstraints, Mode=OneWay, Converter={StaticResource ModShortcutKeycapsConverter}}" />
-                        </StackPanel>
 
                         <InfoBar
                             behaviors:ValidationPresentation.Form="{x:Bind ViewModel.Form}"

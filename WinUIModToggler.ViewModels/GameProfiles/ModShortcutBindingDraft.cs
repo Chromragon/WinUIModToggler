@@ -12,6 +12,7 @@ public sealed class ModShortcutBindingDraft : ObservableObject
     private readonly string _original;
     private readonly string _initialKeys;
     private readonly int _initialMode;
+    private readonly List<string> _originalConstraints = [];
     private readonly List<string> _otherConstraints = [];
     private readonly List<string> _windowsConstraints = [];
 
@@ -46,9 +47,7 @@ public sealed class ModShortcutBindingDraft : ObservableObject
             if (token.Equals(NoModifiers, StringComparison.OrdinalIgnoreCase))
             {
                 hasNoModifiers = true;
-                foreach (var modifier in Modifiers)
-                    modifier.Load($"NO_{modifier.Token}", ModShortcutModifierChoice.NotHeld);
-                _windowsConstraints.AddRange(["NO_LWIN", "NO_RWIN"]);
+                _originalConstraints.Add(token);
                 continue;
             }
 
@@ -75,7 +74,10 @@ public sealed class ModShortcutBindingDraft : ObservableObject
             else
             {
                 keys.Add(token);
+                continue;
             }
+
+            _originalConstraints.Add(token);
         }
 
         _keys = _initialKeys = string.Join(' ', keys);
@@ -91,9 +93,6 @@ public sealed class ModShortcutBindingDraft : ObservableObject
     public bool IsCustom => ModeIndex == Custom;
     public string Keys => _keys;
 
-    public string AdditionalConstraints => string.Join(' ',
-        IsCustom ? _otherConstraints.Concat(_windowsConstraints) : _otherConstraints);
-
     public int ModeIndex
     {
         get => _modeIndex;
@@ -103,7 +102,6 @@ public sealed class ModShortcutBindingDraft : ObservableObject
                 return;
 
             OnPropertyChanged(nameof(IsCustom));
-            OnPropertyChanged(nameof(AdditionalConstraints));
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -140,16 +138,23 @@ public sealed class ModShortcutBindingDraft : ObservableObject
     internal string ToBinding()
     {
         var choices = Modifiers.Concat(SideModifiers);
-        if (Keys == _initialKeys && ModeIndex == _initialMode && choices.All(choice => !choice.IsChanged))
+        bool modifiersUnchanged = ModeIndex == _initialMode && choices.All(choice => !choice.IsChanged);
+        if (Keys == _initialKeys && modifiersUnchanged)
             return _original;
 
-        IEnumerable<string> modifiers = ModeIndex switch
+        // Preserve the original modifier rules when only the recorded keys change.
+        IEnumerable<string> tokens = _originalConstraints;
+        if (!modifiersUnchanged)
         {
-            None => [NoModifiers],
-            Custom => choices.SelectMany(choice => choice.ToTokens()).Concat(_windowsConstraints),
-            _ => []
-        };
-        var tokens = modifiers.Concat(_otherConstraints).ToArray();
+            IEnumerable<string> modifiers = ModeIndex switch
+            {
+                None => [NoModifiers],
+                Custom => choices.SelectMany(choice => choice.ToTokens()).Concat(_windowsConstraints),
+                _ => []
+            };
+            tokens = modifiers.Concat(_otherConstraints);
+        }
+
         if (Keys.Length == 0 && tokens.All(IsExcluded))
             return string.Empty;
 
