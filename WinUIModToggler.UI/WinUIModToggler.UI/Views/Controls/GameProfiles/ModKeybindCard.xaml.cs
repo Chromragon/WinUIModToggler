@@ -2,7 +2,6 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using System.Threading.Tasks;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels.GameProfiles;
 
@@ -18,21 +17,12 @@ public sealed partial class ModKeybindCard : UserControl
         InitializeComponent();
     }
 
-    private async void EditShortcut_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: ModShortcutViewModel shortcut })
-            await ShowEditorAsync(shortcut);
-    }
-
-    private async void AddShortcut_Click(object sender, RoutedEventArgs e) =>
-        await ShowEditorAsync(null);
-
-    private async Task ShowEditorAsync(ModShortcutViewModel? shortcut)
+    private async void AddShortcut_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } action)
             return;
 
         var modal = App.Services.GetRequiredService<ModalService>();
-        await modal.ShowAsync(new ModShortcutModalContent(action.CreateEditor(shortcut), modal.CloseAsync));
+        await modal.ShowAsync(new ModShortcutModalContent(action.CreateEditor(null), modal.CloseAsync));
     }
 }

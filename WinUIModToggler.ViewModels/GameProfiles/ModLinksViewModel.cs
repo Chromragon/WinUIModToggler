@@ -18,7 +18,8 @@ public sealed class ModLinksViewModel
     public ModLinksViewModel(AppRuntimeContext runtime, string folderPath)
         : this(runtime, new SemaphoreSlim(1, 1))
     {
-        Load(folderPath);
+        _folderPath = folderPath;
+        AddLoadedLinks(runtime.FindLinks(folderPath));
     }
 
     internal ModLinksViewModel(AppRuntimeContext runtime, SemaphoreSlim editLock)
@@ -33,11 +34,27 @@ public sealed class ModLinksViewModel
             .Build();
     }
 
-    internal void Load(string folderPath)
+    internal async Task LoadAsync(string folderPath, CancellationToken cancellationToken)
     {
-        _folderPath = folderPath;
-        Links.Clear();
-        foreach (var link in _runtime.FindLinks(folderPath))
+        await _editLock.WaitAsync(cancellationToken);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _folderPath = folderPath;
+            Links.Clear();
+            var links = await Task.Run(() => _runtime.FindLinks(folderPath), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            AddLoadedLinks(links);
+        }
+        finally
+        {
+            _editLock.Release();
+        }
+    }
+
+    private void AddLoadedLinks(IEnumerable<ModLinkInfo> links)
+    {
+        foreach (var link in links)
             Links.Add(CreateLinkViewModel(link));
     }
 

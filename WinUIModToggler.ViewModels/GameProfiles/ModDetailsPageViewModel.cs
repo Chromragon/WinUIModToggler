@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -7,12 +9,13 @@ using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.UIPrimitives.Forms;
-using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
 public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposable
 {
+    private static readonly TimeSpan KeybindsRevealDelay = TimeSpan.FromMilliseconds(350);
+
     private readonly AppRuntimeContext _runtime;
     private readonly IUiScheduler _uiScheduler;
     private readonly SemaphoreSlim _editLock = new(1, 1);
@@ -23,13 +26,7 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposa
     public partial ModListItemViewModel? Mod { get; private set; }
 
     [ObservableProperty]
-    public partial LoadingState LoadingState { get; private set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLoadWarning))]
-    public partial string? LoadWarning { get; private set; }
-
-    public bool HasLoadWarning => LoadWarning is not null;
+    public partial bool ShowKeybinds { get; private set; }
 
     public FormGroup<RenameModFields, Unit> RenameModForm { get; }
     public FormGroup<EditAuthorFields, Unit> EditAuthorForm { get; }
@@ -99,25 +96,25 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposa
             return;
 
         _loadSubscription.Disposable = Disposable.Empty;
-        LoadingState = LoadingState.Loading;
-        LoadWarning = null;
+        ShowKeybinds = false;
         _profileId = profileId;
         Mod = mod;
 
-        _loadSubscription.Disposable = Observable
-            .FromAsync(cancellationToken =>
-            {
-                ModLinks.Load(mod.FolderPath);
-                return Keybinds.LoadAsync(cancellationToken);
-            })
-            .Select(_ => (string?)null)
-            .Catch((Exception error) => Observable.Return<string?>(error.Message))
-            .ObserveOnUI(_uiScheduler)
-            .Subscribe(warning =>
-            {
-                LoadWarning = warning;
-                LoadingState = LoadingState.Success;
-            });
+        var firstBatch = Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(
+                handler => Keybinds.PropertyChanged += handler,
+                handler => Keybinds.PropertyChanged -= handler)
+            .Where(change => change.EventArgs.PropertyName == nameof(ModKeybindsViewModel.HasActions) && Keybinds.HasActions)
+            .Take(1);
+
+        _loadSubscription.Disposable = new CompositeDisposable(
+            // Fast scans can otherwise start the section entrance during page navigation.
+            firstBatch.Zip(Observable.Timer(KeybindsRevealDelay), (_, _) => true)
+                .ObserveOnUI(_uiScheduler)
+                .Subscribe(show => ShowKeybinds = show),
+            Observable.FromAsync(cancellationToken => ModLinks.LoadAsync(mod.FolderPath, cancellationToken))
+                .Subscribe(_ => { }, error => Debug.WriteLine($"Could not load mod links: {error.Message}")),
+            Observable.FromAsync(Keybinds.LoadAsync)
+                .Subscribe(_ => { }, error => Debug.WriteLine($"Could not load mod keybinds: {error.Message}")));
     }
 
     public void Dispose() => _loadSubscription.Dispose();

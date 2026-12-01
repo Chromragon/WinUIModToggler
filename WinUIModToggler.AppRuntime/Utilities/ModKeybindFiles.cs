@@ -10,7 +10,7 @@ internal static partial class ModKeybindFiles
     [GeneratedRegex(@"[^\r\n]+")]
     private static partial Regex Lines();
 
-    public static IReadOnlyList<ModKeybind> Read(string folderPath, CancellationToken cancellationToken)
+    public static IReadOnlyList<string> FindIniFiles(string folderPath, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(folderPath) || IsReparsePoint(folderPath))
             return [];
@@ -21,7 +21,7 @@ internal static partial class ModKeybindFiles
         const string mergedIniName = "merged.ini";
         string mergedIniPath = Path.Combine(folderPath, mergedIniName);
         if (File.Exists(mergedIniPath) && !IsReparsePoint(mergedIniPath))
-            return new IniDocument(File.ReadAllBytes(mergedIniPath)).ReadBindings(mergedIniName);
+            return [mergedIniName];
 
         var options = new EnumerationOptions
         {
@@ -30,22 +30,27 @@ internal static partial class ModKeybindFiles
             IgnoreInaccessible = false
         };
 
-        var result = new List<ModKeybind>();
-        foreach (string file in Directory.EnumerateFiles(folderPath, "*.ini", options).Order(StringComparer.OrdinalIgnoreCase))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            string relativePath = Path.GetRelativePath(folderPath, file);
-            var document = new IniDocument(File.ReadAllBytes(file));
-            result.AddRange(document.ReadBindings(relativePath));
-        }
-
-        return result;
+        return Directory.EnumerateFiles(folderPath, "*.ini", options)
+            .Select(file =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Path.GetRelativePath(folderPath, file);
+            })
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
-    public static IReadOnlyList<ModKeybind> Save(
-        string folderPath, ModKeybind source, int? shortcutIndex, ModShortcutKind kind, string value)
+    public static IReadOnlyList<ModKeybind> ReadIniFile(string folderPath, string relativePath, CancellationToken cancellationToken)
     {
-        if (GetShortcutError(value) is { } error)
+        cancellationToken.ThrowIfCancellationRequested();
+        string file = GetIniPath(folderPath, relativePath);
+        return new IniDocument(File.ReadAllBytes(file), cancellationToken).ReadBindings(relativePath);
+    }
+
+    public static IReadOnlyList<ModKeybind> UpdateShortcut(
+        string folderPath, ModKeybind source, int? shortcutIndex, ModShortcutKind kind, string? value)
+    {
+        if (value is not null && GetShortcutError(value) is { } error)
             throw new ArgumentException(error, nameof(value));
 
         string file = GetIniPath(folderPath, source.RelativePath);
@@ -64,16 +69,27 @@ internal static partial class ModKeybindFiles
                 throw new IOException("The shortcut no longer exists.");
 
             var binding = section.Bindings[index];
-            document.Text = document.Text.Remove(binding.Offset, binding.Value.Length).Insert(binding.Offset, value.Trim());
+            if (value is null)
+            {
+                int end = binding.LineEnd;
+                if (end < document.Text.Length)
+                    end += document.LineEndingAt(end).Length;
+                document.Text = document.Text.Remove(binding.LineStart, end - binding.LineStart);
+            }
+            else
+            {
+                document.Text = document.Text.Remove(binding.Offset, binding.Value.Length).Insert(binding.Offset, value.Trim());
+            }
         }
         else
         {
+            ArgumentNullException.ThrowIfNull(value);
             if (kind == ModShortcutKind.Back && !string.Equals(section.Type, "cycle", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Previous shortcuts are available for cycle actions.");
 
-            var lastBinding = section.Bindings[^1];
+            int insertAt = section.Bindings.Count == 0 ? section.HeaderEnd : section.Bindings[^1].LineEnd;
             string name = kind == ModShortcutKind.Back ? "back" : "key";
-            document.Text = document.Text.Insert(lastBinding.LineEnd, $"{document.LineEndingAt(lastBinding.LineEnd)}{name} = {value.Trim()}");
+            document.Text = document.Text.Insert(insertAt, $"{document.LineEndingAt(insertAt)}{name} = {value.Trim()}");
         }
 
         byte[] newBytes = document.Encode();
@@ -156,7 +172,7 @@ internal static partial class ModKeybindFiles
         public string Revision { get; }
         public List<IniSection> Sections { get; } = [];
 
-        public IniDocument(byte[] bytes)
+        public IniDocument(byte[] bytes, CancellationToken cancellationToken = default)
         {
             Revision = Convert.ToHexString(SHA256.HashData(bytes));
             var data = bytes.AsSpan();
@@ -179,12 +195,11 @@ internal static partial class ModKeybindFiles
                 Text = _encoding.GetString(data);
             }
 
-            Parse();
+            Parse(cancellationToken);
         }
 
         public IReadOnlyList<ModKeybind> ReadBindings(string path) =>
-            Sections.Where(section => section.Bindings.Count != 0)
-                .Select(section => new ModKeybind(path, section.Index, section.Name, section.Type, section.Condition, Revision,
+            Sections.Select(section => new ModKeybind(path, section.Index, section.Name, section.Type, section.Condition, Revision,
                     section.Bindings.Select(binding => new ModShortcut(binding.Kind, binding.Value)).ToArray()))
                 .ToArray();
 
@@ -207,11 +222,12 @@ internal static partial class ModKeybindFiles
             return firstBreak >= 0 ? LineEndingAt(firstBreak) : Environment.NewLine;
         }
 
-        private void Parse()
+        private void Parse(CancellationToken cancellationToken)
         {
             IniSection? section = null;
             foreach (Match line in Lines().Matches(Text))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var trim = line.ValueSpan.Trim();
                 if (trim.IsEmpty || trim[0] == ';')
                     continue;
@@ -221,7 +237,7 @@ internal static partial class ModKeybindFiles
                     section = null;
                     if (trim.StartsWith("[Key", StringComparison.OrdinalIgnoreCase) && trim[^1] == ']')
                     {
-                        section = new IniSection(Sections.Count, trim[1..^1].ToString());
+                        section = new IniSection(Sections.Count, trim[1..^1].ToString(), line.Index + line.Length);
                         Sections.Add(section);
                     }
                     continue;
@@ -240,9 +256,9 @@ internal static partial class ModKeybindFiles
                     continue;
 
                 if (name.Equals("key", StringComparison.OrdinalIgnoreCase))
-                    section.Bindings.Add(new IniBinding(ModShortcutKind.Key, value, start, line.Index + line.Length));
+                    section.Bindings.Add(new IniBinding(ModShortcutKind.Key, value, start, line.Index, line.Index + line.Length));
                 else if (name.Equals("back", StringComparison.OrdinalIgnoreCase))
-                    section.Bindings.Add(new IniBinding(ModShortcutKind.Back, value, start, line.Index + line.Length));
+                    section.Bindings.Add(new IniBinding(ModShortcutKind.Back, value, start, line.Index, line.Index + line.Length));
                 else if (name.Equals("type", StringComparison.OrdinalIgnoreCase))
                     section.Type ??= value;
                 else if (name.Equals("condition", StringComparison.OrdinalIgnoreCase))
@@ -251,14 +267,15 @@ internal static partial class ModKeybindFiles
         }
     }
 
-    private sealed class IniSection(int index, string name)
+    private sealed class IniSection(int index, string name, int headerEnd)
     {
         public int Index { get; } = index;
         public string Name { get; } = name;
+        public int HeaderEnd { get; } = headerEnd;
         public string? Type { get; set; }
         public string? Condition { get; set; }
         public List<IniBinding> Bindings { get; } = [];
     }
 
-    private sealed record IniBinding(ModShortcutKind Kind, string Value, int Offset, int LineEnd);
+    private sealed record IniBinding(ModShortcutKind Kind, string Value, int Offset, int LineStart, int LineEnd);
 }

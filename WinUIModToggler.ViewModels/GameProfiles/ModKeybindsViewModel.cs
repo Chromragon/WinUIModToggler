@@ -19,18 +19,43 @@ public sealed partial class ModKeybindsViewModel(
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        IReadOnlyList<string> files;
         await editLock.WaitAsync(cancellationToken);
         try
         {
-            Actions.Clear();
-            HasActions = false;
-
-            var actions = await runtime.ReadModKeybindsAsync(getModLocation().FolderPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var action in actions)
-                Actions.Add(new ModKeybindActionViewModel(action, SaveAsync));
+            HasActions = false;
+            Actions.Clear();
+            files = await runtime.FindModKeybindFilesAsync(getModLocation().FolderPath, cancellationToken);
+        }
+        finally
+        {
+            editLock.Release();
+        }
 
-            HasActions = Actions.Count > 0;
+        foreach (string file in files)
+            await LoadFileAsync(file, cancellationToken);
+    }
+
+    private async Task LoadFileAsync(string file, CancellationToken cancellationToken)
+    {
+        const int batchSize = 8;
+        // Keep a file's actions on the same revision until they have all been published.
+        await editLock.WaitAsync(cancellationToken);
+        try
+        {
+            var actions = await runtime.ReadModKeybindFileAsync(getModLocation().FolderPath, file, cancellationToken);
+            for (int start = 0; start < actions.Count; start += batchSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int end = Math.Min(start + batchSize, actions.Count);
+                for (int index = start; index < end; index++)
+                    Actions.Add(new ModKeybindActionViewModel(actions[index], UpdateShortcutAsync));
+
+                HasActions = true;
+                if (end < actions.Count)
+                    await Task.Yield();
+            }
         }
         finally
         {
@@ -38,7 +63,8 @@ public sealed partial class ModKeybindsViewModel(
         }
     }
 
-    private async Task SaveAsync(ModKeybindActionViewModel action, int? index, ModShortcutKind kind, string value)
+    private async Task UpdateShortcutAsync(
+        ModKeybindActionViewModel action, ModShortcutViewModel? shortcut, ModShortcutKind kind, string? value)
     {
         await editLock.WaitAsync();
         try
@@ -46,14 +72,19 @@ public sealed partial class ModKeybindsViewModel(
             if (!Actions.Contains(action))
                 throw new InvalidOperationException("This keybind is no longer open.");
 
+            int? index = shortcut is null ? null : action.Shortcuts.IndexOf(shortcut);
+            if (index is < 0)
+                throw new InvalidOperationException("The shortcut was already removed.");
+
             var (profileId, folderPath) = getModLocation();
-            var updated = await runtime.SaveModShortcutAsync(profileId, folderPath, action.Source, index, kind, value);
+            var updated = await runtime.UpdateModShortcutAsync(profileId, folderPath, action.Source, index, kind, value);
             // Editing one action changes the revision for every action in the same file.
             foreach (var saved in updated)
             {
-                Actions.FirstOrDefault(candidate =>
-                    candidate.Source.RelativePath == saved.RelativePath && candidate.Source.SectionIndex == saved.SectionIndex)
-                    ?.Apply(saved);
+                var current = Actions.FirstOrDefault(candidate =>
+                    candidate.Source.RelativePath == saved.RelativePath && candidate.Source.SectionIndex == saved.SectionIndex);
+                var removed = value is null && ReferenceEquals(current, action) ? shortcut : null;
+                current?.Apply(saved, removed);
             }
         }
         finally
@@ -65,7 +96,7 @@ public sealed partial class ModKeybindsViewModel(
 
 public sealed class ModKeybindActionViewModel
 {
-    private readonly Func<ModKeybindActionViewModel, int?, ModShortcutKind, string, Task> _save;
+    private readonly Func<ModKeybindActionViewModel, ModShortcutViewModel?, ModShortcutKind, string?, Task> _updateShortcut;
 
     internal ModKeybind Source { get; private set; }
 
@@ -75,51 +106,61 @@ public sealed class ModKeybindActionViewModel
     public ObservableCollection<ModShortcutViewModel> Shortcuts { get; } = [];
 
     internal ModKeybindActionViewModel(
-        ModKeybind source, Func<ModKeybindActionViewModel, int?, ModShortcutKind, string, Task> save)
+        ModKeybind source, Func<ModKeybindActionViewModel, ModShortcutViewModel?, ModShortcutKind, string?, Task> updateShortcut)
     {
         Source = source;
-        _save = save;
+        _updateShortcut = updateShortcut;
         string actionName = source.SectionName[3..].TrimStart(' ', '_', '.', '-', ':');
         Title = actionName.Length == 0 ? source.SectionName : actionName;
 
         foreach (var shortcut in source.Shortcuts)
-            Shortcuts.Add(new ModShortcutViewModel(shortcut, IsCycle));
+            Shortcuts.Add(new ModShortcutViewModel(shortcut, this));
     }
 
-    public ModShortcutEditorViewModel CreateEditor(ModShortcutViewModel? shortcut)
-    {
-        int? index = shortcut is null ? null : Shortcuts.IndexOf(shortcut);
-        return new ModShortcutEditorViewModel(this, shortcut, (kind, value) => _save(this, index, kind, value));
-    }
+    public ModShortcutEditorViewModel CreateEditor(ModShortcutViewModel? shortcut) =>
+        new(this, shortcut, (kind, value) => _updateShortcut(this, shortcut, kind, value));
 
-    internal void Apply(ModKeybind source)
+    internal Task RemoveShortcutAsync(ModShortcutViewModel shortcut) =>
+        _updateShortcut(this, shortcut, shortcut.Kind, null);
+
+    internal void Apply(ModKeybind source, ModShortcutViewModel? removedShortcut)
     {
         Source = source;
+        if (removedShortcut is not null)
+            Shortcuts.Remove(removedShortcut);
+
         for (int index = 0; index < source.Shortcuts.Count; index++)
         {
             var shortcut = source.Shortcuts[index];
             if (index < Shortcuts.Count)
                 Shortcuts[index].Value = shortcut.Value;
             else
-                Shortcuts.Add(new ModShortcutViewModel(shortcut, IsCycle));
+                Shortcuts.Add(new ModShortcutViewModel(shortcut, this));
         }
     }
 }
 
 public sealed partial class ModShortcutViewModel : ObservableObject
 {
+    private readonly ModKeybindActionViewModel _action;
+
     internal ModShortcutKind Kind { get; }
     public string? Direction { get; }
 
     [ObservableProperty]
     public partial string Value { get; internal set; }
 
-    internal ModShortcutViewModel(ModShortcut shortcut, bool isCycle)
+    internal ModShortcutViewModel(ModShortcut shortcut, ModKeybindActionViewModel action)
     {
+        _action = action;
         Kind = shortcut.Kind;
         Value = shortcut.Value;
-        Direction = Kind == ModShortcutKind.Back ? "Previous" : isCycle ? "Next" : null;
+        Direction = Kind == ModShortcutKind.Back ? "Previous" : action.IsCycle ? "Next" : null;
     }
+
+    public ModShortcutEditorViewModel CreateEditor() => _action.CreateEditor(this);
+
+    public Task RemoveAsync() => _action.RemoveShortcutAsync(this);
 }
 
 public sealed class ModShortcutEditorViewModel

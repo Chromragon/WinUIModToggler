@@ -11,7 +11,7 @@
 
     <commonControls:SettingsExpander
         Header="Links"
-        Description="External resources associated with this mod"
+        Description="Mod pages, guides, and other URLs saved with the mod"
         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE774;}">
 
         <commonControls:SettingsExpander.HeaderContent>

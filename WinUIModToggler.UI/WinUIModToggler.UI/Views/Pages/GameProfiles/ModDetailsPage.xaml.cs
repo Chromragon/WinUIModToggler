@@ -42,7 +42,6 @@ public sealed partial class ModDetailsPage : Page
 
     private async void ChangeTarget_Click(object sender, RoutedEventArgs e)
     {
-        PageError.IsOpen = false;
         try
         {
             var draft = ViewModel.CreateTargetEditor(_knownNamespaces);
@@ -52,7 +51,7 @@ public sealed partial class ModDetailsPage : Page
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            await ShowErrorAsync("Couldn't change the mod target", ex.Message);
         }
     }
 
@@ -120,36 +119,43 @@ public sealed partial class ModDetailsPage : Page
 
     private async Task RemoveMetadataAsync(Func<Task> remove)
     {
-        PageError.IsOpen = false;
         try
         {
             await remove();
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            await ShowErrorAsync("Couldn't remove mod metadata", ex.Message);
         }
     }
 
-    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    private async void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Mod is not { } mod)
             return;
 
-        PageError.IsOpen = false;
         try
         {
             ExplorerLauncher.OpenFolder(mod.FolderPath);
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            await ShowErrorAsync("Couldn't open the mod folder", ex.Message);
         }
     }
 
-    private void ShowError(string message)
+    private async Task ShowErrorAsync(string title, string message)
     {
-        PageError.Message = message;
-        PageError.IsOpen = true;
+        if (!IsLoaded || XamlRoot is not { } root)
+            return;
+
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = message,
+            CloseButtonText = "OK",
+            XamlRoot = root
+        };
+        await dialog.ShowAsync();
     }
 }

@@ -5,13 +5,17 @@ namespace WinUIModToggler.AppRuntime.Services;
 
 public sealed partial class AppRuntimeContext
 {
-    public Task<IReadOnlyList<ModKeybind>> ReadModKeybindsAsync(string folderPath, CancellationToken cancellationToken) =>
-        Task.Run(() => ModKeybindFiles.Read(folderPath, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<string>> FindModKeybindFilesAsync(string folderPath, CancellationToken cancellationToken) =>
+        Task.Run(() => ModKeybindFiles.FindIniFiles(folderPath, cancellationToken), cancellationToken);
+
+    public Task<IReadOnlyList<ModKeybind>> ReadModKeybindFileAsync(
+        string folderPath, string relativePath, CancellationToken cancellationToken) =>
+        Task.Run(() => ModKeybindFiles.ReadIniFile(folderPath, relativePath, cancellationToken), cancellationToken);
 
     public static string? GetModShortcutError(string value) => ModKeybindFiles.GetShortcutError(value);
 
-    public async Task<IReadOnlyList<ModKeybind>> SaveModShortcutAsync(
-        string profileId, string folderPath, ModKeybind source, int? shortcutIndex, ModShortcutKind kind, string value)
+    public async Task<IReadOnlyList<ModKeybind>> UpdateModShortcutAsync(
+        string profileId, string folderPath, ModKeybind source, int? shortcutIndex, ModShortcutKind kind, string? value)
     {
         await _modOperationLock.WaitAsync().ConfigureAwait(false);
         try
@@ -24,7 +28,7 @@ public sealed partial class AppRuntimeContext
                 throw new IOException("The mod folder is no longer in this profile.");
             }
 
-            return await Task.Run(() => ModKeybindFiles.Save(folderPath, source, shortcutIndex, kind, value))
+            return await Task.Run(() => ModKeybindFiles.UpdateShortcut(folderPath, source, shortcutIndex, kind, value))
                 .ConfigureAwait(false);
         }
         finally

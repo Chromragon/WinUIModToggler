@@ -1,0 +1,77 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.GameProfiles.ModShortcutRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:WinUIModToggler.UI.Views.Controls.Common"
+    IsTabStop="False">
+
+    <common:SettingsCard
+        MinHeight="52"
+        Padding="58,8,44,8"
+        BorderThickness="0,1,0,0"
+        CornerRadius="0">
+        <common:SettingsCard.HeaderContent>
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <common:KbdGroup
+                    Keys="{x:Bind ViewModel.Value, Mode=OneWay, Converter={StaticResource ModShortcutKeycapsConverter}}"
+                    VerticalAlignment="Center" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.Direction, Mode=OneWay}"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.Direction, Mode=OneWay, Converter={StaticResource StringToVisibilityConverter}}" />
+            </StackPanel>
+        </common:SettingsCard.HeaderContent>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+                Width="36"
+                Height="32"
+                Padding="0"
+                AutomationProperties.Name="Edit shortcut"
+                ToolTipService.ToolTip="Edit shortcut"
+                Click="EditShortcut_Click">
+                <FontIcon FontSize="14" Glyph="&#xE70F;" />
+            </Button>
+
+            <Button
+                Width="36"
+                Height="32"
+                Padding="0"
+                AutomationProperties.Name="Remove shortcut"
+                ToolTipService.ToolTip="Remove shortcut">
+                <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                <Button.Flyout>
+                    <Flyout
+                        x:Name="RemoveShortcutFlyout"
+                        Placement="BottomEdgeAlignedRight"
+                        Opened="RemoveShortcutFlyout_Opened">
+                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                            <TextBlock Text="Remove shortcut?" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <common:KbdGroup
+                                    Keys="{x:Bind ViewModel.Value, Mode=OneWay, Converter={StaticResource ModShortcutKeycapsConverter}}"
+                                    VerticalAlignment="Center" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind ViewModel.Direction, Mode=OneWay}"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.Direction, Mode=OneWay, Converter={StaticResource StringToVisibilityConverter}}" />
+                            </StackPanel>
+                            <InfoBar
+                                x:Name="RemoveShortcutError"
+                                IsClosable="False"
+                                Severity="Error"
+                                Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+                            <Button
+                                Content="Remove Shortcut"
+                                HorizontalAlignment="Stretch"
+                                Style="{ThemeResource AccentButtonStyle}"
+                                Click="RemoveShortcutConfirm_Click" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+    </common:SettingsCard>
+</UserControl>
