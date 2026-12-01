@@ -1,18 +1,21 @@
+using Microsoft.UI.Xaml.Data;
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using WinUIModToggler.UI.Views.Controls.Common;
 
-namespace WinUIModToggler.UI.Utilities;
+namespace WinUIModToggler.UI.Converters;
 
-public static partial class ModShortcutKeycaps
+public sealed partial class ModShortcutKeycapsConverter : IValueConverter
 {
-    public static IReadOnlyList<KbdKey> FromBinding(string? binding) =>
-        string.IsNullOrWhiteSpace(binding)
-            ? []
-            : binding.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(DescribeKey).ToArray();
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is string binding && !string.IsNullOrWhiteSpace(binding)
+            ? binding.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(DescribeKey).ToArray()
+            : Array.Empty<KbdKey>();
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
 
     private static KbdKey DescribeKey(string token)
     {

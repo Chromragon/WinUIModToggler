@@ -29,6 +29,7 @@
             <converters:GreaterThanZeroToVisibilityConverter x:Key="GreaterThanZeroToVisibilityConverter" />
             <converters:NotNullToVisibilityConverter x:Key="NotNullToVisibilityConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <converters:ModShortcutKeycapsConverter x:Key="ModShortcutKeycapsConverter" />
             <converters:BoolToListViewSelectionModeConverter x:Key="BoolToSelectionModeConverter"/>
             <converters:BoolToScrollBarVisibilityConverter x:Key="BoolToScrollBarVisibilityConverter"/>
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>

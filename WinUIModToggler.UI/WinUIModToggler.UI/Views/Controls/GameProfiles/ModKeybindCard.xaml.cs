@@ -1,7 +1,9 @@
 using CommunityToolkit.WinUI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
+using System.Threading.Tasks;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
@@ -16,25 +18,21 @@ public sealed partial class ModKeybindCard : UserControl
         InitializeComponent();
     }
 
-    private void EditShortcut_Click(object sender, RoutedEventArgs e)
+    private async void EditShortcut_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: ModShortcutViewModel shortcut } button)
-            ShowEditor(button, shortcut);
+        if (sender is Button { Tag: ModShortcutViewModel shortcut })
+            await ShowEditorAsync(shortcut);
     }
 
-    private void AddShortcut_Click(object sender, RoutedEventArgs e) =>
-        ShowEditor((Button)sender, null);
+    private async void AddShortcut_Click(object sender, RoutedEventArgs e) =>
+        await ShowEditorAsync(null);
 
-    private void ShowEditor(Button anchor, ModShortcutViewModel? shortcut)
+    private async Task ShowEditorAsync(ModShortcutViewModel? shortcut)
     {
         if (ViewModel is not { } action)
             return;
 
-        var draft = action.CreateEditor(shortcut);
-        var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        var content = new ModShortcutFlyoutContent(draft, flyout);
-        flyout.Content = content;
-        flyout.Opened += (_, _) => content.FocusRecorder();
-        flyout.ShowAt(anchor);
+        var modal = App.Services.GetRequiredService<ModalService>();
+        await modal.ShowAsync(new ModShortcutModalContent(action.CreateEditor(shortcut), modal.CloseAsync));
     }
 }

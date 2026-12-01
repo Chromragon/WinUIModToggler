@@ -127,6 +127,7 @@ public sealed class ModShortcutEditorViewModel
     public string Title { get; }
     public bool CanChooseDirection { get; }
     public int SelectedDirection { get; set; }
+    public ModShortcutBindingDraft Binding { get; }
     public FormGroup<ModShortcutFields, Unit> Form { get; }
 
     internal ModShortcutEditorViewModel(
@@ -134,10 +135,15 @@ public sealed class ModShortcutEditorViewModel
     {
         Title = shortcut is null ? "Add Shortcut" : "Edit Shortcut";
         CanChooseDirection = shortcut is null && action.IsCycle;
+        Binding = new ModShortcutBindingDraft(shortcut?.Value ?? string.Empty);
         var fields = new ModShortcutFields
         {
-            Shortcut = new FormField<string>(shortcut?.Value ?? string.Empty, AppRuntimeContext.GetModShortcutError)
+            Shortcut = new FormField<string>(
+                Binding.ToBinding(),
+                AppRuntimeContext.GetModShortcutError,
+                _ => Binding.GetModifierError())
         };
+        Binding.Changed += (_, _) => fields.Shortcut.Value = Binding.ToBinding();
 
         Form = FormGroup.Create(fields)
             .OnSubmit(fields => save(
