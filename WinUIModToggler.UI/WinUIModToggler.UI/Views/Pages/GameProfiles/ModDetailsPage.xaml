@@ -201,7 +201,7 @@
                                 <TextBlock
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Style="{StaticResource CaptionTextBlockStyle}"
-                                    Text="{x:Bind ViewModel.Mod.Namespace, Mode=OneWay}" />
+                                    Text="{x:Bind ViewModel.Mod.TargetLocationDisplay, Mode=OneWay}" />
                             </StackPanel>
 
                             <Button

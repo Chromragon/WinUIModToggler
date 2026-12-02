@@ -18,9 +18,14 @@ public sealed record ModListItemViewModel(ResolvedMod Resolved, string? IconPath
 
     private string? SectionName => Resolved.SectionDefinition?.DisplayName;
 
-    public string TargetDisplay => string.IsNullOrWhiteSpace(TargetName) ? "No target"
-        : SectionName is { } section && !string.Equals(section, TargetName, StringComparison.OrdinalIgnoreCase)
-            ? $"{section} · {TargetName}" : TargetName;
+    public string TargetDisplay => string.IsNullOrWhiteSpace(TargetName) ? "No target" : TargetName;
+
+    public string TargetLocationDisplay =>
+        SectionName is { Length: > 0 } section
+        && !string.IsNullOrWhiteSpace(TargetName)
+        && !string.Equals(section, TargetName, StringComparison.OrdinalIgnoreCase)
+            ? $"{Namespace} › {section}"
+            : Namespace;
 
     public string Description => string.Join(" · ", new[] { Namespace, SectionName ?? TargetName, ParsedMod.Author }
         .Where(value => !string.IsNullOrWhiteSpace(value)));
