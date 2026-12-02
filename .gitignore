@@ -1,5 +1,6 @@
 # Visual Studio
 .vs/
+/UpgradeLog*.htm
 *.user
 *.suo
 *.userosscache
@@ -70,3 +71,6 @@ Desktop.ini
 
 # Local application data
 *.local.json
+
+# .NET CLI home
+/.dotnet_home/
