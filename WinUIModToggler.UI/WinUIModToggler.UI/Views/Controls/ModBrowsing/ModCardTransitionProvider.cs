@@ -6,7 +6,6 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
-using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using Windows.Foundation;
@@ -40,7 +39,6 @@ internal sealed partial class ModCardTransitionProvider(
     private bool _layoutChangeInProgress;
 
     internal Rect? Viewport { get; set; }
-    internal bool IsAnimatingViewportChange => _activeBatch is { Transitions.Count: 0 };
 
     internal void BeginViewportLayoutChange()
     {
@@ -615,9 +613,6 @@ internal sealed partial class ModCardTransitionProvider(
 
     private void FinishBatch(AnimationBatch batch, bool interrupted)
     {
-        if (interrupted && batch.Transitions.Count == 0)
-            Debug.WriteLine($"[ModGridNarrowing] Animation interrupted. Collection changed={batch.ItemsChanged}.");
-
         _activeBatch = null;
         batch.Composition.Completed -= OnBatchCompleted;
 

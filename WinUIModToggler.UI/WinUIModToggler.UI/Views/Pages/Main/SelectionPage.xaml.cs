@@ -54,12 +54,12 @@ public sealed partial class SelectionPage : Page
             exitOverlay: _cardExits, scrollView: ModsScrollView, raiseArrivalsFromAbove: true);
         _narrowingTransition = new ModGridNarrowingTransition(
             ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider,
-            "SelectionNarrowing", animateRetainedCardsSeparately: true);
+            animateRetainedCardsSeparately: true);
         _contentTransition = new ModGridContentTransition(
             ModsScrollView, _cardExits, transitionProvider,
             // The grid also shows the empty selection message.
             hasVisibleContent: () => true,
-            prepareSwap: () => _narrowingTransition.Cancel("game profile changed"));
+            prepareSwap: _narrowingTransition.Cancel);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -118,7 +118,7 @@ public sealed partial class SelectionPage : Page
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         _contentTransition.Cancel();
-        _narrowingTransition.Cancel("page unloaded");
+        _narrowingTransition.Cancel();
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
@@ -247,14 +247,14 @@ public sealed partial class SelectionPage : Page
                 return;
         }
 
-        _narrowingTransition.Cancel("superseded by selection update");
+        _narrowingTransition.Cancel();
         _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
     }
 
     private void ResetModsScrollPosition()
     {
         _scrollNavigation.Cancel();
-        _narrowingTransition.Cancel("Selection content refreshed");
+        _narrowingTransition.Cancel();
         ResetKeyboardScrollState();
         ModsScrollView.ScrollTo(
             horizontalOffset: 0,

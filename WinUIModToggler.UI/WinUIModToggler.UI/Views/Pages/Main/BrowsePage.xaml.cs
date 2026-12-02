@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -97,11 +96,11 @@ public sealed partial class BrowsePage : Page
         var transitionProvider = new ModCardTransitionProvider(
             animateResetRemovals: true, exitOverlay: _cardExits, scrollView: ModsScrollView);
         _narrowingTransition = new ModGridNarrowingTransition(
-            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider, "BrowseNarrowing");
+            ModsRepeater, ModsScrollView, ModCardExits, _cardExits, transitionProvider);
         _contentTransition = new ModGridContentTransition(
             ModsScrollView, _cardExits, transitionProvider,
             () => ViewModel.Mods.Count > 0 || ViewModel.ShowSectionPickerPrompt,
-            () => _narrowingTransition.Cancel("browse content changed"));
+            _narrowingTransition.Cancel);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
@@ -199,7 +198,7 @@ public sealed partial class BrowsePage : Page
 
     private void HandleBrowseContentRefreshed()
     {
-        _narrowingTransition.Cancel("Browse content refreshed");
+        _narrowingTransition.Cancel();
         if (ViewModel.BrowseMode == BrowseMode.Focused)
         {
             SyncFocusedSectionSelection();
@@ -242,9 +241,6 @@ public sealed partial class BrowsePage : Page
 
         _scrollNavigation.Cancel();
 
-        if (narrowing)
-            Debug.WriteLine($"[BrowseNarrowing] Filter applying. Offset={ModsScrollView.VerticalOffset:F3}/{ModsScrollView.ScrollableHeight:F3}, items={ViewModel.Mods.Count}.");
-
         if (narrowing && ModsScrollView.VerticalOffset > 0.5)
         {
             _isSectionNavigating = false;
@@ -252,7 +248,7 @@ public sealed partial class BrowsePage : Page
                 return;
         }
 
-        _narrowingTransition.Cancel("superseded by filter update");
+        _narrowingTransition.Cancel();
         _cardExits.CaptureVisibleCards(ModsScrollView.VerticalOffset);
     }
 
@@ -271,7 +267,7 @@ public sealed partial class BrowsePage : Page
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         CancelBrowseContentTransition();
-        _narrowingTransition.Cancel("page unloaded");
+        _narrowingTransition.Cancel();
         _cardExits.Reset();
         ModsRepeater.ItemsSource = null;
         _disposables?.Dispose();
