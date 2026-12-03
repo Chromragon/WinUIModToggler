@@ -250,7 +250,19 @@ public sealed partial class ModalHost : UserControl
 
     private Task PlayCloseAnimationAsync()
     {
+        // Stopping the entrance storyboard restores the hidden base values.
+        // Keep the current appearance so the exit can start even during the entrance.
+        double backdropOpacity = BackdropBorder.Opacity;
+        double dialogOpacity = DialogContainer.Opacity;
+        double scaleX = DialogTransform.ScaleX;
+        double scaleY = DialogTransform.ScaleY;
+
         StopActiveAnimation();
+
+        BackdropBorder.Opacity = backdropOpacity;
+        DialogContainer.Opacity = dialogOpacity;
+        DialogTransform.ScaleX = scaleX;
+        DialogTransform.ScaleY = scaleY;
 
         var animationTcs = new TaskCompletionSource();
         var storyboard = new Storyboard();
