@@ -5,6 +5,7 @@ using System;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Pages.Main;
@@ -17,6 +18,10 @@ public sealed partial class MainWindow : Window
     private readonly BehaviorSubject<bool> _isActive = new(false);
     private readonly ModalService _modalService;
     private bool _isClosed;
+    private int _windowActivationVersion;
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -59,8 +64,42 @@ public sealed partial class MainWindow : Window
         object sender,
         WindowActivatedEventArgs e)
     {
-        _isActive.OnNext(
-            e.WindowActivationState != WindowActivationState.Deactivated);
+        int activationVersion = ++_windowActivationVersion;
+        bool active = e.WindowActivationState != WindowActivationState.Deactivated;
+        _isActive.OnNext(active);
+
+        if (ContentPresenter.Content is not MainCoordinatorPage page)
+            return;
+
+        if (!active)
+        {
+            page.EndForegroundHeaderOverride();
+            return;
+        }
+
+        nint windowHandle = WindowNative.GetWindowHandle(this);
+        if (GetForegroundWindow() != windowHandle)
+            _ = RestoreHeaderAfterForegroundAsync(page, windowHandle, activationVersion);
+    }
+
+    private async Task RestoreHeaderAfterForegroundAsync(
+        MainCoordinatorPage page,
+        nint windowHandle,
+        int activationVersion)
+    {
+        // WinUI #12359 can leave the title bar dim when activation precedes foreground ownership.
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            await Task.Delay(50);
+            if (_isClosed || activationVersion != _windowActivationVersion)
+                return;
+
+            if (GetForegroundWindow() == windowHandle)
+            {
+                page.RestoreForegroundHeader();
+                return;
+            }
+        }
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs e)

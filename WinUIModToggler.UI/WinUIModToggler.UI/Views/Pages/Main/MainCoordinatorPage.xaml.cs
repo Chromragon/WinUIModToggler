@@ -43,6 +43,7 @@ public sealed partial class MainCoordinatorPage : Page
     private IDisposable? _navigationSubscription;
     private IDisposable? _previewWarmupSubscription;
     private Action? _pendingGameProfileChange;
+    private bool _foregroundHeaderOverridden;
 
     public MainCoordinatorPage()
     {
@@ -55,6 +56,32 @@ public sealed partial class MainCoordinatorPage : Page
         Unloaded += MainCoordinatorPage_Unloaded;
         ContentFrame.Navigated += ContentFrame_Navigated;
         GameProfileSelector.ProfileRequested += GameProfileSelector_ProfileRequested;
+    }
+
+    internal void RestoreForegroundHeader()
+    {
+        if (VisualTreeHelper.GetChildrenCount(titleBar) == 0 ||
+            VisualTreeHelper.GetChild(titleBar, 0) is not FrameworkElement templateRoot)
+        {
+            return;
+        }
+
+        var headerGroup = VisualStateManager.GetVisualStateGroups(templateRoot)
+            .FirstOrDefault(group => group.Name == "LeftHeaderGroup");
+        if (headerGroup?.CurrentState?.Name != "LeftHeaderDeactivated")
+            return;
+
+        _foregroundHeaderOverridden = VisualStateManager.GoToState(titleBar, "LeftHeaderVisible", useTransitions: false);
+    }
+
+    internal void EndForegroundHeaderOverride()
+    {
+        if (!_foregroundHeaderOverridden)
+            return;
+
+        _foregroundHeaderOverridden = false;
+        if (titleBar.LeftHeader is not null)
+            VisualStateManager.GoToState(titleBar, "LeftHeaderDeactivated", useTransitions: false);
     }
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
