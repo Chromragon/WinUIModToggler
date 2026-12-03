@@ -9,6 +9,7 @@ using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
@@ -1422,6 +1423,15 @@ public sealed partial class ModCard : UserControl
         {
             menu.Items.Add(BuildLinksMenu(vm));
             menu.Items.Add(new MenuFlyoutSeparator());
+
+            var openFolderItem = new MenuFlyoutItem
+            {
+                Text = "Open folder",
+                Icon = new FontIcon { Glyph = "\uE8B7" }
+            };
+            openFolderItem.Click += async (_, _) => await OpenModFolderAsync(vm.FolderPath);
+            menu.Items.Add(openFolderItem);
+
             var openSettingsItem = new MenuFlyoutItem
             {
                 Text = "Open in Settings",
@@ -1491,7 +1501,7 @@ public sealed partial class ModCard : UserControl
         }
         catch (Exception ex)
         {
-            await ShowLinkErrorAsync("Couldn't open link", ex.Message);
+            await ShowContextMenuErrorAsync("Couldn't open link", ex.Message);
         }
     }
 
@@ -1508,17 +1518,32 @@ public sealed partial class ModCard : UserControl
         }
         catch (Exception ex)
         {
-            await ShowLinkErrorAsync("Couldn't create link", ex.Message);
+            await ShowContextMenuErrorAsync("Couldn't create link", ex.Message);
         }
     }
 
-    private async Task ShowLinkErrorAsync(string title, string message)
+    private async Task ShowContextMenuErrorAsync(string title, string message)
     {
         if (XamlRoot is not { } root)
             return;
 
         var dialog = new ContentDialog { Title = title, Content = message, CloseButtonText = "OK", XamlRoot = root };
         await dialog.ShowAsync();
+    }
+
+    private async Task OpenModFolderAsync(string path)
+    {
+        try
+        {
+            if (!Directory.Exists(path))
+                throw new DirectoryNotFoundException("The mod folder is no longer available.");
+
+            ExplorerLauncher.OpenFolder(path);
+        }
+        catch (Exception ex)
+        {
+            await ShowContextMenuErrorAsync("Couldn't open the mod folder", ex.Message);
+        }
     }
 
     private static void OpenInSettings(ModCardViewModel card)
@@ -1571,46 +1596,38 @@ public sealed partial class ModCard : UserControl
             }
         };
 
-        var presets = vm.GetAvailablePresets();
+        var presets = vm.GetContextMenuPresets();
         foreach (var preset in presets)
         {
-            bool isInPreset = vm.IsInPreset(preset);
-            var conflicts = isInPreset ? [] : vm.GetPresetConflicts(preset);
-
-            if (conflicts.Count == 0)
+            var item = new MenuFlyoutItem { Text = preset.Name };
+            if (vm.IsInPreset(preset))
             {
-                var item = new ToggleMenuFlyoutItem
-                {
-                    Text = preset.Name,
-                    IsChecked = isInPreset
-                };
-
-                var capturedPreset = preset;
-                item.Click += (_, _) => vm.TogglePresetMembership(capturedPreset);
-                presetsMenu.Items.Add(item);
+                item.Icon = new FontIcon { Glyph = "\uE73E" };
+                AutomationProperties.SetItemStatus(item, "Contains this mod");
+                AutomationProperties.SetHelpText(item, "Remove this mod from the preset");
             }
-            else
+            else if (vm.GetPresetConflicts(preset).Count > 0)
             {
-                string conflictingName = conflicts.Count == 1
-                    ? conflicts[0].Mod.ModName
-                    : $"{conflicts.Count} mods";
-
-                var item = new MenuFlyoutItem
-                {
-                    Text = $"{preset.Name} (replaces {conflictingName})",
-                    Icon = new FontIcon { Glyph = "\uE8AB" }
-                };
-
-                var capturedPreset = preset;
-                var capturedConflicts = conflicts;
-                item.Click += (_, _) => ShowReplacePresetConflictModal(vm, capturedPreset, capturedConflicts);
-                presetsMenu.Items.Add(item);
+                item.Icon = new FontIcon { Glyph = "\uE8AB" };
+                AutomationProperties.SetHelpText(item, "Replace conflicting mods in this preset");
             }
+
+            item.Click += async (_, _) => await ChangePresetMembershipAsync(vm, preset.Id);
+            presetsMenu.Items.Add(item);
         }
 
         if (presets.Count > 0)
-        {
             presetsMenu.Items.Add(new MenuFlyoutSeparator());
+
+        if (vm.GetAvailablePresets().Count > presets.Count)
+        {
+            var morePresets = new MenuFlyoutItem
+            {
+                Text = "More presets…",
+                Icon = new FontIcon { Glyph = "\uE721" }
+            };
+            morePresets.Click += async (_, _) => await OpenPresetPickerAsync(vm);
+            presetsMenu.Items.Add(morePresets);
         }
 
         var createNewItem = new MenuFlyoutItem
@@ -1632,6 +1649,36 @@ public sealed partial class ModCard : UserControl
         presetsMenu.Items.Add(createNewItem);
 
         return presetsMenu;
+    }
+
+    private async Task OpenPresetPickerAsync(ModCardViewModel card)
+    {
+        var modalService = App.Services.GetRequiredService<ModalService>();
+        await modalService.ShowAsync(
+            new PresetMembershipPicker(card, modalService.CloseAsync),
+            closeOnBackdropClick: false,
+            closeOnEscape: false);
+    }
+
+    private async Task ChangePresetMembershipAsync(ModCardViewModel card, string presetId)
+    {
+        var preset = card.GetAvailablePresets().FirstOrDefault(
+            item => string.Equals(item.Id, presetId, StringComparison.OrdinalIgnoreCase));
+        if (preset is null)
+            return;
+
+        try
+        {
+            var conflicts = card.IsInPreset(preset) ? [] : card.GetPresetConflicts(preset);
+            if (conflicts.Count > 0)
+                ShowReplacePresetConflictModal(card, preset, conflicts);
+            else
+                card.TogglePresetMembership(preset);
+        }
+        catch (Exception ex)
+        {
+            await ShowContextMenuErrorAsync("Couldn't update the preset", ex.Message);
+        }
     }
 
     private static void ShowReplacePresetConflictModal(

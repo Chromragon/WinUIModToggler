@@ -7,7 +7,19 @@ public sealed class ModPreset
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public List<string> ModNormalizedFolderNames { get; set; } = [];
+
+    // Keep the original JSON key so presets keep their menu order across this change.
+    [JsonPropertyName("modsLastEditedAtUtc")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ContextMenuPromotedAtUtc { get; set; }
 }
+
+public sealed record ModPresetMembershipChange(string PresetId, bool IncludeMod);
+
+public sealed record PresetMembershipReplacement(
+    string PresetId,
+    string NormalizedFolderName,
+    string ModName);
 
 public enum PresetMixMode
 {

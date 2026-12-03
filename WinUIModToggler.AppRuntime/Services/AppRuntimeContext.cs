@@ -1084,6 +1084,14 @@ public sealed partial class AppRuntimeContext
         }
     }
 
+    public IReadOnlyList<ModPreset> GetContextMenuPresets() =>
+        CurrentPresets
+            .OrderByDescending(preset => preset.ContextMenuPromotedAtUtc)
+            .ThenBy(preset => preset.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(preset => preset.Id, StringComparer.OrdinalIgnoreCase)
+            .Take(5)
+            .ToArray();
+
     public ModPreset CreatePreset(string name, IEnumerable<string>? initialNormalizedFolderNames = null)
     {
         _modOperationLock.Wait();
@@ -1110,7 +1118,8 @@ public sealed partial class AppRuntimeContext
             {
                 Id = id,
                 Name = cleanedName,
-                ModNormalizedFolderNames = normalizedList
+                ModNormalizedFolderNames = normalizedList,
+                ContextMenuPromotedAtUtc = normalizedList.Count > 0 ? DateTimeOffset.UtcNow : null
             };
 
             presets.Add(preset);
@@ -1219,27 +1228,14 @@ public sealed partial class AppRuntimeContext
 
     public void AddModToPreset(string presetId, string normalizedFolderName)
     {
-        if (string.IsNullOrWhiteSpace(normalizedFolderName))
-            return;
-
-        UpdatePresetMods(presetId, list =>
-        {
-            if (list.Any(x => string.Equals(x, normalizedFolderName, StringComparison.OrdinalIgnoreCase)))
-                return false;
-
-            list.Add(normalizedFolderName);
-            list.Sort(StringComparer.OrdinalIgnoreCase);
-            return true;
-        });
+        if (!string.IsNullOrWhiteSpace(normalizedFolderName))
+            UpdatePresetMods(presetId, (_, members) => AddPresetMember(members, normalizedFolderName));
     }
 
     public void RemoveModFromPreset(string presetId, string normalizedFolderName)
     {
-        if (string.IsNullOrWhiteSpace(normalizedFolderName))
-            return;
-
-        UpdatePresetMods(presetId, list =>
-            list.RemoveAll(x => string.Equals(x, normalizedFolderName, StringComparison.OrdinalIgnoreCase)) > 0);
+        if (!string.IsNullOrWhiteSpace(normalizedFolderName))
+            UpdatePresetMods(presetId, (_, members) => RemovePresetMember(members, normalizedFolderName));
     }
 
     public void RemoveModsFromPreset(string presetId, IEnumerable<string> normalizedFolderNames)
@@ -1247,9 +1243,7 @@ public sealed partial class AppRuntimeContext
         var removeSet = normalizedFolderNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (removeSet.Count == 0)
             return;
-
-        UpdatePresetMods(presetId, list =>
-            list.RemoveAll(x => removeSet.Contains(x)) > 0);
+        UpdatePresetMods(presetId, (_, members) => members.RemoveAll(removeSet.Contains) > 0);
     }
 
     public IReadOnlyList<ResolvedMod> FindPresetConflicts(string presetId, ResolvedMod targetMod)
@@ -1258,39 +1252,130 @@ public sealed partial class AppRuntimeContext
         var preset = _presets.Value.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
         if (profile is null || preset is null)
             return [];
-
-        return FindConflictingMods(profile, preset.ModNormalizedFolderNames, targetMod);
+        var conflicts = FindPresetConflictCandidates(profile, targetMod);
+        return preset.ModNormalizedFolderNames.Where(conflicts.ContainsKey).Select(folder => conflicts[folder]).ToList();
     }
+
+    public IReadOnlyDictionary<string, ResolvedMod> FindPresetConflictCandidates(ResolvedMod targetMod) =>
+        _selectedGameProfile.Value is { } profile
+            ? FindPresetConflictCandidates(profile, targetMod)
+            : new Dictionary<string, ResolvedMod>(StringComparer.OrdinalIgnoreCase);
 
     public void ReplaceConflictingModsInPreset(string presetId, ResolvedMod targetMod)
     {
-        UpdatePresetMods(presetId, (profile, list) =>
+        UpdatePresetMods(presetId, (profile, members) =>
         {
             string prefix = profile.Settings.DisabledFolderPrefix;
             string targetNorm = SelectionMixEngine.GetNormalizedFolderName(targetMod.Mod, prefix);
-            var conflicts = FindConflictingMods(profile, list, targetMod);
-
-            if (conflicts.Count > 0)
-            {
-                var conflictingNorms = conflicts
-                    .Select(c => SelectionMixEngine.GetNormalizedFolderName(c.Mod, prefix))
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                list.RemoveAll(norm => conflictingNorms.Contains(norm));
-            }
-
-            if (!list.Any(x => string.Equals(x, targetNorm, StringComparison.OrdinalIgnoreCase)))
-            {
-                list.Add(targetNorm);
-                list.Sort(StringComparer.OrdinalIgnoreCase);
-            }
-
-            return true;
+            var conflicts = FindPresetConflictCandidates(profile, targetMod);
+            bool removed = members.RemoveAll(conflicts.ContainsKey) > 0;
+            return AddPresetMember(members, targetNorm) || removed;
         });
     }
 
-    private void UpdatePresetMods(string presetId, Func<List<string>, bool> mutate) =>
-        UpdatePresetMods(presetId, (_, list) => mutate(list));
+    // Return the current replacements without saving if they differ from the displayed hints.
+    public async Task<(bool Applied, IReadOnlyList<PresetMembershipReplacement> Replacements)> UpdatePresetMembershipsAsync(
+        ResolvedMod targetMod,
+        GameProfile? originalProfile,
+        IReadOnlyList<ModPreset> originalPresets,
+        IReadOnlyList<ModPresetMembershipChange> changes,
+        IReadOnlyList<PresetMembershipReplacement> displayedReplacements)
+    {
+        if (changes.Count == 0)
+            return (true, []);
+
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            var profile = _selectedGameProfile.Value;
+            var currentPresets = _presets.Value;
+            bool presetsReloaded = !ReferenceEquals(currentPresets, originalPresets);
+            if (profile is null || !ReferenceEquals(profile, originalProfile) ||
+                (presetsReloaded && !HaveSamePresetContents(originalPresets, currentPresets)))
+            {
+                throw new InvalidOperationException("Presets changed while the picker was open. Close and reopen it to refresh the list.");
+            }
+
+            string prefix = profile.Settings.DisabledFolderPrefix;
+            string targetNorm = SelectionMixEngine.GetNormalizedFolderName(targetMod.Mod, prefix);
+            if (presetsReloaded && changes.Any(change => change.IncludeMod) && !_parsedMods.Value.Any(mod =>
+                    string.Equals(SelectionMixEngine.GetNormalizedFolderName(mod, prefix), targetNorm, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException("This mod is no longer available to add to presets.");
+            }
+
+            var changesById = changes.ToDictionary(change => change.PresetId, StringComparer.OrdinalIgnoreCase);
+            var shortlist = GetContextMenuPresets().ToHashSet();
+            var promotedAt = DateTimeOffset.UtcNow;
+            var presets = currentPresets.ToList();
+            var changedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var replacements = new List<PresetMembershipReplacement>();
+            Dictionary<string, ResolvedMod>? conflicts = null;
+
+            for (int index = 0; index < presets.Count; index++)
+            {
+                var preset = presets[index];
+                if (!changesById.TryGetValue(preset.Id, out var change))
+                    continue;
+
+                var members = preset.ModNormalizedFolderNames.ToList();
+                if (change.IncludeMod)
+                {
+                    if (!AddPresetMember(members, targetNorm))
+                        continue;
+
+                    conflicts ??= FindPresetConflictCandidates(profile, targetMod);
+                    foreach (string folder in preset.ModNormalizedFolderNames)
+                    {
+                        if (conflicts.TryGetValue(folder, out var conflict))
+                        {
+                            replacements.Add(new(preset.Id, folder, conflict.Mod.ModName));
+                        }
+                    }
+                    members.RemoveAll(conflicts.ContainsKey);
+                }
+                else if (!RemovePresetMember(members, targetNorm))
+                {
+                    continue;
+                }
+
+                presets[index] = WithUpdatedPresetMembers(preset, members, shortlist.Contains(preset), promotedAt);
+                changedIds.Add(preset.Id);
+            }
+
+            if (!replacements.ToHashSet().SetEquals(displayedReplacements))
+                return (false, replacements);
+
+            if (changedIds.Count > 0)
+                SavePresetMembershipChanges(profile, presets, changedIds);
+
+            return (true, []);
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    private static bool HaveSamePresetContents(IReadOnlyList<ModPreset> original, IReadOnlyList<ModPreset> current) =>
+        original.Count == current.Count &&
+        original.Zip(current).All(pair =>
+            pair.First.Id == pair.Second.Id &&
+            pair.First.Name == pair.Second.Name &&
+            pair.First.ModNormalizedFolderNames.SequenceEqual(pair.Second.ModNormalizedFolderNames, StringComparer.OrdinalIgnoreCase));
+
+    private static bool AddPresetMember(List<string> members, string normalizedFolderName)
+    {
+        if (members.Contains(normalizedFolderName, StringComparer.OrdinalIgnoreCase))
+            return false;
+
+        members.Add(normalizedFolderName);
+        members.Sort(StringComparer.OrdinalIgnoreCase);
+        return true;
+    }
+
+    private static bool RemovePresetMember(List<string> members, string normalizedFolderName) =>
+        members.RemoveAll(name => string.Equals(name, normalizedFolderName, StringComparison.OrdinalIgnoreCase)) > 0;
 
     private void UpdatePresetMods(string presetId, Func<GameProfile, List<string>, bool> mutate)
     {
@@ -1302,24 +1387,18 @@ public sealed partial class AppRuntimeContext
                 return;
 
             var presets = _presets.Value.ToList();
-            var preset = presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
-            if (preset is null)
+            int index = presets.FindIndex(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
                 return;
 
-            if (!mutate(profile, preset.ModNormalizedFolderNames))
+            var preset = presets[index];
+            var members = preset.ModNormalizedFolderNames.ToList();
+            if (!mutate(profile, members))
                 return;
 
-            UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
-            _presets.OnNext(presets);
-
-            if (_mixState.Layers.Any(l =>
-                    l.Kind == MixLayerKind.Preset &&
-                    string.Equals(l.PresetId, presetId, StringComparison.OrdinalIgnoreCase)))
-            {
-                var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
-                var eval = EvaluateCurrentMix(profile, resolvedMods);
-                _mixSnapshot.OnNext(eval.Snapshot);
-            }
+            presets[index] = WithUpdatedPresetMembers(
+                preset, members, GetContextMenuPresets().Contains(preset), DateTimeOffset.UtcNow);
+            SavePresetMembershipChanges(profile, presets, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { preset.Id });
         }
         finally
         {
@@ -1327,35 +1406,46 @@ public sealed partial class AppRuntimeContext
         }
     }
 
-    private List<ResolvedMod> FindConflictingMods(
-        GameProfile profile,
-        IEnumerable<string> presetNormalizedFolderNames,
-        ResolvedMod targetMod)
+    private static ModPreset WithUpdatedPresetMembers(
+        ModPreset preset, List<string> members, bool alreadyInShortlist, DateTimeOffset promotedAt) =>
+        new()
+        {
+            Id = preset.Id,
+            Name = preset.Name,
+            ModNormalizedFolderNames = members,
+            // Existing menu rows keep their order. New entries move to the top.
+            ContextMenuPromotedAtUtc = alreadyInShortlist ? preset.ContextMenuPromotedAtUtc : promotedAt
+        };
+
+    private void SavePresetMembershipChanges(GameProfile profile, List<ModPreset> presets, HashSet<string> changedIds)
     {
+        UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);
+        _presets.OnNext(presets);
+
+        if (_mixState.Layers.Any(layer => layer.Kind == MixLayerKind.Preset && changedIds.Contains(layer.PresetId)))
+        {
+            var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
+            var eval = EvaluateCurrentMix(profile, resolvedMods);
+            _mixSnapshot.OnNext(eval.Snapshot);
+        }
+    }
+
+    private Dictionary<string, ResolvedMod> FindPresetConflictCandidates(GameProfile profile, ResolvedMod targetMod)
+    {
+        var conflicts = new Dictionary<string, ResolvedMod>(StringComparer.OrdinalIgnoreCase);
         var conflictKey = SelectionMixEngine.GetConflictKey(targetMod);
         if (conflictKey is null)
-            return [];
+            return conflicts;
 
         string prefix = profile.Settings.DisabledFolderPrefix;
         string targetNorm = SelectionMixEngine.GetNormalizedFolderName(targetMod.Mod, prefix);
-        var resolvedMods = ModResolver.Resolve(_parsedMods.Value, profile);
-
-        var byNorm = new Dictionary<string, ResolvedMod>(StringComparer.OrdinalIgnoreCase);
-        foreach (var mod in resolvedMods)
+        foreach (var mod in ModResolver.Resolve(_parsedMods.Value, profile))
         {
-            byNorm.TryAdd(SelectionMixEngine.GetNormalizedFolderName(mod.Mod, prefix), mod);
-        }
-
-        var conflicts = new List<ResolvedMod>();
-        foreach (string norm in presetNormalizedFolderNames)
-        {
-            if (string.Equals(norm, targetNorm, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (byNorm.TryGetValue(norm, out var existing) &&
-                Equals(SelectionMixEngine.GetConflictKey(existing), conflictKey))
+            string folder = SelectionMixEngine.GetNormalizedFolderName(mod.Mod, prefix);
+            if (!string.Equals(folder, targetNorm, StringComparison.OrdinalIgnoreCase) &&
+                Equals(SelectionMixEngine.GetConflictKey(mod), conflictKey))
             {
-                conflicts.Add(existing);
+                conflicts.TryAdd(folder, mod);
             }
         }
 

@@ -81,6 +81,9 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string NormalizedFolderName => _runtime.GetNormalizedFolderName(Model.Mod);
 
     public IReadOnlyList<ModPreset> GetAvailablePresets() => _runtime.CurrentPresets;
+    public (GameProfile? Profile, IReadOnlyList<ModPreset> Presets) GetPresetMembershipSnapshot() =>
+        (_runtime.CurrentGameProfile, _runtime.CurrentPresets);
+    public IReadOnlyList<ModPreset> GetContextMenuPresets() => _runtime.GetContextMenuPresets();
 
     public bool IsInPreset(ModPreset preset)
     {
@@ -106,8 +109,18 @@ public sealed partial class ModCardViewModel : ObservableObject
     public IReadOnlyList<ResolvedMod> GetPresetConflicts(ModPreset preset) =>
         _runtime.FindPresetConflicts(preset.Id, Model);
 
+    public IReadOnlyDictionary<string, ResolvedMod> GetPresetConflictCandidates() =>
+        _runtime.FindPresetConflictCandidates(Model);
+
     public void ReplaceConflictingModsInPreset(ModPreset preset) =>
         _runtime.ReplaceConflictingModsInPreset(preset.Id, Model);
+
+    public Task<(bool Applied, IReadOnlyList<PresetMembershipReplacement> Replacements)> UpdatePresetMembershipsAsync(
+        GameProfile? originalProfile,
+        IReadOnlyList<ModPreset> originalPresets,
+        IReadOnlyList<ModPresetMembershipChange> changes,
+        IReadOnlyList<PresetMembershipReplacement> displayedReplacements) =>
+        _runtime.UpdatePresetMembershipsAsync(Model, originalProfile, originalPresets, changes, displayedReplacements);
 
     public async Task RemoveFromPresetAsync()
     {
