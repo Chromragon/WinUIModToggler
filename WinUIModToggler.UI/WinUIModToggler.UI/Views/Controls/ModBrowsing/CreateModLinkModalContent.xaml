@@ -79,7 +79,7 @@
                 Click="CreateButton_Click"
                 Content="Create"
                 IsEnabled="{x:Bind Form.IsValid, Mode=OneWay}"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource InitiallyDisabledAccentButtonStyle}" />
 
             <Button
                 Grid.Column="1"

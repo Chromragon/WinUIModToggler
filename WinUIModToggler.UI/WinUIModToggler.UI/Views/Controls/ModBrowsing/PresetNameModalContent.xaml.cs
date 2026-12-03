@@ -27,6 +27,8 @@ public sealed partial class PresetNameModalContent : UserControl
         ConfirmButton.Content = confirmText;
         NameTextBox.Text = initialValue ?? string.Empty;
         UpdateConfirmEnabled();
+        if (!ConfirmButton.IsEnabled)
+            ConfirmButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
 
         Loaded += (_, _) =>
         {
