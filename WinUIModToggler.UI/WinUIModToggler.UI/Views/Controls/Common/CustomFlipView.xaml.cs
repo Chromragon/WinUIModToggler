@@ -81,7 +81,7 @@ public sealed partial class CustomFlipView : UserControl
     private static bool IsPositive(double value) =>
         !double.IsNaN(value) && !double.IsInfinity(value) && value > 0;
 
-    public void SetImages(IReadOnlyList<string> imagePaths, int? selectedIndex = null)
+    public void SetImages(IReadOnlyList<string> imagePaths, int? selectedIndex = null, bool fadeFirstPreviewOnLoad = false)
     {
         CancelTransition();
         _imagePaths.Clear();
@@ -106,6 +106,30 @@ public sealed partial class CustomFlipView : UserControl
         int targetIndex = Count == 0 ? -1 : Math.Clamp(selectedIndex ?? _selectedIndex, 0, Count - 1);
         ItemsTransform.X = -Math.Max(0, targetIndex) * _itemWidth;
         SetCurrentIndex(targetIndex);
+
+        if (fadeFirstPreviewOnLoad && targetIndex == 0 && ItemsHost.Children[0] is Image firstImage)
+        {
+            var load = _imageCache.GetLoadedAsync(_imagePaths[0], _itemWidth, _itemHeight);
+            if (!load.IsCompleted)
+            {
+                firstImage.Source = null;
+                _ = ShowFirstPreviewWhenLoadedAsync(firstImage, load);
+            }
+        }
+    }
+
+    private async Task ShowFirstPreviewWhenLoadedAsync(Image firstImage, Task<BitmapImage?> load)
+    {
+        var bitmap = await load;
+        if (bitmap is null || firstImage.Source is not null || !ItemsHost.Children.Contains(firstImage))
+            return;
+
+        firstImage.Source = bitmap;
+        if (IsLoaded && _selectedIndex == 0 && ReferenceEquals(ItemsHost.Children[0], firstImage) &&
+            _transitionStoryboard is null)
+        {
+            await FadeInPreviewAsync(firstImage, TimeSpan.FromMilliseconds(100));
+        }
     }
 
     public async Task<bool> PreloadPreviewAsync(string path) =>
@@ -117,14 +141,19 @@ public sealed partial class CustomFlipView : UserControl
             return Task.CompletedTask;
 
         Visibility = Visibility.Visible;
+        return FadeInPreviewAsync(ItemsHost.Children[_selectedIndex], TimeSpan.FromMilliseconds(200));
+    }
+
+    private Task FadeInPreviewAsync(UIElement image, TimeSpan duration)
+    {
         var animation = new DoubleAnimation
         {
             From = 0,
             To = 1,
-            Duration = TimeSpan.FromMilliseconds(200)
+            Duration = duration
         };
 
-        return StartTransitionAsync(ItemsHost.Children[_selectedIndex], nameof(Opacity), animation);
+        return StartTransitionAsync(image, nameof(Opacity), animation);
     }
 
     public async Task InsertImageAndSlideAsync(IReadOnlyList<string> imagePaths, int insertIndex)

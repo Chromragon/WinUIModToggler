@@ -63,6 +63,7 @@ public sealed partial class ModCard : UserControl
     private IReadOnlyList<string>? _boundPreviewPaths;
     private int _previewPresentationVersion;
     private bool _keepPreviewPlaceholder;
+    private bool _isExitCopy;
     private List<(Grid Grid, UIElement Layer, int Index)>? _raisedPreviewLayers;
     private bool _resetCollectionTransitionOnRebind;
     private int? _zIndexBeforeTransition;
@@ -223,7 +224,7 @@ public sealed partial class ModCard : UserControl
 
     internal static ModCard CreateExitCopy(ModCardViewModel mod, int previewIndex)
     {
-        var copy = new ModCard { DataContext = mod, IsTabStop = false };
+        var copy = new ModCard { _isExitCopy = true, DataContext = mod, IsTabStop = false };
         if (copy._flipView is { } flipView && flipView.SelectedIndex != previewIndex)
             flipView.SetImages(mod.PreviewImagePaths, previewIndex);
 
@@ -950,7 +951,7 @@ public sealed partial class ModCard : UserControl
         if (_flipView is { } flipView && refreshPreviewImages && !ReferenceEquals(paths, _boundPreviewPaths))
         {
             ResetPreviewPresentation();
-            flipView.SetImages(paths ?? []);
+            flipView.SetImages(paths ?? [], fadeFirstPreviewOnLoad: !_isExitCopy && _flipViewDef?.IsVisible != false);
         }
 
         _boundPreviewPaths = paths;
