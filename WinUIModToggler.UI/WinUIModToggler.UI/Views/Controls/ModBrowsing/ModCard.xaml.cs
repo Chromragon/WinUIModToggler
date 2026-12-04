@@ -64,7 +64,6 @@ public sealed partial class ModCard : UserControl
     private int _previewPresentationVersion;
     private bool _keepPreviewPlaceholder;
     private List<(Grid Grid, UIElement Layer, int Index)>? _raisedPreviewLayers;
-    private bool _isExitCopy;
     private bool _resetCollectionTransitionOnRebind;
     private int? _zIndexBeforeTransition;
 
@@ -224,7 +223,7 @@ public sealed partial class ModCard : UserControl
 
     internal static ModCard CreateExitCopy(ModCardViewModel mod, int previewIndex)
     {
-        var copy = new ModCard { _isExitCopy = true, DataContext = mod, IsTabStop = false };
+        var copy = new ModCard { DataContext = mod, IsTabStop = false };
         if (copy._flipView is { } flipView && flipView.SelectedIndex != previewIndex)
             flipView.SetImages(mod.PreviewImagePaths, previewIndex);
 
@@ -952,11 +951,6 @@ public sealed partial class ModCard : UserControl
         {
             ResetPreviewPresentation();
             flipView.SetImages(paths ?? []);
-            if (vm?.IsInBrowsePage == true && !_isExitCopy && _flipViewDef?.IsVisible != false &&
-                flipView.SelectedIndex >= 0)
-            {
-                HoldPlaceholderForPreviewLoad(flipView);
-            }
         }
 
         _boundPreviewPaths = paths;
@@ -990,25 +984,6 @@ public sealed partial class ModCard : UserControl
         {
             _needsShadowBoundsSync = true;
         }
-    }
-
-    private void HoldPlaceholderForPreviewLoad(CustomFlipView flipView)
-    {
-        var load = flipView.PreloadSelectedPreviewAsync();
-        if (load.IsCompletedSuccessfully)
-        {
-            _keepPreviewPlaceholder = !load.Result;
-            return;
-        }
-
-        _keepPreviewPlaceholder = true;
-        _ = ShowPreviewWhenLoadedAsync(load, _previewPresentationVersion);
-    }
-
-    private async Task ShowPreviewWhenLoadedAsync(Task<bool> load, int version)
-    {
-        if (await load && version == _previewPresentationVersion)
-            CompletePreviewPresentation();
     }
 
     private void ResetPreviewPresentation()

@@ -18,6 +18,7 @@ namespace WinUIModToggler.UI.Services;
 public sealed class PreviewImageCacheService
 {
     private readonly AppRuntimeContext _runtime;
+    private readonly SemaphoreSlim _previewResizeSlots = new(2);
     private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<bool> Load)> _cache = [];
     private int _activeLoads;
     private TaskCompletionSource? _loadsFinished;
@@ -130,7 +131,11 @@ public sealed class PreviewImageCacheService
     private PreviewCacheKey CreateKey(string path, double? viewportWidth, double? viewportHeight)
     {
         var (width, height) = ResolveTargetDimensions(viewportWidth, viewportHeight);
-        return new PreviewCacheKey(NormalizeKey(path), width, height);
+        double scale = App.MainWindow?.Content?.XamlRoot?.RasterizationScale ?? 1.0;
+        return new PreviewCacheKey(
+            NormalizeKey(path),
+            Math.Max(1, (int)Math.Ceiling(width * scale)),
+            Math.Max(1, (int)Math.Ceiling(height * scale)));
     }
 
     private (BitmapImage Image, Task<bool> Load) GetOrCreateEntry(string imagePath, PreviewCacheKey key)
@@ -138,29 +143,36 @@ public sealed class PreviewImageCacheService
         if (_cache.TryGetValue(key, out var entry))
             return entry;
 
-        var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, key.TargetWidth, key.TargetHeight);
         var image = new BitmapImage();
 
-        if (decodeWidth is int width)
-            image.DecodePixelWidth = width;
+        // Temporarily let WinUI choose the decode size for the preview sharpness comparison.
+        // var (decodeWidth, decodeHeight) = ResolveDecodeDimensions(imagePath, key.TargetWidth, key.TargetHeight);
+        // if (decodeWidth is int width)
+        //     image.DecodePixelWidth = width;
+        // if (decodeHeight is int height)
+        //     image.DecodePixelHeight = height;
 
-        if (decodeHeight is int height)
-            image.DecodePixelHeight = height;
-
-        entry = (image, LoadFromFileAsync(image, imagePath));
+        entry = (image, LoadFromFileAsync(image, imagePath, key));
         _cache[key] = entry;
         return entry;
     }
 
-    private async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath)
+    private async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath, PreviewCacheKey key)
     {
+        var dispatcher = image.DispatcherQueue;
         _activeLoads++;
         try
         {
-            // Open the image before yielding so a rename can complete while WinUI reads the original file.
+            // Keep the original open across the resize so a rename cannot invalidate this load.
             using var file = File.Open(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            using var stream = file.AsRandomAccessStream();
-            await image.SetSourceAsync(stream);
+            using var resized = await Task.Run(() => ResizePreviewAsync(file, key)).ConfigureAwait(false);
+
+            await dispatcher.EnqueueAsync(async () =>
+            {
+                file.Position = 0;
+                using var stream = (resized as Stream ?? file).AsRandomAccessStream();
+                await image.SetSourceAsync(stream);
+            }).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex)
@@ -170,12 +182,93 @@ public sealed class PreviewImageCacheService
         }
         finally
         {
-            if (--_activeLoads == 0)
+            if (dispatcher.HasThreadAccess)
+                CompletePreviewLoad();
+            else
+                dispatcher.TryEnqueue(CompletePreviewLoad);
+        }
+    }
+
+    private void CompletePreviewLoad()
+    {
+        if (--_activeLoads == 0)
+        {
+            _loadsFinished?.TrySetResult();
+            _loadsFinished = null;
+        }
+    }
+
+    private async Task<MemoryStream?> ResizePreviewAsync(FileStream file, PreviewCacheKey key)
+    {
+        string executable = Path.Combine(AppContext.BaseDirectory, "Tools", "ImageMagick", "magick.exe");
+        if (!File.Exists(executable))
+            return null;
+
+        await _previewResizeSlots.WaitAsync();
+        try
+        {
+            string size = $"{key.TargetWidth}x{key.TargetHeight}";
+            var startInfo = new ProcessStartInfo(executable)
             {
-                _loadsFinished?.TrySetResult();
-                _loadsFinished = null;
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            foreach (string argument in new[]
+            {
+                "-", "-colorspace", "RGB", "-filter", "Lanczos", "-resize", size + "^",
+                "-gravity", "center", "-extent", size, "-colorspace", "sRGB", "png:-"
+            })
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                return null;
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var output = new MemoryStream();
+            try
+            {
+                var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+                await Task.WhenAll(
+                    WritePreviewInputAsync(file, process, timeout.Token),
+                    process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token),
+                    process.WaitForExitAsync(timeout.Token),
+                    errors);
+
+                if (process.ExitCode != 0 || output.Length == 0)
+                    throw new IOException(await errors);
+
+                output.Position = 0;
+                return output;
+            }
+            catch
+            {
+                output.Dispose();
+                if (!process.HasExited)
+                    process.Kill();
+                throw;
             }
         }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Debug.WriteLine($"ImageMagick preview resize failed: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _previewResizeSlots.Release();
+        }
+    }
+
+    private static async Task WritePreviewInputAsync(FileStream file, Process process, CancellationToken cancellationToken)
+    {
+        using var input = process.StandardInput.BaseStream;
+        await file.CopyToAsync(input, cancellationToken);
     }
 
     public bool TryRemapMove(
