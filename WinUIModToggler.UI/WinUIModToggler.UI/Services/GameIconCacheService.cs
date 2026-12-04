@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +16,13 @@ public sealed class GameIconCacheService
 {
     private readonly Dictionary<(string Path, GameIconSize Size), BitmapImage> _cache = [];
 
+    private readonly ImageResizeService _imageResizeService;
+
+    public GameIconCacheService(ImageResizeService imageResizeService)
+    {
+        _imageResizeService = imageResizeService;
+    }
+
     public BitmapImage? Get(
         string? imagePath,
         GameIconSize size)
@@ -30,11 +37,7 @@ public sealed class GameIconCacheService
         if (_cache.TryGetValue(cacheKey, out var image))
             return image;
 
-        image = new BitmapImage
-        {
-            DecodePixelWidth = (int)size,
-            UriSource = new Uri(cacheKey.Path)
-        };
+        image = _imageResizeService.CreateIcon(cacheKey.Path, (int)size);
 
         _cache[cacheKey] = image;
 

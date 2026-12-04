@@ -798,6 +798,7 @@ public sealed partial class AppRuntimeContext
 
     public void Initialize()
     {
+        LoadAppPreferences();
         PublishCardThemes();
 
         var gameProfiles = UserWorkspaceStorage.LoadGameProfiles();

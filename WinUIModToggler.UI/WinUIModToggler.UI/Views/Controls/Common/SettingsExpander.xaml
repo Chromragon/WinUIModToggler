@@ -13,8 +13,9 @@
             Background="Transparent"
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Stretch"
+            x:Name="Presenter"
             AutomationProperties.Name="{x:Bind Header, Mode=OneWay}"
-            Content="{x:Bind ExpandedContent, Mode=OneWay}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
             IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}">
             <local:SettingsExpanderPresenter.Header>
                 <local:SettingsCard
@@ -30,6 +31,12 @@
                     HeaderIconMaxSize="{x:Bind HeaderIconMaxSize, Mode=OneWay}"
                     HeaderIconMargin="{x:Bind HeaderIconMargin, Mode=OneWay}" />
             </local:SettingsExpanderPresenter.Header>
+            <local:SettingsExpanderPresenter.Content>
+                <ContentPresenter
+                    Content="{x:Bind ExpandedContent, Mode=OneWay}"
+                    HorizontalContentAlignment="Stretch"
+                    SizeChanged="ExpandedBody_SizeChanged" />
+            </local:SettingsExpanderPresenter.Content>
         </local:SettingsExpanderPresenter>
     </UserControl.Content>
 </UserControl>

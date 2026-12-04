@@ -160,6 +160,8 @@ public sealed partial class MainCoordinatorPage : Page
         _previewWarmupSubscription = runtime.ProfileSelectionMods
             .ObserveOnWinUI()
             .Where(selection => ReferenceEquals(selection.Profile, runtime.CurrentGameProfile))
+            // Evict even when the next profile has no cards to request images.
+            .Do(_ => cache.SyncActiveProfile())
             .Select(selection =>
             {
                 if (selection.Profile is not { } profile || selection.Mods.Count == 0)

@@ -109,7 +109,7 @@ public sealed partial class CustomFlipView : UserControl
 
         if (fadeFirstPreviewOnLoad && targetIndex == 0 && ItemsHost.Children[0] is Image firstImage)
         {
-            var load = _imageCache.GetLoadedAsync(_imagePaths[0], _itemWidth, _itemHeight);
+            var load = _imageCache.GetLoadedPreviewAsync(_imagePaths[0], _itemWidth, _itemHeight);
             if (!load.IsCompleted)
             {
                 firstImage.Source = null;
@@ -118,14 +118,18 @@ public sealed partial class CustomFlipView : UserControl
         }
     }
 
-    private async Task ShowFirstPreviewWhenLoadedAsync(Image firstImage, Task<BitmapImage?> load)
+    private async Task ShowFirstPreviewWhenLoadedAsync(
+        Image firstImage, Task<(BitmapImage Image, bool FromDiskCache)?> load)
     {
-        var bitmap = await load;
-        if (bitmap is null || firstImage.Source is not null || !ItemsHost.Children.Contains(firstImage))
+        if (await load is not { } preview ||
+            firstImage.Source is not null || !ItemsHost.Children.Contains(firstImage))
+        {
             return;
+        }
 
-        firstImage.Source = bitmap;
-        if (IsLoaded && _selectedIndex == 0 && ReferenceEquals(ItemsHost.Children[0], firstImage) &&
+        firstImage.Source = preview.Image;
+        if (!preview.FromDiskCache &&
+            IsLoaded && _selectedIndex == 0 && ReferenceEquals(ItemsHost.Children[0], firstImage) &&
             _transitionStoryboard is null)
         {
             await FadeInPreviewAsync(firstImage, TimeSpan.FromMilliseconds(100));

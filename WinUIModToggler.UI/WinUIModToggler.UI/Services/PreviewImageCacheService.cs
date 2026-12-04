@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.WinUI;
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System;
@@ -18,14 +18,19 @@ namespace WinUIModToggler.UI.Services;
 public sealed class PreviewImageCacheService
 {
     private readonly AppRuntimeContext _runtime;
-    private readonly SemaphoreSlim _previewResizeSlots = new(2);
-    private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<bool> Load)> _cache = [];
+    private readonly ImageResizeService _imageResizeService;
+    private readonly PreviewDiskCacheService _diskCache;
+    private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<PreviewLoadResult> Load)> _cache = [];
+    private GameProfile? _cachedProfile;
     private int _activeLoads;
     private TaskCompletionSource? _loadsFinished;
 
-    public PreviewImageCacheService(AppRuntimeContext runtime)
+    public PreviewImageCacheService(
+        AppRuntimeContext runtime, ImageResizeService imageResizeService, PreviewDiskCacheService diskCache)
     {
         _runtime = runtime;
+        _imageResizeService = imageResizeService;
+        _diskCache = diskCache;
     }
 
     public BitmapImage? Get(
@@ -34,10 +39,17 @@ public sealed class PreviewImageCacheService
         double? viewportHeight = null) =>
         GetEntry(imagePath, viewportWidth, viewportHeight)?.Image;
 
-    public async Task<BitmapImage?> GetLoadedAsync(string imagePath, double viewportWidth, double viewportHeight)
+    public async Task<BitmapImage?> GetLoadedAsync(string imagePath, double viewportWidth, double viewportHeight) =>
+        (await GetLoadedPreviewAsync(imagePath, viewportWidth, viewportHeight))?.Image;
+
+    internal async Task<(BitmapImage Image, bool FromDiskCache)?> GetLoadedPreviewAsync(
+        string imagePath, double viewportWidth, double viewportHeight)
     {
-        var entry = GetEntry(imagePath, viewportWidth, viewportHeight);
-        return entry is { } preview && await preview.Load ? preview.Image : null;
+        if (GetEntry(imagePath, viewportWidth, viewportHeight) is not { } entry)
+            return null;
+
+        var result = await entry.Load;
+        return result == PreviewLoadResult.Failed ? null : (entry.Image, result == PreviewLoadResult.DiskCache);
     }
 
     internal Task WarmProfilePreviewsAsync(
@@ -107,17 +119,19 @@ public sealed class PreviewImageCacheService
 
     private async Task WarmPreviewAsync(string path, double width, double height)
     {
+        SyncActiveProfile();
         var key = CreateKey(path, width, height);
         if (_cache.ContainsKey(key))
             return;
 
         var entry = GetOrCreateEntry(path, key);
         // A folder can move between discovery and decode. Let a later card retry its current path.
-        if (!await entry.Load && _cache.TryGetValue(key, out var current) && ReferenceEquals(current.Image, entry.Image))
+        if (await entry.Load == PreviewLoadResult.Failed &&
+            _cache.TryGetValue(key, out var current) && ReferenceEquals(current.Image, entry.Image))
             _cache.Remove(key);
     }
 
-    private (BitmapImage Image, Task<bool> Load)? GetEntry(
+    private (BitmapImage Image, Task<PreviewLoadResult> Load)? GetEntry(
         string? imagePath,
         double? viewportWidth,
         double? viewportHeight)
@@ -125,6 +139,7 @@ public sealed class PreviewImageCacheService
         if (string.IsNullOrWhiteSpace(imagePath))
             return null;
 
+        SyncActiveProfile();
         return GetOrCreateEntry(imagePath, CreateKey(imagePath, viewportWidth, viewportHeight));
     }
 
@@ -138,7 +153,7 @@ public sealed class PreviewImageCacheService
             Math.Max(1, (int)Math.Ceiling(height * scale)));
     }
 
-    private (BitmapImage Image, Task<bool> Load) GetOrCreateEntry(string imagePath, PreviewCacheKey key)
+    private (BitmapImage Image, Task<PreviewLoadResult> Load) GetOrCreateEntry(string imagePath, PreviewCacheKey key)
     {
         if (_cache.TryGetValue(key, out var entry))
             return entry;
@@ -152,33 +167,67 @@ public sealed class PreviewImageCacheService
         // if (decodeHeight is int height)
         //     image.DecodePixelHeight = height;
 
-        entry = (image, LoadFromFileAsync(image, imagePath, key));
+        string? profileFolder = GetProfileFolderForPreview(imagePath);
+        entry = (image, LoadFromFileAsync(image, imagePath, key, profileFolder));
         _cache[key] = entry;
         return entry;
     }
 
-    private async Task<bool> LoadFromFileAsync(BitmapImage image, string imagePath, PreviewCacheKey key)
+    private string? GetProfileFolderForPreview(string imagePath)
+    {
+        var profile = _runtime.CurrentGameProfile;
+        if (profile is null || string.IsNullOrEmpty(profile.ProfileFolderPath) ||
+            string.IsNullOrEmpty(profile.Settings.ModsFolderPath))
+        {
+            return null;
+        }
+
+        string modsRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile.Settings.ModsFolderPath));
+        string pathPrefix = Path.EndsInDirectorySeparator(modsRoot) ? modsRoot : modsRoot + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(imagePath).StartsWith(pathPrefix, StringComparison.OrdinalIgnoreCase)
+            ? profile.ProfileFolderPath
+            : null;
+    }
+
+    private async Task<PreviewLoadResult> LoadFromFileAsync(
+        BitmapImage image, string imagePath, PreviewCacheKey key, string? profileFolder)
     {
         var dispatcher = image.DispatcherQueue;
         _activeLoads++;
         try
         {
-            // Keep the original open across the resize so a rename cannot invalidate this load.
-            using var file = File.Open(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            using var resized = await Task.Run(() => ResizePreviewAsync(file, key)).ConfigureAwait(false);
-
-            await dispatcher.EnqueueAsync(async () =>
+            return await Task.Run(async () =>
             {
-                file.Position = 0;
-                using var stream = (resized as Stream ?? file).AsRandomAccessStream();
-                await image.SetSourceAsync(stream);
+                // Hold the source open so the fingerprint and image bytes refer to the same file across renames.
+                using var file = File.Open(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                var diskEntry = profileFolder is null
+                    ? null
+                    : _diskCache.ResolveEntry(profileFolder, file, key.Path, key.TargetWidth, key.TargetHeight);
+
+                if (diskEntry is { } entry && await TryLoadDiskPreviewAsync(image, dispatcher, entry.FilePath))
+                    return PreviewLoadResult.DiskCache;
+
+                using var resized = await _imageResizeService.ResizeAsync(file, key.TargetWidth, key.TargetHeight, cropToFill: true);
+                if (resized is null)
+                {
+                    file.Position = 0;
+                    await ImageResizeService.SetBitmapSourceAsync(image, dispatcher, file);
+                    return PreviewLoadResult.SourceFile;
+                }
+
+                // Keep the bytes available for the disk write after WinUI has accepted the PNG.
+                var png = resized.GetBuffer().AsMemory(0, (int)resized.Length);
+                await ImageResizeService.SetBitmapSourceAsync(image, dispatcher, resized);
+                if (diskEntry is { } target)
+                    _diskCache.TryWrite(target, png.Span);
+
+                return PreviewLoadResult.SourceFile;
             }).ConfigureAwait(false);
-            return true;
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Couldn't decode preview '{imagePath}': {ex.Message}");
-            return false;
+            return PreviewLoadResult.Failed;
         }
         finally
         {
@@ -189,6 +238,24 @@ public sealed class PreviewImageCacheService
         }
     }
 
+    private static async Task<bool> TryLoadDiskPreviewAsync(BitmapImage image, DispatcherQueue dispatcher, string cachePath)
+    {
+        if (!File.Exists(cachePath))
+            return false;
+
+        try
+        {
+            using var cached = File.Open(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            await ImageResizeService.SetBitmapSourceAsync(image, dispatcher, cached);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Couldn't read cached preview '{cachePath}': {ex.Message}");
+            return false;
+        }
+    }
+
     private void CompletePreviewLoad()
     {
         if (--_activeLoads == 0)
@@ -196,79 +263,6 @@ public sealed class PreviewImageCacheService
             _loadsFinished?.TrySetResult();
             _loadsFinished = null;
         }
-    }
-
-    private async Task<MemoryStream?> ResizePreviewAsync(FileStream file, PreviewCacheKey key)
-    {
-        string executable = Path.Combine(AppContext.BaseDirectory, "Tools", "ImageMagick", "magick.exe");
-        if (!File.Exists(executable))
-            return null;
-
-        await _previewResizeSlots.WaitAsync();
-        try
-        {
-            string size = $"{key.TargetWidth}x{key.TargetHeight}";
-            var startInfo = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            foreach (string argument in new[]
-            {
-                "-", "-colorspace", "RGB", "-filter", "Lanczos", "-resize", size + "^",
-                "-gravity", "center", "-extent", size, "-colorspace", "sRGB", "png:-"
-            })
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            using var process = Process.Start(startInfo);
-            if (process is null)
-                return null;
-
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var output = new MemoryStream();
-            try
-            {
-                var errors = process.StandardError.ReadToEndAsync(timeout.Token);
-                await Task.WhenAll(
-                    WritePreviewInputAsync(file, process, timeout.Token),
-                    process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token),
-                    process.WaitForExitAsync(timeout.Token),
-                    errors);
-
-                if (process.ExitCode != 0 || output.Length == 0)
-                    throw new IOException(await errors);
-
-                output.Position = 0;
-                return output;
-            }
-            catch
-            {
-                output.Dispose();
-                if (!process.HasExited)
-                    process.Kill();
-                throw;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            Debug.WriteLine($"ImageMagick preview resize failed: {ex.Message}");
-            return null;
-        }
-        finally
-        {
-            _previewResizeSlots.Release();
-        }
-    }
-
-    private static async Task WritePreviewInputAsync(FileStream file, Process process, CancellationToken cancellationToken)
-    {
-        using var input = process.StandardInput.BaseStream;
-        await file.CopyToAsync(input, cancellationToken);
     }
 
     public bool TryRemapMove(
@@ -333,8 +327,14 @@ public sealed class PreviewImageCacheService
         }
     }
 
-    public void Clear()
+    internal void SyncActiveProfile()
     {
+        var profile = _runtime.CurrentGameProfile;
+        if (ReferenceEquals(_cachedProfile, profile))
+            return;
+
+        _cachedProfile = profile;
+        // Bound images keep their sources. This releases only the cache's references.
         _cache.Clear();
     }
 
@@ -407,6 +407,13 @@ public sealed class PreviewImageCacheService
             modFolder = modFolder[disabledPrefix.Length..];
 
         return Path.Combine(parent, modFolder, fileName);
+    }
+
+    private enum PreviewLoadResult
+    {
+        Failed,
+        SourceFile,
+        DiskCache
     }
 
     private readonly record struct PreviewCacheKey(string Path, int TargetWidth, int TargetHeight)

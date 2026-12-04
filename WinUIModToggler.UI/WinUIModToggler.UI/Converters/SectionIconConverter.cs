@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Data;
 using System;
 using WinUIModToggler.UI.Services;
@@ -16,7 +16,11 @@ public sealed partial class SectionIconConverter : IValueConverter
         var iconService =
             App.Services.GetRequiredService<SectionIconCacheService>();
 
-        return iconService.Get(value as string);
+        var size = parameter is nameof(SectionIconSize.Browse)
+            ? SectionIconSize.Browse
+            : SectionIconSize.Settings;
+
+        return iconService.Get(value as string, size);
     }
 
     public object ConvertBack(

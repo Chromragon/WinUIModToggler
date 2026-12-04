@@ -55,7 +55,9 @@ namespace WinUIModToggler.UI
             services.AddSingleton<AppNavigationService>();
             services.AddSingleton<GameProfilesPageViewModel>();
             services.AddSingleton<CardThemesPageViewModel>();
+            services.AddSingleton<ImageResizeService>();
             services.AddSingleton<SectionIconCacheService>();
+            services.AddSingleton<PreviewDiskCacheService>();
             services.AddSingleton<PreviewImageCacheService>();
             services.AddSingleton<GameIconCacheService>();
             services.AddSingleton<CardThemeResourcesService>();

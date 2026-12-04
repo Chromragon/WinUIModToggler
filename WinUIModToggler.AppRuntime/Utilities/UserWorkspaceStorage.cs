@@ -10,6 +10,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
     WriteIndented = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(AppPreferences))]
 [JsonSerializable(typeof(GameProfileSettings))]
 [JsonSerializable(typeof(List<NamespaceDefinition>))]
 [JsonSerializable(typeof(List<DimensionDefinition>))]
@@ -41,6 +42,14 @@ internal static class UserWorkspaceStorage
 
     public static string GamesFolderPath => 
         Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Game Profiles");
+
+    private static string AppPreferencesPath => Path.Combine(AppEnvironmentService.ModTogglerDataPath, "AppSettings.json");
+
+    public static AppPreferences LoadAppPreferences() =>
+        File.Exists(AppPreferencesPath) ? LoadJson<AppPreferences>(AppPreferencesPath) : new AppPreferences();
+
+    public static void SaveAppPreferences(AppPreferences preferences) =>
+        SaveJsonAtomically(AppPreferencesPath, preferences);
 
     public static List<GameProfile> LoadGameProfiles()
     {

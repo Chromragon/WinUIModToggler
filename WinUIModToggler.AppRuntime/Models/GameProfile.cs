@@ -4,6 +4,9 @@ namespace WinUIModToggler.AppRuntime.Models;
 
 public sealed class GameProfile
 {
+    public const string CacheDirectoryName = ".cache";
+    public const string LegacyPreviewCacheDirectoryName = "PreviewCache";
+
     public string ProfileFolderPath { get; init; } = string.Empty;
     public GameProfileSettings Settings { get; init; } = new();
     public List<NamespaceDefinition> Namespaces { get; init; } = [];

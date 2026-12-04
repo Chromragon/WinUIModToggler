@@ -85,6 +85,42 @@
                         <Button Content="Content" />
                     </commonControls:SettingsCard>
 
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Advanced" />
+
+                    <commonControls:SettingsExpander
+                        Header="Disk Cache"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xEDA2;}">
+                        <StackPanel>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Cache mod previews on disk"
+                                Description="Keep resized previews between launches so mod cards load faster">
+                                <ToggleSwitch
+                                    x:Name="CachePreviewsToggle"
+                                    AutomationProperties.Name="Cache mod previews on disk"
+                                    MinWidth="0" />
+                            </commonControls:SettingsCard>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Clear preview cache"
+                                Description="Remove cached previews for selected game profiles">
+                                <Button Click="ChooseProfiles_Click" Content="Choose profiles…" />
+                            </commonControls:SettingsCard>
+                            <InfoBar
+                                x:Name="CacheSettingError"
+                                Margin="16,8"
+                                Severity="Error"
+                                Title="Couldn't save the cache setting"
+                                Visibility="{x:Bind CacheSettingError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
+
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="About" />
 
                     <commonControls:SettingsExpander Description="(c) 2023. All rights reserved." Header="Community Toolkit Gallery">

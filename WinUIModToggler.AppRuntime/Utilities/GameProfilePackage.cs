@@ -44,7 +44,11 @@ public static class GameProfilePackage
             using var archive = new ZipArchive(fileStream, ZipArchiveMode.Create, leaveOpen: false);
 
             // Preserve directory structure including any empty directories (e.g. empty Assets/ or Namespaces/)
-            var directories = Directory.GetDirectories(profileFolderPath, "*", SearchOption.AllDirectories);
+            var profileDirectories = Directory.GetDirectories(profileFolderPath)
+                .Where(path => !IsCacheDirectory(Path.GetFileName(path)))
+                .ToArray();
+            var directories = profileDirectories.SelectMany(path =>
+                Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories).Prepend(path));
             foreach (var directory in directories)
             {
                 var relativeDir = Path.GetRelativePath(profileFolderPath, directory).Replace('\\', '/') + "/";
@@ -60,7 +64,8 @@ public static class GameProfilePackage
             }
 
             // Write all other files into the archive
-            var files = Directory.GetFiles(profileFolderPath, "*", SearchOption.AllDirectories);
+            var files = Directory.EnumerateFiles(profileFolderPath).Concat(
+                profileDirectories.SelectMany(path => Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)));
             foreach (var file in files)
             {
                 var relativePath = Path.GetRelativePath(profileFolderPath, file).Replace('\\', '/');
@@ -90,6 +95,10 @@ public static class GameProfilePackage
             throw;
         }
     }
+
+    private static bool IsCacheDirectory(string name) =>
+        string.Equals(name, GameProfile.CacheDirectoryName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name, GameProfile.LegacyPreviewCacheDirectoryName, StringComparison.OrdinalIgnoreCase);
 
     public static GameProfileSettings PeekSettings(string packageFilePath)
     {

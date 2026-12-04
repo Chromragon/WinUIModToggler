@@ -152,7 +152,7 @@
                             <Image
                                 Width="32"
                                 Height="32"
-                                Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}"
+                                Source="{x:Bind IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}, ConverterParameter=Browse}"
                                 Visibility="{x:Bind HasIcon, Mode=OneWay}"/>
 
                             <TextBlock
