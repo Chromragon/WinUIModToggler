@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
@@ -1554,12 +1553,7 @@ public sealed partial class ModCard : UserControl
         MenuFlyoutSubItem presetsMenu = new()
         {
             Text = "Presets",
-            Icon = new ImageIcon
-            {
-                Width = 16,
-                Height = 16,
-                Source = new SvgImageSource(new Uri("ms-appx:///Assets/Navigation/presets.svg"))
-            }
+            Icon = (PathIcon)((DataTemplate)Resources["PresetsMenuIconTemplate"]).LoadContent()
         };
 
         var presets = vm.GetContextMenuPresets();

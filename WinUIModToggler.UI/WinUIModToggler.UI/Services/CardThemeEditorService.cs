@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -50,9 +51,23 @@ public sealed class CardThemeEditorService
         }
 
         var window = new CardThemeEditorWindow(themeId);
+        ApplyEditorMode(window, App.MainWindow.AppearanceTheme);
+
         _openWindows[themeId] = window;
         window.Closed += (_, _) => _openWindows.Remove(themeId);
         window.Activate();
+    }
+
+    internal void ApplyAppMode(ElementTheme theme)
+    {
+        foreach (var window in _openWindows.Values)
+            ApplyEditorMode(window, theme);
+    }
+
+    private static void ApplyEditorMode(CardThemeEditorWindow window, ElementTheme theme)
+    {
+        if (window.Content is FrameworkElement root)
+            root.RequestedTheme = theme;
     }
 
     private void SyncOpenWindowsWithThemes(List<AppRuntime.Models.CardTheme> themes)

@@ -7,6 +7,15 @@
         <Style x:Key="BreadcrumbHeaderTextBlockStyle" BasedOn="{StaticResource TitleTextBlockStyle}" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <Style x:Key="BreadcrumbPrimaryTextStyle" BasedOn="{StaticResource BreadcrumbHeaderTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="BreadcrumbSecondaryTextStyle" BasedOn="{StaticResource BreadcrumbHeaderTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="BreadcrumbChevronStyle" TargetType="FontIcon">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
     </UserControl.Resources>
 
     <StackPanel x:Name="BreadcrumbItemsPanel" Height="40" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" />

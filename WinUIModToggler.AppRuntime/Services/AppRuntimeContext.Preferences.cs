@@ -17,6 +17,37 @@ public sealed partial class AppRuntimeContext
     public bool CachePreviewsOnDisk => _preferences.CachePreviewsOnDisk;
     public IObservable<Unit> CardThemeSelectionChanged => _cardThemeSelectionChanged.AsObservable();
 
+    public AppMode AppMode => Enum.IsDefined(_preferences.AppMode) ? _preferences.AppMode : AppMode.System;
+    public AppBackdrop AppBackdrop => Enum.IsDefined(_preferences.AppBackdrop) ? _preferences.AppBackdrop : AppBackdrop.Mica;
+    public string? BackgroundColorPreset => _preferences.BackgroundColorPreset;
+
+    public void SetAppMode(AppMode mode)
+    {
+        lock (_preferencesGate)
+        {
+            if (_preferences.AppMode != mode)
+                SaveAppPreferences(_preferences with { AppMode = mode });
+        }
+    }
+
+    public void SetAppBackdrop(AppBackdrop backdrop)
+    {
+        lock (_preferencesGate)
+        {
+            if (_preferences.AppBackdrop != backdrop)
+                SaveAppPreferences(_preferences with { AppBackdrop = backdrop });
+        }
+    }
+
+    public void SetBackgroundColorPreset(string? preset)
+    {
+        lock (_preferencesGate)
+        {
+            if (_preferences.BackgroundColorPreset != preset)
+                SaveAppPreferences(_preferences with { BackgroundColorPreset = preset });
+        }
+    }
+
     public void SetCachePreviewsOnDisk(bool enabled)
     {
         lock (_preferencesGate)

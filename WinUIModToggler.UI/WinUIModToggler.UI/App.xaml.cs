@@ -42,6 +42,9 @@ namespace WinUIModToggler.UI
 
             // Offload heavy directory/file scanning to a background thread
             await Task.Run(() => runtimeContext.Initialize());
+            MainWindow.ApplyAppMode(runtimeContext.AppMode);
+            MainWindow.ApplyAppBackdrop(runtimeContext.AppBackdrop);
+            MainWindow.ApplyBackgroundColor(runtimeContext.BackgroundColorPreset);
         }
 
         private void ConfigureServices(IServiceCollection services)

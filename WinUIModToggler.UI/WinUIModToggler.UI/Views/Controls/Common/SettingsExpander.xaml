@@ -16,7 +16,15 @@
             x:Name="Presenter"
             AutomationProperties.Name="{x:Bind Header, Mode=OneWay}"
             CornerRadius="{ThemeResource ControlCornerRadius}"
+            HeaderBackground="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}">
+            <local:SettingsExpanderPresenter.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.MergedDictionaries>
+                        <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.SettingsControls/SettingsExpander/SettingsExpander.xaml" />
+                    </ResourceDictionary.MergedDictionaries>
+                </ResourceDictionary>
+            </local:SettingsExpanderPresenter.Resources>
             <local:SettingsExpanderPresenter.Header>
                 <local:SettingsCard
                     MinWidth="0"

@@ -3,7 +3,6 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections;
 using System.Linq;
@@ -75,8 +74,8 @@ namespace WinUIModToggler.UI.Views.Controls.Common
         {
             var grid = new Grid { Tag = index };
 
-            var dimText = new TextBlock { Name = "DimText", Text = text, Style = (Style)Resources["BreadcrumbHeaderTextBlockStyle"], Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
-            var brightText = new TextBlock { Name = "BrightText", Text = text, Style = (Style)Resources["BreadcrumbHeaderTextBlockStyle"], Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"] };
+            var dimText = new TextBlock { Name = "DimText", Text = text, Style = (Style)Resources["BreadcrumbSecondaryTextStyle"] };
+            var brightText = new TextBlock { Name = "BrightText", Text = text, Style = (Style)Resources["BreadcrumbPrimaryTextStyle"] };
 
             grid.Children.Add(dimText);
             grid.Children.Add(brightText);
@@ -140,7 +139,7 @@ namespace WinUIModToggler.UI.Views.Controls.Common
 
         private TextBlock GetTextLayer(Grid grid, string name) => (TextBlock)grid.Children.First(c => c is TextBlock t && t.Name == name);
 
-        private FontIcon CreateChevron() => new() { Glyph = "\uE974", FontSize = 16, FontWeight = FontWeights.Bold, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], Margin = new Thickness(4, 14, 4, 10), VerticalAlignment = VerticalAlignment.Center };
+        private FontIcon CreateChevron() => new() { Glyph = "\uE974", FontSize = 16, FontWeight = FontWeights.Bold, Style = (Style)Resources["BreadcrumbChevronStyle"], Margin = new Thickness(4, 14, 4, 10), VerticalAlignment = VerticalAlignment.Center };
     }
 
     public sealed class SettingsBreadcrumbHeaderItemClickedEventArgs : EventArgs

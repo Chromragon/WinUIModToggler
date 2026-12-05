@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
@@ -24,6 +25,15 @@ public sealed partial class AppSettingsPage : Page
     public AppSettingsPage()
     {
         InitializeComponent();
+        SelectOption(AppModeSelector, _runtime.AppMode.ToString());
+        SelectOption(BackdropSelector, _runtime.AppBackdrop.ToString());
+        AppModeSelector.SelectionChanged += (_, _) => QueueAppModeChange();
+        AppModeSelector.DropDownClosed += (_, _) => QueueAppModeChange();
+        BackdropSelector.SelectionChanged += Backdrop_SelectionChanged;
+
+        BackgroundColorSelector.ItemsSource = BackgroundColorPresets.Names;
+        BackgroundColorSelector.SelectedItem = BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset);
+        BackgroundColorSelector.SelectionChanged += BackgroundColor_SelectionChanged;
         CachePreviewsToggle.IsOn = _diskCache.IsEnabled;
         CachePreviewsToggle.Toggled += CachePreviewsToggle_Toggled;
         Loaded += (_, _) => _themeSubscription ??= _runtime.CardThemes
@@ -34,6 +44,84 @@ public sealed partial class AppSettingsPage : Page
             _themeSubscription?.Dispose();
             _themeSubscription = null;
         };
+    }
+
+    private static void SelectOption(ComboBox selector, string tag)
+    {
+        selector.SelectedItem = selector.Items.OfType<ComboBoxItem>().First(item => Equals(item.Tag, tag));
+    }
+
+    private void QueueAppModeChange()
+    {
+        if (!AppModeSelector.IsDropDownOpen)
+        {
+            // Let WinUI finish updating the ComboBox and its popup before retheming the window.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ApplySelectedAppMode);
+        }
+    }
+
+    private void ApplySelectedAppMode()
+    {
+        if (AppModeSelector.IsDropDownOpen ||
+            AppModeSelector.SelectedItem is not ComboBoxItem { Tag: string tag } ||
+            !Enum.TryParse<AppMode>(tag, out var mode) || mode == _runtime.AppMode)
+            return;
+
+        if (!TrySaveAppearanceSetting(() => _runtime.SetAppMode(mode)))
+        {
+            SelectOption(AppModeSelector, _runtime.AppMode.ToString());
+            return;
+        }
+
+        App.MainWindow.ApplyAppMode(mode);
+        App.Services.GetRequiredService<CardThemeEditorService>().ApplyAppMode(App.MainWindow.AppearanceTheme);
+    }
+
+    private void Backdrop_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (BackdropSelector.SelectedItem is not ComboBoxItem { Tag: string tag } ||
+            !Enum.TryParse<AppBackdrop>(tag, out var backdrop) || backdrop == _runtime.AppBackdrop)
+            return;
+
+        if (!TrySaveAppearanceSetting(() => _runtime.SetAppBackdrop(backdrop)))
+        {
+            SelectOption(BackdropSelector, _runtime.AppBackdrop.ToString());
+            return;
+        }
+
+        App.MainWindow.ApplyAppBackdrop(backdrop);
+    }
+
+    private void BackgroundColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (BackgroundColorSelector.SelectedItem is not string name ||
+            name == BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset))
+            return;
+
+        string? preset = name == BackgroundColorPresets.DefaultName ? null : name;
+        if (!TrySaveAppearanceSetting(() => _runtime.SetBackgroundColorPreset(preset)))
+        {
+            BackgroundColorSelector.SelectedItem = BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset);
+            return;
+        }
+
+        App.MainWindow.ApplyBackgroundColor(preset);
+    }
+
+    private bool TrySaveAppearanceSetting(Action save)
+    {
+        WindowAppearanceSettingError.IsOpen = false;
+        try
+        {
+            save();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            WindowAppearanceSettingError.Message = ex.Message;
+            WindowAppearanceSettingError.IsOpen = true;
+            return false;
+        }
     }
 
     private void SyncCardThemeSelectors()

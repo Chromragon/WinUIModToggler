@@ -77,6 +77,49 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
+                    <commonControls:SettingsCard
+                        Header="App mode"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        <ComboBox
+                            x:Name="AppModeSelector"
+                            MinWidth="180"
+                            AutomationProperties.Name="App mode">
+                            <ComboBoxItem Content="Use system setting" Tag="System" />
+                            <ComboBoxItem Content="Light" Tag="Light" />
+                            <ComboBoxItem Content="Dark" Tag="Dark" />
+                        </ComboBox>
+                    </commonControls:SettingsCard>
+
+                    <commonControls:SettingsCard
+                        Header="Backdrop"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8A7;}">
+                        <ComboBox
+                            x:Name="BackdropSelector"
+                            MinWidth="180"
+                            AutomationProperties.Name="Backdrop">
+                            <ComboBoxItem Content="None" Tag="None" />
+                            <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
+                            <ComboBoxItem Content="Thin acrylic" Tag="ThinAcrylic" />
+                            <ComboBoxItem Content="Mica" Tag="Mica" />
+                            <ComboBoxItem Content="Mica Alt" Tag="MicaAlt" />
+                        </ComboBox>
+                    </commonControls:SettingsCard>
+
+                    <commonControls:SettingsCard
+                        Header="Background color"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
+                        <ComboBox
+                            x:Name="BackgroundColorSelector"
+                            MinWidth="180"
+                            MaxDropDownHeight="320"
+                            AutomationProperties.Name="Background color" />
+                    </commonControls:SettingsCard>
+                    <InfoBar
+                        x:Name="WindowAppearanceSettingError"
+                        Severity="Error"
+                        Title="Couldn't save the appearance setting"
+                        Visibility="{x:Bind WindowAppearanceSettingError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                     <commonControls:SettingsExpander
                         Header="Card themes"
                         Description="Choose the default card theme for each app mode"

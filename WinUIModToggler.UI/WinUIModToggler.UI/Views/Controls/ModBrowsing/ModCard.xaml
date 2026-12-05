@@ -6,6 +6,18 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <DataTemplate x:Key="PresetsMenuIconTemplate">
+            <PathIcon
+                Width="16"
+                Height="16"
+                Data="F0 M 5.4,.5 H 12.5 Q 14.5,.5 14.5,2.5 V 11 A .625,.625 0 0 1 13.25,11 V 2.5 Q 13.25,1.75 12.5,1.75 H 5.4 A .625,.625 0 0 1 5.4,.5 Z
+                          M 3.25,3 H 10.25 Q 12,3 12,4.75 V 13.75 Q 12,15.5 10.25,15.5 H 3.25 Q 1.5,15.5 1.5,13.75 V 4.75 Q 1.5,3 3.25,3 Z
+                          M 3.25,4.25 H 10.25 Q 10.75,4.25 10.75,4.75 V 13.75 Q 10.75,14.25 10.25,14.25 H 3.25 Q 2.75,14.25 2.75,13.75 V 4.75 Q 2.75,4.25 3.25,4.25 Z
+                          M 4.5,4.25 H 5.75 V 8.9 L 6.37,8.39 Q 6.75,8.08 7.13,8.39 L 7.75,8.9 V 4.25 H 9 V 10.2 Q 9,10.65 8.6,10.78 Q 8.24,10.9 7.97,10.69 L 6.75,9.68 L 5.53,10.69 Q 5.26,10.9 4.9,10.78 Q 4.5,10.65 4.5,10.2 Z" />
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid
         x:Name="CardRoot"
         PointerPressed="CardRoot_PointerPressed"

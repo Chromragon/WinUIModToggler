@@ -42,6 +42,7 @@ public sealed partial class CardThemeEditorWindow : Window
         SetTitleBar(EditorTitleBar);
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
+        WindowCaptionAppearance.Attach(this, RootGrid);
         WindowPlacementHelper.Center(window: AppWindow, width: 1280, height: 840);
         Title = ViewModel.WindowTitle;
 
