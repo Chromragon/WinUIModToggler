@@ -1109,17 +1109,16 @@ public sealed partial class ModCard : UserControl
         if (string.IsNullOrWhiteSpace(fontFamilyName))
             return new FontFamily("Segoe UI");
         if (style.Fonts.TryGetValue(fontFamilyName, out string? fontPath) &&
-            !string.IsNullOrWhiteSpace(fontPath) &&
-            File.Exists(fontPath))
+            !string.IsNullOrWhiteSpace(fontPath))
         {
             try
             {
                 var resourcesService = App.Services.GetRequiredService<CardThemeResourcesService>();
                 return resourcesService.GetOrLoadFont(fontPath);
             }
-            catch
+            catch (Exception ex)
             {
-                // Fallback to system font
+                System.Diagnostics.Debug.WriteLine($"Couldn't load card theme font '{fontPath}': {ex.Message}");
             }
         }
 

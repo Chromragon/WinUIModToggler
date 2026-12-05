@@ -7,7 +7,9 @@ using System.Linq;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Security.Cryptography;
 using System.Text;
+using Windows.Storage;
 using Windows.UI;
 using WinUIModToggler.AppRuntime.Services;
 
@@ -19,12 +21,11 @@ namespace WinUIModToggler.UI.Services;
 /// </summary>
 public sealed class CardThemeResourcesService : IDisposable
 {
-    private const uint FR_PRIVATE = 0x10;
+    private const string FontCacheDirectory = "CardThemeFonts";
 
-    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int AddFontResourceEx(string name, uint fl, nint pdv);
+    private sealed record CachedFont(long Length, DateTime LastWriteTimeUtc, FontFamily Family);
 
-    private readonly ConcurrentDictionary<string, FontFamily> _fontCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, CachedFont> _fontCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ImageSource> _imageSourceCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
 
@@ -33,7 +34,7 @@ public sealed class CardThemeResourcesService : IDisposable
     public CardThemeResourcesService(AppRuntimeContext runtime)
     {
         _themeSaveSubscription = runtime.CardThemeSaved
-            .Subscribe(change => InvalidateThemeImages(change.FolderPath));
+            .Subscribe(change => InvalidateThemeAssets(change.FolderPath));
     }
 
     public void Dispose() => _themeSaveSubscription.Dispose();
@@ -43,29 +44,59 @@ public sealed class CardThemeResourcesService : IDisposable
         if (string.IsNullOrWhiteSpace(fontPath))
             throw new ArgumentException("Font path cannot be null or empty.", nameof(fontPath));
 
-        string fullDiskPath = Path.IsPathRooted(fontPath)
-            ? fontPath
-            : Path.Combine(AppContext.BaseDirectory, fontPath.TrimStart('/', '\\'));
+        bool isPackagedPath = !Path.IsPathRooted(fontPath);
+        string relativePath = fontPath.TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string fullDiskPath = Path.GetFullPath(isPackagedPath
+            ? Path.Combine(AppContext.BaseDirectory, relativePath)
+            : fontPath);
+        var file = new FileInfo(fullDiskPath);
+        long length = file.Length;
+        DateTime lastWriteTime = file.LastWriteTimeUtc;
 
-        return _fontCache.GetOrAdd(fullDiskPath, keyPath =>
+        if (_fontCache.TryGetValue(fullDiskPath, out var cached) &&
+            cached.Length == length && cached.LastWriteTimeUtc == lastWriteTime)
         {
-            if (!File.Exists(keyPath))
-                throw new FileNotFoundException($"Font file not found: {keyPath}");
+            return cached.Family;
+        }
 
-            // 1. Extract Font Family Name from header
-            string familyName = FontHeaderReader.GetFontFamilyName(keyPath)
-                ?? throw new InvalidOperationException($"Failed to parse font family name from file header: {keyPath}");
+        byte[] fontBytes = File.ReadAllBytes(fullDiskPath);
+        using var fontStream = new MemoryStream(fontBytes, writable: false);
+        string familyName = FontHeaderReader.GetFontFamilyName(fontStream)
+            ?? throw new InvalidDataException($"Couldn't read the font family name in '{fullDiskPath}'.");
 
-            // 2. Register process-private font in Windows GDI
-            _ = AddFontResourceEx(keyPath, FR_PRIVATE, 0);
+        string fontUri = isPackagedPath
+            ? $"ms-appx:///{relativePath.Replace('\\', '/')}"
+            : CacheLocalFont(fullDiskPath, fontBytes);
 
-            // 3. Format WinUI 3 URI
-            string fontUri = Path.IsPathRooted(fontPath)
-                ? $"file:///{keyPath.Replace('\\', '/')}#{familyName}"
-                : $"ms-appx:///{fontPath.Replace('\\', '/').TrimStart('/')}#{familyName}";
+        var family = new FontFamily($"{fontUri}#{familyName}");
+        _fontCache[fullDiskPath] = new CachedFont(length, lastWriteTime, family);
+        return family;
+    }
 
-            return new FontFamily(fontUri);
-        });
+    private static string CacheLocalFont(string sourcePath, byte[] fontBytes)
+    {
+        string folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, FontCacheDirectory);
+        Directory.CreateDirectory(folder);
+
+        // A different font at the same source path needs a new URI for WinUI's font cache.
+        string hash = Convert.ToHexString(SHA256.HashData(fontBytes));
+        string fileName = hash + Path.GetExtension(sourcePath).ToLowerInvariant();
+        string cachedPath = Path.Combine(folder, fileName);
+        if (!File.Exists(cachedPath))
+        {
+            string temporaryPath = Path.Combine(folder, $"{Guid.NewGuid():N}.tmp");
+            try
+            {
+                File.WriteAllBytes(temporaryPath, fontBytes);
+                File.Move(temporaryPath, cachedPath, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+
+        return $"ms-appdata:///local/{FontCacheDirectory}/{fileName}";
     }
 
     /// <summary>
@@ -105,7 +136,7 @@ public sealed class CardThemeResourcesService : IDisposable
         _imageSourceCache.TryRemove(Path.GetFullPath(fullPath), out _);
     }
 
-    public void InvalidateThemeImages(string? themeFolderPath)
+    private void InvalidateThemeAssets(string? themeFolderPath)
     {
         if (string.IsNullOrWhiteSpace(themeFolderPath))
             return;
@@ -113,6 +144,12 @@ public sealed class CardThemeResourcesService : IDisposable
         string normalizedFolder = Path.GetFullPath(themeFolderPath)
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             + Path.DirectorySeparatorChar;
+
+        foreach (string key in _fontCache.Keys)
+        {
+            if (key.StartsWith(normalizedFolder, StringComparison.OrdinalIgnoreCase))
+                _fontCache.TryRemove(key, out _);
+        }
 
         foreach (string key in _imageSourceCache.Keys
             .Where(k => k.StartsWith(normalizedFolder, StringComparison.OrdinalIgnoreCase))
@@ -214,15 +251,11 @@ public sealed class CardThemeResourcesService : IDisposable
 
 internal static class FontHeaderReader
 {
-    public static string? GetFontFamilyName(string filePath)
+    public static string? GetFontFamilyName(Stream stream)
     {
-        if (!File.Exists(filePath))
-            return null;
-
         try
         {
-            using var stream = File.OpenRead(filePath);
-            using var reader = new BinaryReader(stream);
+            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
 
             uint sfntVersion = ReadUInt32BE(reader);
             ushort numTables = ReadUInt16BE(reader);
