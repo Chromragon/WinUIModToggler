@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -40,7 +40,17 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     [ObservableProperty] public partial bool IsProfileEnabled { get; set; }
     [ObservableProperty] public partial string CurrentDisplayName { get; set; } = "Loading...";
     [ObservableProperty] public partial string CurrentModsFolderPath { get; set; } = "No folder selected";
-    [ObservableProperty] public partial string SelectedCardThemeId { get; set; } = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCardThemeError))]
+    public partial string? CardThemeError { get; private set; }
+
+    public bool HasCardThemeError => !string.IsNullOrEmpty(CardThemeError);
+
+    public Selection<StringSelectionOption> LightCardThemeSelection { get; }
+    public Selection<StringSelectionOption> DarkCardThemeSelection { get; }
+
+    private GameProfile? _profile;
+    private bool _syncingCardThemes;
     [ObservableProperty] public partial IconElement? GameIcon { get; set; }
 
     // ==========================================
@@ -68,6 +78,8 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
                 SortDirection.Ascending));
 
         PrimaryNamespaceSelection = new Selection<StringSelectionOption>(OnPrimaryNamespaceSelectionChanged);
+        LightCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: true, option));
+        DarkCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: false, option));
 
         var fields = new AddNamespaceFields
         {
@@ -101,6 +113,12 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
             .ObserveOnUI(_uiScheduler)
             .Subscribe(profile => ApplyRuntimeState(profile!))
             .DisposeWith(_disposables);
+
+        _runtime.CardThemeSelectionChanged
+            .Merge(_runtime.CardThemes.Select(_ => System.Reactive.Unit.Default))
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(_ => SyncCardThemeSelections())
+            .DisposeWith(_disposables);
     }
 
     // ==========================================
@@ -111,10 +129,74 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         IsProfileEnabled = profile.Settings.IsProfileEnabled;
         CurrentDisplayName = profile.Settings.DisplayName;
         CurrentModsFolderPath = profile.Settings.ModsFolderPath;
-        SelectedCardThemeId = profile.Settings.SelectedCardThemeId;
+        _profile = profile;
+        SyncCardThemeSelections();
         GameIcon = CreateIconSource(profile);
 
         SyncNamespaces(profile);
+    }
+
+    private void SyncCardThemeSelections()
+    {
+        if (_profile is null)
+            return;
+
+        var themes = _runtime.GetCardThemes().Values
+            .OrderBy(theme => theme.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+
+        _syncingCardThemes = true;
+        try
+        {
+            SyncCardThemeSelection(LightCardThemeSelection, themes, _profile.Settings, isLight: true);
+            SyncCardThemeSelection(DarkCardThemeSelection, themes, _profile.Settings, isLight: false);
+        }
+        finally
+        {
+            _syncingCardThemes = false;
+        }
+    }
+
+    private void SyncCardThemeSelection(
+        Selection<StringSelectionOption> selection, IReadOnlyList<CardTheme> themes, GameProfileSettings settings, bool isLight)
+    {
+        var options = selection.Options;
+        var appTheme = _runtime.GetGlobalCardTheme(isLight);
+        string inheritLabel = $"Use app setting ({appTheme.DisplayName})";
+        if (options.Count == 0 || !options.Skip(1).Select(option => option.Value).SequenceEqual(themes.Select(theme => theme.Id)))
+        {
+            options.Clear();
+            options.Add(new StringSelectionOption(string.Empty, inheritLabel));
+            foreach (var theme in themes)
+                options.Add(new StringSelectionOption(theme.Id, theme.DisplayName));
+        }
+        else
+        {
+            options[0].Label = inheritLabel;
+            for (int i = 0; i < themes.Count; i++)
+                options[i + 1].Label = themes[i].DisplayName;
+        }
+
+        string selectedId = settings.GetCardThemeOverride(isLight);
+        var selected = options.FirstOrDefault(option => string.Equals(option.Value, selectedId, StringComparison.OrdinalIgnoreCase));
+        selection.SetSelectedOption(selected ?? options[0]);
+    }
+
+    private void SetCardThemeOverride(bool isLight, StringSelectionOption? option)
+    {
+        if (_syncingCardThemes || _profile is null || option is null)
+            return;
+
+        CardThemeError = null;
+        try
+        {
+            _runtime.SetProfileCardTheme(GameProfileId, isLight, option.Value);
+        }
+        catch (Exception ex)
+        {
+            SyncCardThemeSelections();
+            CardThemeError = ex.Message;
+        }
     }
 
     private void SyncNamespaces(GameProfile profile)

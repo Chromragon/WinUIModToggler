@@ -1,13 +1,15 @@
-﻿using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
+using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using Windows.UI;
+using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -15,7 +17,7 @@ namespace WinUIModToggler.UI.Services;
 /// Caches shared visual resources (custom fonts, theme image assets, and generated pattern bitmaps)
 /// used by <c>ModCard</c> instances across pages.
 /// </summary>
-public sealed class CardThemeResourcesService
+public sealed class CardThemeResourcesService : IDisposable
 {
     private const uint FR_PRIVATE = 0x10;
 
@@ -25,6 +27,16 @@ public sealed class CardThemeResourcesService
     private readonly ConcurrentDictionary<string, FontFamily> _fontCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ImageSource> _imageSourceCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
+
+    private readonly IDisposable _themeSaveSubscription;
+
+    public CardThemeResourcesService(AppRuntimeContext runtime)
+    {
+        _themeSaveSubscription = runtime.CardThemeSaved
+            .Subscribe(change => InvalidateThemeImages(change.FolderPath));
+    }
+
+    public void Dispose() => _themeSaveSubscription.Dispose();
 
     public FontFamily GetOrLoadFont(string fontPath)
     {
@@ -74,7 +86,11 @@ public sealed class CardThemeResourcesService
                 return new SvgImageSource(uri);
             }
 
-            return new BitmapImage(uri);
+            return new BitmapImage
+            {
+                CreateOptions = BitmapCreateOptions.IgnoreImageCache,
+                UriSource = uri
+            };
         });
     }
 

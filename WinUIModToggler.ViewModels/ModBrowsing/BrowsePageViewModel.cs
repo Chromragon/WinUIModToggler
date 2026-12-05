@@ -114,9 +114,13 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 }
             });
 
-        _runtime.CardThemes
+        _runtime.CardThemeSelectionChanged
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());
+
+        _runtime.CardThemeSaved
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change => RefreshActiveCardTheme(change.ThemeId));
 
         _runtime.ModPreviewsChanged
             .ObserveOnUI(_uiScheduler)
@@ -135,14 +139,21 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         NamespaceSelection = new Selection<StringSelectionOption>(ChangeNamespace);
     }
 
-    private void RefreshActiveCardTheme()
+    private void RefreshActiveCardTheme(string? savedThemeId = null)
     {
         if (_gameProfile is null)
             return;
 
-        var resolved = ResolveCardTheme(_gameProfile.Settings.SelectedCardThemeId);
+        var resolved = _runtime.GetCardThemeForProfile(_gameProfile);
         if (ReferenceEquals(resolved, CurrentCardTheme))
             return;
+
+        if (savedThemeId is null
+            ? string.Equals(resolved.Id, CurrentCardTheme?.Id, StringComparison.OrdinalIgnoreCase)
+            : !string.Equals(resolved.Id, savedThemeId, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         CurrentCardTheme = resolved;
         foreach (var modVm in _allMods)
@@ -231,8 +242,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
         var previousSelection = NamespaceSelection.SelectedOption?.Value;
 
-        CurrentCardTheme = ResolveCardTheme(
-            profile.Settings.SelectedCardThemeId);
+        CurrentCardTheme = _runtime.GetCardThemeForProfile(profile);
 
         _resolvedMods = _runtime.ResolveMods(mods, profile);
         _gameProfile = profile;
@@ -290,17 +300,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 IsInBrowsePage = true
             });
         }
-    }
-
-    private CardTheme ResolveCardTheme(string? themeId)
-    {
-        var themes = _runtime.GetCardThemes();
-        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var theme))
-        {
-            return theme;
-        }
-
-        return _runtime.LoadDefaultCardTheme();
     }
 
     private Task ToggleModAsync(ModCardViewModel targetCard)

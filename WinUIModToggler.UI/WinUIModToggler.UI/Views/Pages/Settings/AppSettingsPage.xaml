@@ -4,9 +4,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:themeModels="using:WinUIModToggler.AppRuntime.Models"
     xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     mc:Ignorable="d">
+
+    <Page.Resources>
+        <DataTemplate x:Key="CardThemeOptionTemplate" x:DataType="themeModels:CardTheme">
+            <TextBlock Text="{x:Bind DisplayName}" />
+        </DataTemplate>
+    </Page.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -67,23 +74,47 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
-                    <commonControls:SettingsCard
-                        Description="Another card to show grouping of cards"
-                        Header="Another SettingsCard"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE799;}">
-                        <ComboBox SelectedIndex="0">
-                            <ComboBoxItem>Option 1</ComboBoxItem>
-                            <ComboBoxItem>Option 2</ComboBoxItem>
-                            <ComboBoxItem>Option 3</ComboBoxItem>
-                        </ComboBox>
-                    </commonControls:SettingsCard>
-
-                    <commonControls:SettingsCard
-                        Description="Another card to show grouping of cards"
-                        Header="Yet another SettingsCard"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE768;}">
-                        <Button Content="Content" />
-                    </commonControls:SettingsCard>
+                    <commonControls:SettingsExpander
+                        Header="Card themes"
+                        Description="Choose the default card theme for each app mode"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        <StackPanel>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Light mode">
+                                <ComboBox
+                                    x:Name="LightCardThemeSelector"
+                                    MinWidth="180"
+                                    MaxDropDownHeight="256"
+                                    AutomationProperties.Name="Light mode card theme"
+                                    ItemTemplate="{StaticResource CardThemeOptionTemplate}"
+                                    SelectionChanged="CardTheme_SelectionChanged" />
+                            </commonControls:SettingsCard>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Dark mode">
+                                <ComboBox
+                                    x:Name="DarkCardThemeSelector"
+                                    MinWidth="180"
+                                    MaxDropDownHeight="256"
+                                    AutomationProperties.Name="Dark mode card theme"
+                                    ItemTemplate="{StaticResource CardThemeOptionTemplate}"
+                                    SelectionChanged="CardTheme_SelectionChanged" />
+                            </commonControls:SettingsCard>
+                            <InfoBar
+                                x:Name="CardThemeSettingError"
+                                Margin="16,8"
+                                Severity="Error"
+                                Title="Couldn't save the card theme"
+                                Visibility="{x:Bind CardThemeSettingError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Advanced" />
 
@@ -97,7 +128,7 @@
                                 BorderThickness="0,1,0,0"
                                 CornerRadius="0"
                                 Header="Cache mod previews on disk"
-                                Description="Keep resized previews between launches so mod cards load faster">
+                                Description="Keep resized previews between launches so they appear faster">
                                 <ToggleSwitch
                                     x:Name="CachePreviewsToggle"
                                     AutomationProperties.Name="Cache mod previews on disk"

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
@@ -24,19 +25,21 @@ internal static class CardThemeStorage
 
     public static IReadOnlyDictionary<string, CardTheme> LoadAll()
     {
-        EnsureDefaultThemeExists();
+        var themes = new Dictionary<string, CardTheme>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CardTheme.DefaultLightId] = LoadBuiltInTheme(CardTheme.DefaultLightId, "Default Light", "DefaultLight"),
+            [CardTheme.DefaultDarkId] = LoadBuiltInTheme(CardTheme.DefaultDarkId, "Default Dark", "DefaultDark")
+        };
 
-        var themes = new Dictionary<string, CardTheme>(StringComparer.OrdinalIgnoreCase);
-
-        if (!Directory.Exists(AppEnvironmentService.CardThemesFolderPath))
-            return themes;
+        Directory.CreateDirectory(AppEnvironmentService.CardThemesFolderPath);
 
         foreach (var dir in Directory.GetDirectories(AppEnvironmentService.CardThemesFolderPath))
         {
             try
             {
                 var theme = LoadFromDirectory(dir);
-                themes[theme.Id] = theme;
+                if (!theme.IsBuiltIn)
+                    themes[theme.Id] = theme;
             }
             catch
             {
@@ -47,24 +50,32 @@ internal static class CardThemeStorage
         return themes;
     }
 
-    public static CardTheme LoadDefaultOrFirst()
+    private static CardTheme LoadBuiltInTheme(string id, string name, string folderName)
     {
-        var themes = LoadAll();
-        if (themes.TryGetValue("default", out var defaultTheme))
-            return defaultTheme;
+        string path = Path.Combine(AppContext.BaseDirectory, "Assets", "CardThemes", folderName);
+        CardTheme theme;
+        try
+        {
+            theme = LoadFromDirectory(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WorkspaceDataException or InvalidDataException)
+        {
+            Debug.WriteLine($"Couldn't load built-in theme '{name}': {ex.Message}");
+            theme = CreateDefaultTheme(path);
+        }
 
-        if (themes.Values.FirstOrDefault() is { } first)
-            return first;
-
-        return CreateDefaultTheme(Path.Combine(AppEnvironmentService.CardThemesFolderPath, "Default"));
+        theme.Id = id;
+        theme.DisplayName = name;
+        return theme;
     }
 
     public static CardTheme LoadFromDirectory(string directoryPath)
     {
-        string? jsonPath = FindManifestPath(directoryPath);
-        CardTheme theme = jsonPath is not null
-            ? UserWorkspaceStorage.LoadJson<CardTheme>(jsonPath)
-            : CreateDefaultTheme(directoryPath);
+        string jsonPath = FindManifestPath(directoryPath)
+            ?? throw new FileNotFoundException("CardTheme.json was not found.", Path.Combine(directoryPath, ManifestFileName));
+        CardTheme theme = UserWorkspaceStorage.LoadJson<CardTheme>(jsonPath);
+        if (theme.Root is null)
+            throw new InvalidDataException("The card theme has no root element.");
 
         theme.FolderPath = directoryPath;
         RefreshAssetsMetadata(theme);
@@ -73,6 +84,9 @@ internal static class CardThemeStorage
 
     public static void Save(CardTheme theme)
     {
+        if (theme.IsBuiltIn)
+            throw new InvalidOperationException("Built-in card themes are read-only.");
+
         string folderPath = theme.FolderPath;
         if (string.IsNullOrWhiteSpace(folderPath))
         {
@@ -101,18 +115,6 @@ internal static class CardThemeStorage
         return UserWorkspaceStorage.SerializeJson(snapshot);
     }
 
-    public static void EnsureDefaultAssets(string folderPath)
-    {
-        string assetsFolder = Path.Combine(folderPath, "Assets");
-        Directory.CreateDirectory(assetsFolder);
-
-        string crossSvgPath = Path.Combine(assetsFolder, "cross.svg");
-        if (!File.Exists(crossSvgPath))
-        {
-            File.WriteAllText(crossSvgPath, CrossSvgContent);
-        }
-    }
-
     public static void RefreshAssetsMetadata(CardTheme theme)
     {
         theme.Fonts.Clear();
@@ -139,24 +141,7 @@ internal static class CardThemeStorage
         }
     }
 
-    public static void EnsureDefaultThemeExists()
-    {
-        Directory.CreateDirectory(AppEnvironmentService.CardThemesFolderPath);
-
-        string defaultFolder = Path.Combine(AppEnvironmentService.CardThemesFolderPath, "Default");
-        string defaultJsonPath = Path.Combine(defaultFolder, ManifestFileName);
-
-        Directory.CreateDirectory(defaultFolder);
-        EnsureDefaultAssets(defaultFolder);
-
-        if (FindManifestPath(defaultFolder) is null)
-        {
-            var defaultTheme = CreateDefaultTheme(defaultFolder);
-            UserWorkspaceStorage.SaveJson(defaultJsonPath, defaultTheme);
-        }
-    }
-
-    public static CardTheme CreateDefaultTheme(string folderPath)
+    private static CardTheme CreateDefaultTheme(string folderPath)
     {
         var root = new CardRootElement
         {
@@ -213,7 +198,7 @@ internal static class CardThemeStorage
             DisplayName = "Empty Label",
             BindingSource = CardLabelBindingSource.LiteralText,
             LiteralText = "EMPTY",
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 24,
             IsBold = true,
             Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
@@ -241,7 +226,7 @@ internal static class CardThemeStorage
             Id = "lbl-namespace",
             DisplayName = "Namespace Label",
             BindingSource = CardLabelBindingSource.Namespace,
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 13,
             Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
             HorizontalAlignment = CardHorizontalAlignment.Center,
@@ -273,7 +258,7 @@ internal static class CardThemeStorage
             Id = "lbl-modname",
             DisplayName = "Mod Name",
             BindingSource = CardLabelBindingSource.ModNameTruncated,
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 14,
             IsBold = false,
             Foreground = CardBrushDefinition.CreateSolid("#FFFFFF"),
@@ -297,7 +282,7 @@ internal static class CardThemeStorage
             Id = "lbl-target",
             DisplayName = "Target",
             BindingSource = CardLabelBindingSource.TargetDisplayName,
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 13,
             Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
@@ -309,7 +294,7 @@ internal static class CardThemeStorage
             DisplayName = "Separator",
             BindingSource = CardLabelBindingSource.LiteralText,
             LiteralText = "|",
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 13,
             Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
@@ -320,7 +305,7 @@ internal static class CardThemeStorage
             Id = "lbl-author",
             DisplayName = "Author",
             BindingSource = CardLabelBindingSource.Author,
-            FontFamily = "InpinHongmengti",
+            FontFamily = "Segoe UI",
             FontSize = 13,
             Foreground = CardBrushDefinition.CreateSolid("#CDCDCD"),
             TextLineBounds = CardTextLineBounds.Tight
@@ -365,10 +350,4 @@ internal static class CardThemeStorage
         return theme;
     }
 
-    private const string CrossSvgContent = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" fill="none">
-  <line x1="15" y1="15" x2="85" y2="85" stroke="#121212" stroke-width="12" stroke-linecap="butt" />
-  <line x1="85" y1="15" x2="15" y2="85" stroke="#121212" stroke-width="12" stroke-linecap="butt" />
-</svg>
-""";
 }

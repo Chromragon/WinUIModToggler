@@ -14,6 +14,7 @@ namespace WinUIModToggler.ViewModels.CardThemes;
 public sealed class CreateCardThemeFields
 {
     public required FormField<string> DisplayName { get; init; }
+    public required FormField<string> BaseThemeId { get; init; }
 }
 
 public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposable
@@ -51,12 +52,13 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
                 Validators.NoLeadingOrTrailingSpaces("Theme name cannot start or end with spaces."),
                 Validators.Unique(
                     () => _allCardThemes.Select(t => t.DisplayName),
-                    "A card theme with this name already exists."))
+                    "A card theme with this name already exists.")),
+            BaseThemeId = new FormField<string>(string.Empty, Validators.Required("Choose a base theme."))
         };
 
         CreateCardThemeForm = FormGroup
             .Create(fields)
-            .OnSubmit(f => Task.FromResult(CreateCardTheme(f.DisplayName.Value)))
+            .OnSubmit(f => Task.FromResult(CreateCardTheme(f.DisplayName.Value, f.BaseThemeId.Value)))
             .ResetOnSubmit()
             .Build();
 
@@ -99,15 +101,22 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
         theme.Id,
         theme.DisplayName,
         theme.FolderPath,
+        theme.IsBuiltIn,
         RenameCardTheme,
         DuplicateCardTheme,
         DeleteCardTheme,
         ExportCardThemeAsync,
         () => _allCardThemes.Select(t => t.DisplayName));
 
-    public CardThemeListItemViewModel CreateCardTheme(string displayName)
+    public CardThemeListItemViewModel? GetPreferredBaseTheme()
     {
-        var theme = _runtime.CreateCardTheme(displayName);
+        string themeId = _runtime.GetCurrentCardTheme().Id;
+        return _allCardThemes.FirstOrDefault(theme => string.Equals(theme.ThemeId, themeId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private CardThemeListItemViewModel CreateCardTheme(string displayName, string baseThemeId)
+    {
+        var theme = _runtime.DuplicateCardTheme(baseThemeId, displayName);
 
         return _allCardThemes.FirstOrDefault(
                 t => string.Equals(t.ThemeId, theme.Id, StringComparison.OrdinalIgnoreCase))

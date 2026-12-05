@@ -13,8 +13,9 @@ public sealed partial class CardThemeListItemViewModel : ObservableObject
 {
     public string ThemeId { get; }
     public string FolderPath { get; }
-    public bool IsDefault { get; }
-    public bool CanDelete => !IsDefault;
+    public bool IsBuiltIn { get; }
+    public bool CanEdit => !IsBuiltIn;
+    public string? Description => IsBuiltIn ? "Built-in theme" : null;
 
     [ObservableProperty]
     public partial string DisplayName { get; set; }
@@ -33,6 +34,7 @@ public sealed partial class CardThemeListItemViewModel : ObservableObject
         string themeId,
         string displayName,
         string folderPath,
+        bool isBuiltIn,
         Action<string, string> renameTheme,
         Action<string, string> duplicateTheme,
         Action<string> deleteTheme,
@@ -60,7 +62,7 @@ public sealed partial class CardThemeListItemViewModel : ObservableObject
         ThemeId = themeId;
         DisplayName = displayName;
         FolderPath = folderPath;
-        IsDefault = string.Equals(themeId, "default", StringComparison.OrdinalIgnoreCase);
+        IsBuiltIn = isBuiltIn;
 
         DeleteTheme = () => deleteTheme(ThemeId);
 

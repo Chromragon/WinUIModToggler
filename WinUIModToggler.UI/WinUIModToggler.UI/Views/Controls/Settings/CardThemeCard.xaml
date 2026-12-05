@@ -8,6 +8,7 @@
 
     <commonControls:SettingsCard
         Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+        Description="{x:Bind ViewModel.Description, Mode=OneWay}"
         IsClickEnabled="True"
         Click="Card_Click">
         <Button
@@ -19,6 +20,10 @@
             <FontIcon FontSize="14" Glyph="&#xE712;" />
 
             <Button.Resources>
+                <Flyout x:Name="BuiltInPreviewFlyout" Closed="BuiltInPreviewFlyout_Closed">
+                    <ContentPresenter x:Name="BuiltInPreview" />
+                </Flyout>
+
                 <Flyout x:Name="EditDisplayNameFlyout" Placement="BottomEdgeAlignedRight">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Card Theme Name" />
@@ -90,6 +95,7 @@
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuFlyoutItem
                         Click="EditDisplayName_Click"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Text="Edit Display Name">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE70F;" />
@@ -98,6 +104,7 @@
 
                     <MenuFlyoutItem
                         Click="OpenFolder_Click"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Text="Open Folder">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE838;" />
@@ -124,7 +131,7 @@
 
                     <MenuFlyoutItem
                         Click="DeleteTheme_Click"
-                        IsEnabled="{x:Bind ViewModel.CanDelete, Mode=OneWay}"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Text="Delete Theme">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE74D;" />

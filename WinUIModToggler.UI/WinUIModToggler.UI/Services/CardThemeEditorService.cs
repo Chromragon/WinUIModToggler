@@ -25,7 +25,8 @@ public sealed class CardThemeEditorService
 
     public void OpenEditor(string themeId)
     {
-        if (string.IsNullOrWhiteSpace(themeId))
+        if (string.IsNullOrWhiteSpace(themeId) ||
+            !_runtime.GetCardThemes().TryGetValue(themeId, out var theme) || theme.IsBuiltIn)
             return;
 
         if (!_mainWindowHooked && App.MainWindow is { } mainWindow)

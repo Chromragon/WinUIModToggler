@@ -71,7 +71,10 @@ public sealed partial class AppRuntimeContext
         return _gameProfiles.Value;
     }
 
+    private readonly Subject<(string ThemeId, string FolderPath)> _cardThemeSaved = new();
     private IReadOnlyDictionary<string, CardTheme>? _cardThemesCache;
+
+    public IObservable<(string ThemeId, string FolderPath)> CardThemeSaved => _cardThemeSaved.AsObservable();
 
     public IReadOnlyDictionary<string, CardTheme> GetCardThemes() => _cardThemesCache ??= CardThemeStorage.LoadAll();
 
@@ -82,44 +85,41 @@ public sealed partial class AppRuntimeContext
         _cardThemes.OnNext(GetCardThemes().Values.ToList());
     }
 
-    public CardTheme LoadDefaultCardTheme()
+    public CardTheme GetGlobalCardTheme(bool isLight)
     {
         var themes = GetCardThemes();
-        if (themes.TryGetValue("default", out var defaultTheme))
-            return defaultTheme;
+        var preferences = _preferences;
+        string? themeId = isLight ? preferences.LightCardThemeId : preferences.DarkCardThemeId;
+        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var selected))
+            return selected;
 
-        if (themes.Values.FirstOrDefault() is { } first)
-            return first;
+        // Keep the workspace's editable legacy default as the initial dark choice.
+        if (!isLight && themeId is null && themes.TryGetValue(CardTheme.LegacyDefaultId, out var legacy))
+            return legacy;
 
-        return CardThemeStorage.LoadDefaultOrFirst();
+        return themes[isLight ? CardTheme.DefaultLightId : CardTheme.DefaultDarkId];
     }
 
-    public CardTheme LoadCardThemeForEditing(string? themeId)
+    public CardTheme GetCardThemeForProfile(GameProfile? profile)
     {
-        var themes = GetCardThemes();
-        var theme = !string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var matched)
-            ? matched
-            : LoadDefaultCardTheme();
-
-        if (!string.IsNullOrWhiteSpace(theme.FolderPath) && Directory.Exists(theme.FolderPath))
-        {
-            return CardThemeStorage.LoadFromDirectory(theme.FolderPath);
-        }
-
-        return theme;
-    }
-
-    public CardTheme GetCurrentCardTheme()
-    {
-        var profile = CurrentGameProfile;
-        var themeId = profile?.Settings.SelectedCardThemeId;
-        var themes = GetCardThemes();
-        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var theme))
+        bool isLight = _isLightMode;
+        string? themeId = profile?.Settings.GetCardThemeOverride(isLight);
+        if (!string.IsNullOrWhiteSpace(themeId) && GetCardThemes().TryGetValue(themeId, out var theme))
         {
             return theme;
         }
 
-        return LoadDefaultCardTheme();
+        return GetGlobalCardTheme(isLight);
+    }
+
+    public CardTheme GetCurrentCardTheme() => GetCardThemeForProfile(CurrentGameProfile);
+
+    public CardTheme LoadCardThemeForEditing(string themeId)
+    {
+        if (!GetCardThemes().TryGetValue(themeId, out var theme) || theme.IsBuiltIn)
+            throw new InvalidOperationException("The selected card theme is unavailable for editing.");
+
+        return CardThemeStorage.LoadFromDirectory(theme.FolderPath);
     }
 
     public void SaveCardTheme(CardTheme theme)
@@ -130,53 +130,43 @@ public sealed partial class AppRuntimeContext
             theme.DisplayName = latest.DisplayName;
         }
 
-        CardThemeStorage.Save(theme);
-        InvalidateCardThemesCache();
+        var saved = PersistCardTheme(theme);
+        _cardThemeSaved.OnNext((saved.Id, saved.FolderPath));
         PublishCardThemes();
+    }
+
+    private CardTheme PersistCardTheme(CardTheme theme)
+    {
+        CardThemeStorage.Save(theme);
+
+        // Publish a separate snapshot so subsequent editor changes can't affect live cards.
+        var saved = CardThemeStorage.LoadFromDirectory(theme.FolderPath);
+        _cardThemesCache = new Dictionary<string, CardTheme>(GetCardThemes(), StringComparer.OrdinalIgnoreCase)
+        {
+            [saved.Id] = saved
+        };
+        return saved;
     }
 
     public string SerializeCardThemeSnapshot(CardTheme theme) =>
         CardThemeStorage.SerializeComparisonSnapshot(theme);
 
-    public CardTheme CreateCardTheme(string displayName)
-    {
-        var cleanedName = displayName.Trim();
-        var existingThemes = GetCardThemes();
-
-        var themeId = SlugHelper.GenerateSlug(
-            cleanedName,
-            proposedId => !existingThemes.ContainsKey(proposedId));
-
-        var folderPath = BuildUniqueDirectoryPath(AppEnvironmentService.CardThemesFolderPath, cleanedName, "New Card Theme");
-        var theme = CardThemeStorage.CreateDefaultTheme(folderPath);
-        theme.Id = themeId;
-        theme.DisplayName = cleanedName;
-
-        CardThemeStorage.EnsureDefaultAssets(folderPath);
-        CardThemeStorage.Save(theme);
-        InvalidateCardThemesCache();
-        PublishCardThemes();
-
-        return theme;
-    }
-
     public void RenameCardTheme(string themeId, string newDisplayName)
     {
         var themes = GetCardThemes();
-        if (!themes.TryGetValue(themeId, out var theme))
+        if (!themes.TryGetValue(themeId, out var theme) || theme.IsBuiltIn)
             return;
 
-        theme.DisplayName = newDisplayName.Trim();
-        SaveCardTheme(theme);
+        var edited = CardThemeStorage.LoadFromDirectory(theme.FolderPath);
+        edited.DisplayName = newDisplayName.Trim();
+        PersistCardTheme(edited);
+        PublishCardThemes();
     }
 
     public void DeleteCardTheme(string themeId)
     {
-        if (string.Equals(themeId, "default", StringComparison.OrdinalIgnoreCase))
-            return;
-
         var themes = GetCardThemes();
-        if (!themes.TryGetValue(themeId, out var theme))
+        if (!themes.TryGetValue(themeId, out var theme) || theme.IsBuiltIn)
             return;
 
         if (!string.IsNullOrWhiteSpace(theme.FolderPath) && Directory.Exists(theme.FolderPath))
@@ -187,16 +177,26 @@ public sealed partial class AppRuntimeContext
         bool profilesModified = false;
         foreach (var profile in _gameProfiles.Value)
         {
-            if (string.Equals(profile.Settings.SelectedCardThemeId, themeId, StringComparison.OrdinalIgnoreCase))
-            {
-                profile.Settings.SelectedCardThemeId = "default";
-                SaveProfileToDisk(profile);
-                profilesModified = true;
-            }
+            var settings = profile.Settings;
+            bool lightMatches = string.Equals(settings.GetCardThemeOverride(isLight: true), themeId, StringComparison.OrdinalIgnoreCase);
+            bool darkMatches = string.Equals(settings.GetCardThemeOverride(isLight: false), themeId, StringComparison.OrdinalIgnoreCase);
+            if (lightMatches)
+                settings.LightCardThemeId = string.Empty;
+            if (darkMatches)
+                settings.DarkCardThemeId = string.Empty;
+
+            if (string.Equals(settings.SelectedCardThemeId, themeId, StringComparison.OrdinalIgnoreCase))
+                settings.SelectedCardThemeId = string.Empty;
+            else if (!lightMatches && !darkMatches)
+                continue;
+
+            SaveProfileToDisk(profile);
+            profilesModified = true;
         }
 
         InvalidateCardThemesCache();
         PublishCardThemes();
+        _cardThemeSelectionChanged.OnNext(Unit.Default);
 
         if (profilesModified)
         {
@@ -217,7 +217,8 @@ public sealed partial class AppRuntimeContext
         var cleanedName = newDisplayName.Trim();
         var themeId = SlugHelper.GenerateSlug(
             cleanedName,
-            proposedId => !themes.ContainsKey(proposedId));
+            proposedId => !string.Equals(proposedId, CardTheme.LegacyDefaultId, StringComparison.OrdinalIgnoreCase)
+                && !themes.ContainsKey(proposedId));
 
         var targetFolderPath = BuildUniqueDirectoryPath(
             AppEnvironmentService.CardThemesFolderPath,
@@ -237,6 +238,7 @@ public sealed partial class AppRuntimeContext
             CardThemeStorage.Save(duplicatedTheme);
             InvalidateCardThemesCache();
             PublishCardThemes();
+            _cardThemeSelectionChanged.OnNext(Unit.Default);
 
             return duplicatedTheme;
         }
@@ -261,7 +263,7 @@ public sealed partial class AppRuntimeContext
     public async Task<CardTheme> ImportCardThemeAsync(string packageFilePath)
     {
         var existingThemes = GetCardThemes();
-        var existingThemeIds = existingThemes.Keys.ToList();
+        var existingThemeIds = existingThemes.Keys.Append(CardTheme.LegacyDefaultId).ToList();
         var existingDisplayNames = existingThemes.Values.Select(t => t.DisplayName).ToList();
 
         var importedTheme = await Task.Run(() =>
@@ -284,6 +286,7 @@ public sealed partial class AppRuntimeContext
 
         InvalidateCardThemesCache();
         PublishCardThemes();
+        _cardThemeSelectionChanged.OnNext(Unit.Default);
 
         return importedTheme;
     }
@@ -357,7 +360,6 @@ public sealed partial class AppRuntimeContext
             DisabledFolderPrefix = "DISABLED ",
             ModsFolderPath = string.Empty,
             IsProfileEnabled = false,
-            SelectedCardThemeId = "default",
             PrimaryNamespaceRoutingKeyword = string.Empty
         };
 

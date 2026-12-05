@@ -29,10 +29,34 @@ public sealed partial class CardThemesPage : Page
         }
     }
 
+    private void CreateThemeFlyout_Opened(object sender, object e)
+    {
+        CreateThemeError.IsOpen = false;
+        var theme = ViewModel.GetPreferredBaseTheme();
+        BaseThemeSelector.SelectedItem = theme;
+        ViewModel.CreateCardThemeForm.Fields.BaseThemeId.Value = theme?.ThemeId ?? string.Empty;
+    }
+
+    private void BaseThemeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox selector)
+            ViewModel.CreateCardThemeForm.Fields.BaseThemeId.Value =
+                (selector.SelectedItem as CardThemeListItemViewModel)?.ThemeId ?? string.Empty;
+    }
+
     private async void CreateThemeConfirm_Click(object sender, RoutedEventArgs e)
     {
-        CreateThemeFlyout.Hide();
-        await ViewModel.CreateCardThemeForm.SubmitAsync();
+        CreateThemeError.IsOpen = false;
+        try
+        {
+            if (await ViewModel.CreateCardThemeForm.SubmitAsync() is not null)
+                CreateThemeFlyout.Hide();
+        }
+        catch (Exception ex)
+        {
+            CreateThemeError.Message = ex.Message;
+            CreateThemeError.IsOpen = true;
+        }
     }
 
     private async void ImportThemeButton_Click(object sender, RoutedEventArgs e)

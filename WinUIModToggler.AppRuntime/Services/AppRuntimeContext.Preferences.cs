@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Reactive;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Utilities;
 
@@ -6,21 +9,95 @@ namespace WinUIModToggler.AppRuntime.Services;
 
 public sealed partial class AppRuntimeContext
 {
-    private volatile bool _cachePreviewsOnDisk = true;
+    private readonly object _preferencesGate = new();
+    private readonly Subject<Unit> _cardThemeSelectionChanged = new();
+    private volatile AppPreferences _preferences = new();
+    private volatile bool _isLightMode;
 
-    public bool CachePreviewsOnDisk => _cachePreviewsOnDisk;
+    public bool CachePreviewsOnDisk => _preferences.CachePreviewsOnDisk;
+    public IObservable<Unit> CardThemeSelectionChanged => _cardThemeSelectionChanged.AsObservable();
 
     public void SetCachePreviewsOnDisk(bool enabled)
     {
-        UserWorkspaceStorage.SaveAppPreferences(new AppPreferences { CachePreviewsOnDisk = enabled });
-        _cachePreviewsOnDisk = enabled;
+        lock (_preferencesGate)
+        {
+            SaveAppPreferences(_preferences with { CachePreviewsOnDisk = enabled });
+        }
+    }
+
+    public void SetCardThemeMode(bool isLight)
+    {
+        if (_isLightMode == isLight)
+            return;
+
+        _isLightMode = isLight;
+        _cardThemeSelectionChanged.OnNext(Unit.Default);
+    }
+
+    public void SetGlobalCardTheme(bool isLight, string themeId)
+    {
+        lock (_preferencesGate)
+        {
+            var theme = GetGlobalCardTheme(isLight);
+            if (string.Equals(theme.Id, themeId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (!GetCardThemes().ContainsKey(themeId))
+                throw new KeyNotFoundException("The selected card theme is unavailable.");
+
+            var preferences = isLight
+                ? _preferences with { LightCardThemeId = themeId }
+                : _preferences with { DarkCardThemeId = themeId };
+            SaveAppPreferences(preferences);
+        }
+
+        _cardThemeSelectionChanged.OnNext(Unit.Default);
+    }
+
+    public void SetProfileCardTheme(string profileId, bool isLight, string themeId)
+    {
+        var profile = GetGameProfile(profileId);
+        var settings = profile.Settings;
+        if (string.Equals(settings.GetCardThemeOverride(isLight), themeId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (themeId.Length > 0 && !GetCardThemes().ContainsKey(themeId))
+            throw new KeyNotFoundException("The selected card theme is unavailable.");
+
+        string? previousLight = settings.LightCardThemeId;
+        string? previousDark = settings.DarkCardThemeId;
+        if (isLight)
+            settings.LightCardThemeId = themeId;
+        else
+            settings.DarkCardThemeId = themeId;
+
+        try
+        {
+            UserWorkspaceStorage.SaveGameProfileSettings(profile);
+        }
+        catch
+        {
+            settings.LightCardThemeId = previousLight;
+            settings.DarkCardThemeId = previousDark;
+            throw;
+        }
+
+        _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+        if (ReferenceEquals(CurrentGameProfile, profile) && _isLightMode == isLight)
+            _cardThemeSelectionChanged.OnNext(Unit.Default);
+    }
+
+    private void SaveAppPreferences(AppPreferences preferences)
+    {
+        UserWorkspaceStorage.SaveAppPreferences(preferences);
+        _preferences = preferences;
     }
 
     private void LoadAppPreferences()
     {
         try
         {
-            _cachePreviewsOnDisk = UserWorkspaceStorage.LoadAppPreferences().CachePreviewsOnDisk;
+            _preferences = UserWorkspaceStorage.LoadAppPreferences();
         }
         catch (Exception ex) when (ex is WorkspaceDataException or IOException or UnauthorizedAccessException)
         {

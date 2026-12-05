@@ -19,8 +19,27 @@ public sealed class GameProfileSettings
     public string DisabledFolderPrefix { get; set; } = "DISABLED ";
     public string ModsFolderPath { get; set; } = string.Empty;
     public bool IsProfileEnabled { get; set; } = false;
-    public string SelectedCardThemeId { get; set; } = "default";
+    public string SelectedCardThemeId { get; set; } = string.Empty;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LightCardThemeId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DarkCardThemeId { get; set; }
+
     public string PrimaryNamespaceRoutingKeyword { get; set; } = string.Empty;
+
+    public string GetCardThemeOverride(bool isLight)
+    {
+        string? modeThemeId = isLight ? LightCardThemeId : DarkCardThemeId;
+        if (modeThemeId is not null)
+            return modeThemeId;
+
+        // Missing mode fields inherit a legacy explicit choice. Empty mode fields opt into the app setting.
+        return string.Equals(SelectedCardThemeId, CardTheme.LegacyDefaultId, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : SelectedCardThemeId ?? string.Empty;
+    }
 }
 
 public sealed class NamespaceDefinition

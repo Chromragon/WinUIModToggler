@@ -80,25 +80,21 @@ public sealed partial class ModCard : UserControl
         DataContextChanged += ModCard_DataContextChanged;
     }
 
-    private void EnsureStyleLoaded(ModCardViewModel? vm)
+    private CardTheme? ResolveStyle(ModCardViewModel? vm)
     {
-        if (vm?.CardTheme != null)
-        {
-            _currentStyle = vm.CardTheme;
-            return;
-        }
+        if (vm?.CardTheme is { } theme)
+            return theme;
 
-        if (_currentStyle != null)
-            return;
+        if (_currentStyle is not null)
+            return _currentStyle;
 
         try
         {
-            var runtime = App.Services.GetService<AppRuntimeContext>();
-            _currentStyle = runtime?.GetCurrentCardTheme() ?? runtime?.LoadDefaultCardTheme();
+            return App.Services.GetService<AppRuntimeContext>()?.GetCurrentCardTheme();
         }
         catch
         {
-            // ignored
+            return null;
         }
     }
 
@@ -116,15 +112,12 @@ public sealed partial class ModCard : UserControl
             _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
         }
 
-        EnsureStyleLoaded(_subscribedVm);
-
-        var targetStyle = _subscribedVm?.CardTheme ?? _currentStyle;
+        var targetStyle = ResolveStyle(_subscribedVm);
         if (targetStyle != null)
         {
-            bool styleChanged = _currentStyle != null &&
-                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+            bool styleChanged = !ReferenceEquals(_currentStyle, targetStyle);
 
-            if (!_isVisualTreeBuilt)
+            if (!_isVisualTreeBuilt || styleChanged)
             {
                 ApplyStyle(targetStyle);
             }
@@ -192,13 +185,10 @@ public sealed partial class ModCard : UserControl
         _subscribedVm = vm;
         _subscribedVm.PropertyChanged += OnViewModelPropertyChanged;
 
-        EnsureStyleLoaded(vm);
-
-        var targetStyle = vm.CardTheme ?? _currentStyle;
+        var targetStyle = ResolveStyle(vm);
         if (targetStyle != null)
         {
-            bool styleChanged = _currentStyle != null &&
-                               !string.Equals(_currentStyle.Id, targetStyle.Id, StringComparison.OrdinalIgnoreCase);
+            bool styleChanged = !ReferenceEquals(_currentStyle, targetStyle);
 
             if (!_isVisualTreeBuilt || styleChanged)
             {

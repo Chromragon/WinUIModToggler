@@ -4,7 +4,16 @@ namespace WinUIModToggler.AppRuntime.Models;
 
 public sealed class CardTheme
 {
-    public string Id { get; set; } = "default";
+    internal const string LegacyDefaultId = "default";
+    public const string DefaultLightId = "builtin-light";
+    public const string DefaultDarkId = "builtin-dark";
+
+    [JsonIgnore]
+    public bool IsBuiltIn =>
+        string.Equals(Id, DefaultLightId, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Id, DefaultDarkId, StringComparison.OrdinalIgnoreCase);
+
+    public string Id { get; set; } = LegacyDefaultId;
     public string DisplayName { get; set; } = "Default";
     public CardRootElement Root { get; set; } = new();
 

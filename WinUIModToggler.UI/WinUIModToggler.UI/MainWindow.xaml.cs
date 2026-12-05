@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Pages.Main;
@@ -43,6 +44,11 @@ public sealed partial class MainWindow : Window
 
         _modalService = App.Services.GetRequiredService<ModalService>();
         _modalService.AttachHost(ModalHost, ContentPresenter);
+
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        runtime.SetCardThemeMode(ContentPresenter.ActualTheme == ElementTheme.Light);
+        ContentPresenter.ActualThemeChanged += (element, _) =>
+            runtime.SetCardThemeMode(element.ActualTheme == ElementTheme.Light);
 
         ContentPresenter.Content = new MainCoordinatorPage();
     }

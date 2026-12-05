@@ -9,7 +9,17 @@
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
     xmlns:gameProfilesControls="using:WinUIModToggler.UI.Views.Controls.GameProfiles"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.GameProfiles"
+    xmlns:uiModels="using:WinUIModToggler.UIPrimitives.Models"
     mc:Ignorable="d">
+
+    <Page.Resources>
+        <DataTemplate x:Key="ProfileCardThemeOptionTemplate" x:DataType="uiModels:StringSelectionOption">
+            <TextBlock
+                Text="{x:Bind Label, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}" />
+        </DataTemplate>
+    </Page.Resources>
 
     <Grid Margin="0,8,0,0">
         <ScrollViewer x:Name="PageScrollViewer">
@@ -185,17 +195,48 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
-                    <commonControls:SettingsCard
-                        Header="Card Theme"
-                        Description="Select a customized card theme for this game workspace"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
-                        <ComboBox Width="200" SelectedIndex="0">
-                            <ComboBoxItem Content="Default Minimalist"/>
-                            <ComboBoxItem Content="Compact Grid Row"/>
-                            <ComboBoxItem Content="Vibrant Glassmorphism"/>
-                            <ComboBoxItem Content="High-Contrast Accent"/>
-                        </ComboBox>
-                    </commonControls:SettingsCard>
+                    <commonControls:SettingsExpander
+                        Header="Card themes"
+                        Description="Choose a card theme for this profile in each app mode"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        <StackPanel>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Light mode">
+                                <ComboBox
+                                    Width="256"
+                                    MaxDropDownHeight="256"
+                                    AutomationProperties.Name="Light mode card theme"
+                                    ItemTemplate="{StaticResource ProfileCardThemeOptionTemplate}"
+                                    ItemsSource="{x:Bind ViewModel.LightCardThemeSelection.Options, Mode=OneWay}"
+                                    SelectedItem="{x:Bind ViewModel.LightCardThemeSelection.SelectedOption, Mode=TwoWay}" />
+                            </commonControls:SettingsCard>
+                            <commonControls:SettingsCard
+                                MinHeight="52"
+                                Padding="16,8"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0"
+                                Header="Dark mode">
+                                <ComboBox
+                                    Width="256"
+                                    MaxDropDownHeight="256"
+                                    AutomationProperties.Name="Dark mode card theme"
+                                    ItemTemplate="{StaticResource ProfileCardThemeOptionTemplate}"
+                                    ItemsSource="{x:Bind ViewModel.DarkCardThemeSelection.Options, Mode=OneWay}"
+                                    SelectedItem="{x:Bind ViewModel.DarkCardThemeSelection.SelectedOption, Mode=TwoWay}" />
+                            </commonControls:SettingsCard>
+                            <InfoBar
+                                Margin="16,8"
+                                IsOpen="{x:Bind ViewModel.HasCardThemeError, Mode=OneWay}"
+                                Message="{x:Bind ViewModel.CardThemeError, Mode=OneWay}"
+                                Severity="Error"
+                                Title="Couldn't save the card theme"
+                                Visibility="{x:Bind ViewModel.HasCardThemeError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
 
                 </StackPanel>
             </Grid>

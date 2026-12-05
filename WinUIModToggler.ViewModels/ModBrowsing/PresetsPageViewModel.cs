@@ -124,7 +124,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
 
                 if (x.Profile is not null)
                 {
-                    CurrentCardTheme = ResolveCardTheme(x.Profile.Settings.SelectedCardThemeId);
+                    CurrentCardTheme = _runtime.GetCardThemeForProfile(x.Profile);
                     SyncPresets(refreshSelectedMods: true);
                     LoadingState = LoadingState.Success;
                 }
@@ -142,9 +142,13 @@ public sealed partial class PresetsPageViewModel : ObservableObject
                 SyncPresets();
             });
 
-        _runtime.CardThemes
+        _runtime.CardThemeSelectionChanged
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());
+
+        _runtime.CardThemeSaved
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change => RefreshActiveCardTheme(change.ThemeId));
 
         _runtime.ModPreviewsChanged
             .ObserveOnUI(_uiScheduler)
@@ -373,29 +377,27 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         LoadingState = LoadingState.Error;
     }
 
-    private void RefreshActiveCardTheme()
+    private void RefreshActiveCardTheme(string? savedThemeId = null)
     {
         if (_currentProfile is null)
             return;
 
-        var resolved = ResolveCardTheme(_currentProfile.Settings.SelectedCardThemeId);
+        var resolved = _runtime.GetCardThemeForProfile(_currentProfile);
         if (ReferenceEquals(resolved, CurrentCardTheme))
             return;
+
+        if (savedThemeId is null
+            ? string.Equals(resolved.Id, CurrentCardTheme?.Id, StringComparison.OrdinalIgnoreCase)
+            : !string.Equals(resolved.Id, savedThemeId, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         CurrentCardTheme = resolved;
         foreach (var modVm in Mods)
         {
             modVm.CardTheme = resolved;
         }
-    }
-
-    private CardTheme ResolveCardTheme(string? themeId)
-    {
-        var themes = _runtime.GetCardThemes();
-        if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var theme))
-            return theme;
-
-        return _runtime.LoadDefaultCardTheme();
     }
 
     private void NotifySelectedPresetDetailsChanged()

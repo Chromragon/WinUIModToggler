@@ -155,6 +155,9 @@ internal static class UserWorkspaceStorage
         }
     }
 
+    internal static void SaveGameProfileSettings(GameProfile profile) =>
+        SaveJsonAtomically(Path.Combine(profile.ProfileFolderPath, "GameProfile.json"), profile.Settings);
+
     internal static T LoadJson<T>(string path)
     {
         if (!File.Exists(path))
