@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
@@ -40,10 +41,12 @@ public sealed partial class ModCard : UserControl
     private ShapeVisual? _borderVisual;
     private readonly List<(FrameworkElement Element, CardElementDefinition Def)> _conditionalElements = [];
     private readonly List<(TextBlock TextBlock, CardLabelElement Def)> _boundLabels = [];
-    private readonly List<(ThemeShadow Shadow, UIElement Receiver)> _stackShadows = [];
+    private readonly List<(ThemeShadow Shadow, UIElement Receiver, Border Caster)> _stackShadows = [];
     private readonly List<(FrameworkElement Target, Border ShadowRect)> _stackShadowLinks = [];
     private bool _needsShadowBoundsSync;
     private bool _isLayoutHooked;
+    private bool? _isOutsideShadowViewport;
+    private Storyboard? _shadowFade;
     public bool IsPreviewMode { get; set; }
     private bool IsPreview => IsPreviewMode || (ViewModel?.IsPreviewSample ?? false);
 
@@ -162,6 +165,7 @@ public sealed partial class ModCard : UserControl
             _subscribedVm = null;
         }
 
+        _isOutsideShadowViewport = null;
         DisposeCompositionResources();
     }
 
@@ -206,6 +210,9 @@ public sealed partial class ModCard : UserControl
         if (args.Element is ModCard card)
         {
             card.RecycleGeneration++;
+            card.StopShadowFade();
+            card.ApplyShadowViewportVisibility();
+            card._isOutsideShadowViewport = null;
             card.RestoreTransitionZIndex();
             card._resetCollectionTransitionOnRebind = true;
         }
@@ -276,6 +283,8 @@ public sealed partial class ModCard : UserControl
 
     private void DisposeCompositionResources()
     {
+        StopShadowFade();
+
         if (_activeBorderElement != null)
         {
             try
@@ -503,7 +512,7 @@ public sealed partial class ModCard : UserControl
 
         for (int i = 0; i < _stackShadows.Count; i++)
         {
-            var (stackShadow, receiver) = _stackShadows[i];
+            var (stackShadow, receiver, _) = _stackShadows[i];
             if (!stackShadow.Receivers.Contains(receiver))
             {
                 stackShadow.Receivers.Add(receiver);
@@ -519,6 +528,77 @@ public sealed partial class ModCard : UserControl
         {
             ShadowCastGrid.Visibility = needsRootShadowCastGrid ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        ApplyShadowViewportVisibility();
+    }
+
+    internal void SetShadowsOutsideViewport(bool outside)
+    {
+        if (_isOutsideShadowViewport == outside)
+            return;
+
+        bool wasInViewport = _isOutsideShadowViewport == false;
+        _isOutsideShadowViewport = outside;
+        StopShadowFade();
+
+        if (outside && wasInViewport && IsLoaded && TryFadeOutShadows())
+            return;
+
+        ApplyShadowViewportVisibility();
+    }
+
+    private bool TryFadeOutShadows()
+    {
+        var storyboard = new Storyboard();
+        AddShadowFade(storyboard, ShadowRect);
+        foreach (var (_, _, caster) in _stackShadows)
+            AddShadowFade(storyboard, caster);
+
+        if (storyboard.Children.Count == 0)
+            return false;
+
+        _shadowFade = storyboard;
+        storyboard.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(_shadowFade, storyboard))
+                return;
+
+            ApplyShadowViewportVisibility();
+            StopShadowFade();
+        };
+        storyboard.Begin();
+        return true;
+    }
+
+    private static void AddShadowFade(Storyboard storyboard, Border caster)
+    {
+        if (caster.Shadow is null || caster.Visibility != Visibility.Visible)
+            return;
+
+        var fade = new DoubleAnimation
+        {
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(100)
+        };
+        Storyboard.SetTarget(fade, caster);
+        Storyboard.SetTargetProperty(fade, nameof(Opacity));
+        storyboard.Children.Add(fade);
+    }
+
+    private void StopShadowFade()
+    {
+        var storyboard = _shadowFade;
+        _shadowFade = null;
+        storyboard?.Stop();
+    }
+
+    private void ApplyShadowViewportVisibility()
+    {
+        // Keep the casters and receivers laid out while their shadows are hidden.
+        bool show = _isOutsideShadowViewport != true;
+        ShadowRect.Shadow = show && _currentStyle?.Root.ShadowEnabled == true ? shadow : null;
+        foreach (var (stackShadow, _, caster) in _stackShadows)
+            caster.Shadow = show ? stackShadow : null;
     }
 
     private static Vector3 ParseShadowTranslation(string? translationStr, Vector3 fallback)
@@ -756,9 +836,7 @@ public sealed partial class ModCard : UserControl
 
                 var stackShadow = new ThemeShadow();
                 stackShadow.Receivers.Add(ShadowCastGrid);
-                shadowRect.Shadow = stackShadow;
-
-                _stackShadows.Add((stackShadow, ShadowCastGrid));
+                _stackShadows.Add((stackShadow, ShadowCastGrid, shadowRect));
                 _stackShadowLinks.Add((containerBorder, shadowRect));
                 StackShadowHost.Children.Add(shadowRect);
 
@@ -780,8 +858,7 @@ public sealed partial class ModCard : UserControl
                 var localReceiver = new Grid { IsHitTestVisible = false };
                 var stackShadow = new ThemeShadow();
                 stackShadow.Receivers.Add(localReceiver);
-                shadowRect.Shadow = stackShadow;
-                _stackShadows.Add((stackShadow, localReceiver));
+                _stackShadows.Add((stackShadow, localReceiver, shadowRect));
 
                 var wrapperGrid = new Grid();
                 wrapperGrid.Children.Add(localReceiver);

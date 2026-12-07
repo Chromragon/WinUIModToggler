@@ -41,6 +41,7 @@ public sealed partial class PresetsPage : Page
     private readonly ModalService _modalService;
     private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
+    private readonly ModGridShadowVisibility _shadowVisibility;
     private readonly ModGridContentTransition _contentTransition;
     private PresetListItemViewModel? _pendingPreset;
 
@@ -58,8 +59,13 @@ public sealed partial class PresetsPage : Page
         _contentTransition = new ModGridContentTransition(
             ModsScrollView, _cardExits, transitionProvider,
             () => ViewModel.HasMods || ViewModel.HasMissingMods || ViewModel.ShowEmptyModsMessage || ViewModel.HasNoPresets);
+        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
-        ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
+        ModsRepeater.EffectiveViewportChanged += (_, args) =>
+        {
+            transitionProvider.Viewport = args.EffectiveViewport;
+            _shadowVisibility.UpdateViewport(args.EffectiveViewport);
+        };
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -275,6 +281,7 @@ public sealed partial class PresetsPage : Page
     private void ApplyCardThemeToLayout(CardTheme style)
     {
         var root = style.Root;
+        _shadowVisibility.UpdateTheme(root);
         var margin = root.GridMargin ?? new CardSpacingThickness(16);
         double leftMargin = Math.Max(0, margin.Left);
         double topMargin = Math.Max(0, margin.Top);

@@ -38,6 +38,7 @@ public sealed partial class SelectionPage : Page
     private CompositeDisposable? _disposables;
     private readonly ModGridScrollNavigation _scrollNavigation;
     private readonly ModCardExitOverlay _cardExits;
+    private readonly ModGridShadowVisibility _shadowVisibility;
     private readonly ModGridNarrowingTransition _narrowingTransition;
     private readonly ModGridContentTransition _contentTransition;
 
@@ -60,8 +61,13 @@ public sealed partial class SelectionPage : Page
             // The grid also shows the empty selection message.
             hasVisibleContent: () => true,
             prepareSwap: _narrowingTransition.Cancel);
+        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
-        ModsRepeater.EffectiveViewportChanged += (_, args) => transitionProvider.Viewport = args.EffectiveViewport;
+        ModsRepeater.EffectiveViewportChanged += (_, args) =>
+        {
+            transitionProvider.Viewport = args.EffectiveViewport;
+            _shadowVisibility.UpdateViewport(args.EffectiveViewport);
+        };
         ModsRepeater.ElementClearing += ModCard.OnRepeaterElementClearing;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -194,6 +200,7 @@ public sealed partial class SelectionPage : Page
     private void ApplyCardThemeToLayout(CardTheme style)
     {
         var root = style.Root;
+        _shadowVisibility.UpdateTheme(root);
         var margin = root.GridMargin ?? new CardSpacingThickness(16);
         double leftMargin = Math.Max(0, margin.Left);
         double topMargin = Math.Max(0, margin.Top);
