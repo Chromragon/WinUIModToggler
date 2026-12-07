@@ -1,10 +1,24 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.ObjectModel;
 using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 
 public sealed partial class FillSectionViewModel : ObservableObject
 {
+    private sealed record ThemeBrushOption(CardThemeBrushKey Key, string Label);
+
+    private static readonly ThemeBrushOption[] StandardThemeBrushes =
+    [
+        new(CardThemeBrushKey.CardBackgroundDefault, "Card background"),
+        new(CardThemeBrushKey.LayerFillDefault, "Layer fill"),
+        new(CardThemeBrushKey.CardStrokeDefault, "Card border"),
+        new(CardThemeBrushKey.TextPrimary, "Primary text"),
+        new(CardThemeBrushKey.TextSecondary, "Secondary text"),
+        new(CardThemeBrushKey.AccentFillDefault, "Accent")
+    ];
+
+    private readonly ThemeBrushOption[] _themeBrushOptions;
     private readonly CardBrushDefinition _brush;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
@@ -37,8 +51,10 @@ public sealed partial class FillSectionViewModel : ObservableObject
     [ObservableProperty]
     public partial string GradientEndColorHex { get; set; } = "#182337";
 
+    public ObservableCollection<string> ThemeBrushLabels { get; }
+
     [ObservableProperty]
-    public partial int ThemeKeyIndex { get; set; }
+    public partial int SelectedThemeBrushIndex { get; set; }
 
     [ObservableProperty]
     public partial string PatternBackgroundColorHex { get; set; } = "#1B1B1B";
@@ -62,9 +78,16 @@ public sealed partial class FillSectionViewModel : ObservableObject
         Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
-        BrushTypeIndex = (int)brush.Type;
+        BrushTypeIndex = brush.Type == CardBrushType.ThemeResource && brush.ThemeKey == CardThemeBrushKey.None
+            ? (int)CardBrushType.None
+            : (int)brush.Type;
         SolidColorHex = string.IsNullOrWhiteSpace(brush.SolidColorHex) ? "#FFFFFF" : brush.SolidColorHex;
-        ThemeKeyIndex = (int)brush.ThemeKey;
+        var legacyThemeBrush = GetLegacyThemeBrush(brush.ThemeKey);
+        _themeBrushOptions = legacyThemeBrush is null
+            ? StandardThemeBrushes
+            : [.. StandardThemeBrushes, legacyThemeBrush];
+        ThemeBrushLabels = new(_themeBrushOptions.Select(option => option.Label));
+        SelectedThemeBrushIndex = FindThemeBrushIndex(brush.ThemeKey);
         PatternBackgroundColorHex = string.IsNullOrWhiteSpace(brush.PatternBackgroundColorHex) ? "#1B1B1B" : brush.PatternBackgroundColorHex;
         PatternStripeColorHex = string.IsNullOrWhiteSpace(brush.PatternStripeColorHex) ? "#222222" : brush.PatternStripeColorHex;
         PatternStripeSpacing = brush.PatternStripeSpacing > 0 ? brush.PatternStripeSpacing : 7.0;
@@ -118,11 +141,8 @@ public sealed partial class FillSectionViewModel : ObservableObject
                 break;
 
             case CardBrushType.ThemeResource:
-                if (ThemeKeyIndex == (int)CardThemeBrushKey.None)
-                {
-                    ThemeKeyIndex = (int)CardThemeBrushKey.CardBackgroundDefault;
-                }
-                _brush.ThemeKey = (CardThemeBrushKey)ThemeKeyIndex;
+                SelectedThemeBrushIndex = FindThemeBrushIndex(_brush.ThemeKey);
+                _brush.ThemeKey = _themeBrushOptions[SelectedThemeBrushIndex].Key;
                 break;
 
             case CardBrushType.DiagonalStripes:
@@ -176,14 +196,30 @@ public sealed partial class FillSectionViewModel : ObservableObject
         _onChanged();
     }
 
-    partial void OnThemeKeyIndexChanged(int value)
+    partial void OnSelectedThemeBrushIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > 10)
+        if (_suppressUpdates || value < 0 || value >= _themeBrushOptions.Length)
             return;
 
-        _brush.ThemeKey = (CardThemeBrushKey)value;
+        var key = _themeBrushOptions[value].Key;
+        if (key == _brush.ThemeKey)
+            return;
+
+        _brush.ThemeKey = key;
         _onChanged();
     }
+
+    private int FindThemeBrushIndex(CardThemeBrushKey key) =>
+        Math.Max(0, Array.FindIndex(_themeBrushOptions, option => option.Key == key));
+
+    private static ThemeBrushOption? GetLegacyThemeBrush(CardThemeBrushKey key) => key switch
+    {
+        CardThemeBrushKey.CardBackgroundSecondary => new(key, "Card background (secondary)"),
+        CardThemeBrushKey.DividerStrokeDefault => new(key, "Divider stroke"),
+        CardThemeBrushKey.TextDisabled => new(key, "Disabled text"),
+        CardThemeBrushKey.SolidBackgroundBase => new(key, "Solid background base"),
+        _ => null
+    };
 
     partial void OnPatternBackgroundColorHexChanged(string value)
     {

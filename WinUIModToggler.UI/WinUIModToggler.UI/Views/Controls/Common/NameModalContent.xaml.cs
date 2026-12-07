@@ -4,19 +4,21 @@ using Microsoft.UI.Xaml.Input;
 using System;
 using Windows.System;
 
-namespace WinUIModToggler.UI.Views.Controls.ModBrowsing;
+namespace WinUIModToggler.UI.Views.Controls.Common;
 
-public sealed partial class PresetNameModalContent : UserControl
+public sealed partial class NameModalContent : UserControl
 {
     private readonly Action<string> _onConfirm;
     private readonly Action _closeModal;
 
-    public PresetNameModalContent(
+    public NameModalContent(
         string title,
         string confirmText,
         string initialValue,
         Action<string> onConfirm,
-        Action closeModal)
+        Action closeModal,
+        string fieldLabel,
+        string placeholder = "")
     {
         _onConfirm = onConfirm ?? throw new ArgumentNullException(nameof(onConfirm));
         _closeModal = closeModal ?? throw new ArgumentNullException(nameof(closeModal));
@@ -25,6 +27,8 @@ public sealed partial class PresetNameModalContent : UserControl
 
         TitleTextBlock.Text = title;
         ConfirmButton.Content = confirmText;
+        NameTextBox.Header = fieldLabel;
+        NameTextBox.PlaceholderText = placeholder;
         NameTextBox.Text = initialValue ?? string.Empty;
         UpdateConfirmEnabled();
         if (!ConfirmButton.IsEnabled)

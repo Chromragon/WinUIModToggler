@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="WinUIModToggler.UI.Views.Controls.ModBrowsing.PresetNameModalContent"
+    x:Class="WinUIModToggler.UI.Views.Controls.Common.NameModalContent"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -44,9 +44,7 @@
 
                 <TextBox
                     x:Name="NameTextBox"
-                    Header="Preset name"
                     KeyDown="NameTextBox_KeyDown"
-                    PlaceholderText="e.g. Cozy Pack"
                     TextChanged="NameTextBox_TextChanged" />
             </StackPanel>
         </Border>

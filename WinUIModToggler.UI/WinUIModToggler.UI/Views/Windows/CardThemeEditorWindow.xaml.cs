@@ -11,7 +11,9 @@ using WinRT.Interop;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Behaviors;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
+using WinUIModToggler.UI.Views.Controls.Common;
 using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UI.Views.Pages.Main.CardThemeVisualEditor;
 using WinUIModToggler.ViewModels.CardThemeEditor;
@@ -25,6 +27,7 @@ public sealed partial class CardThemeEditorWindow : Window
     public string ThemeId { get; }
     public CardThemeEditorViewModel ViewModel { get; }
 
+    private readonly ModalService _modalService = new();
     private CardElementDefinition? _currentEditingElement;
     private ModCardViewModel? _previewViewModel;
     private bool _allowClose;
@@ -37,6 +40,7 @@ public sealed partial class CardThemeEditorWindow : Window
         ThemeId = ViewModel.CurrentStyle.Id;
 
         InitializeComponent();
+        _modalService.AttachHost(EditorModalHost, EditorBody);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(EditorTitleBar);
@@ -93,6 +97,7 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs e)
     {
+        _modalService.DetachHost();
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.StyleChanged -= OnStyleChanged;
         RootGrid.Loaded -= RootGrid_Loaded;
@@ -128,6 +133,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 SecondaryButtonText = "Discard",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
+                RequestedTheme = RootGrid.ActualTheme,
                 XamlRoot = RootGrid.XamlRoot
             };
 
@@ -151,6 +157,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 Title = "Error Saving Theme",
                 Content = ex.Message,
                 CloseButtonText = "OK",
+                RequestedTheme = RootGrid.ActualTheme,
                 XamlRoot = RootGrid.XamlRoot
             };
             await errorDialog.ShowAsync();
@@ -329,6 +336,27 @@ public sealed partial class CardThemeEditorWindow : Window
         menu.ShowAt(fe, e.GetPosition(fe));
     }
 
+    private void ShowRenameLayerModal(CardLayerTreeItemViewModel layer)
+    {
+        var element = layer.Model;
+        _ = _modalService.ShowAsync(new NameModalContent(
+            title: "Rename Layer",
+            confirmText: "Rename",
+            initialValue: element.DisplayName,
+            fieldLabel: "Layer name",
+            onConfirm: name =>
+            {
+                if (element.DisplayName == name)
+                    return;
+
+                element.DisplayName = name;
+                ViewModel.NotifyElementModified();
+                if (ReferenceEquals(_currentEditingElement, element))
+                    NavigateToPropertiesPage(element, force: true);
+            },
+            closeModal: _modalService.Close));
+    }
+
     private MenuFlyout BuildTreeItemContextMenu(CardLayerTreeItemViewModel targetItem)
     {
         var menu = new MenuFlyout();
@@ -475,6 +503,14 @@ public sealed partial class CardThemeEditorWindow : Window
 
             menu.Items.Add(new MenuFlyoutSeparator());
 
+            var renameItem = new MenuFlyoutItem
+            {
+                Text = "Rename…",
+                Icon = new FontIcon { Glyph = "\uE8AC" }
+            };
+            renameItem.Click += (_, _) => ShowRenameLayerModal(targetItem);
+            menu.Items.Add(renameItem);
+
             var duplicateItem = new MenuFlyoutItem
             {
                 Text = "Duplicate",
@@ -541,6 +577,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 Title = "Error Saving Theme",
                 Content = ex.Message,
                 CloseButtonText = "OK",
+                RequestedTheme = RootGrid.ActualTheme,
                 XamlRoot = RootGrid.XamlRoot
             };
             await dialog.ShowAsync();

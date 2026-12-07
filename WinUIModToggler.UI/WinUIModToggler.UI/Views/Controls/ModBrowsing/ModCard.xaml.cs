@@ -1434,7 +1434,11 @@ public sealed partial class ModCard : UserControl
         {
             foreach (var link in runtime.FindLinks(card.FolderPath))
             {
-                var item = new MenuFlyoutItem { Text = link.DisplayName };
+                var item = new MenuFlyoutItem
+                {
+                    Text = link.DisplayName,
+                    Icon = new FontIcon { Glyph = "\uE71B" }
+                };
                 item.Click += async (_, _) => await OpenLinkAsync(link.Url);
                 menu.Items.Add(item);
             }
@@ -1598,10 +1602,12 @@ public sealed partial class ModCard : UserControl
         {
             var modalService = App.Services.GetRequiredService<ModalService>();
             _ = modalService.ShowAsync(
-                new PresetNameModalContent(
+                new NameModalContent(
                     title: "New Preset",
                     confirmText: "Create",
                     initialValue: string.Empty,
+                    fieldLabel: "Preset name",
+                    placeholder: "e.g. Cozy Pack",
                     onConfirm: name => vm.CreatePresetWithMod(name),
                     closeModal: () => modalService.Close()));
         };

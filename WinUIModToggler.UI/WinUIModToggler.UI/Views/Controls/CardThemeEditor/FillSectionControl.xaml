@@ -89,19 +89,8 @@
                     <ComboBox
                         Header="Theme Brush"
                         HorizontalAlignment="Stretch"
-                        SelectedIndex="{x:Bind ViewModel.ThemeKeyIndex, Mode=TwoWay}">
-                        <ComboBoxItem Content="None" />
-                        <ComboBoxItem Content="Card Background (Default)" />
-                        <ComboBoxItem Content="Card Background (Secondary)" />
-                        <ComboBoxItem Content="Layer Fill (Default)" />
-                        <ComboBoxItem Content="Card Stroke (Default)" />
-                        <ComboBoxItem Content="Divider Stroke (Default)" />
-                        <ComboBoxItem Content="Text Primary" />
-                        <ComboBoxItem Content="Text Secondary" />
-                        <ComboBoxItem Content="Text Disabled" />
-                        <ComboBoxItem Content="Accent Fill" />
-                        <ComboBoxItem Content="Solid Background Base" />
-                    </ComboBox>
+                        ItemsSource="{x:Bind ViewModel.ThemeBrushLabels, Mode=OneWay}"
+                        SelectedIndex="{x:Bind ViewModel.SelectedThemeBrushIndex, Mode=TwoWay}" />
                 </toolkitControls:Case>
 
                 <toolkitControls:Case Value="DiagonalStripes">

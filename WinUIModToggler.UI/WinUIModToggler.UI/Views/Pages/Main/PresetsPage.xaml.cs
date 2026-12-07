@@ -220,10 +220,12 @@ public sealed partial class PresetsPage : Page
     private void NewPresetButton_Click(object sender, RoutedEventArgs e)
     {
         _ = _modalService.ShowAsync(
-            new PresetNameModalContent(
+            new NameModalContent(
                 title: "Create Preset",
                 confirmText: "Create",
                 initialValue: string.Empty,
+                fieldLabel: "Preset name",
+                placeholder: "e.g. Cozy Pack",
                 onConfirm: name => ViewModel.CreatePreset(name),
                 closeModal: () => _modalService.Close()));
     }
@@ -234,10 +236,12 @@ public sealed partial class PresetsPage : Page
             return;
 
         _ = _modalService.ShowAsync(
-            new PresetNameModalContent(
+            new NameModalContent(
                 title: "Rename Preset",
                 confirmText: "Save",
                 initialValue: preset.Name,
+                fieldLabel: "Preset name",
+                placeholder: "e.g. Cozy Pack",
                 onConfirm: name => ViewModel.RenamePreset(preset.Id, name),
                 closeModal: () => _modalService.Close()));
     }
