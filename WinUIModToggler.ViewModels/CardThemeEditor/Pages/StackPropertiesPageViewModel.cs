@@ -9,7 +9,8 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
     public CardStackElement Element { get; }
     public LayerIdentitySectionViewModel IdentitySection { get; }
     public VisibilitySectionViewModel VisibilitySection { get; }
-    public AutoLayoutSectionViewModel AutoLayoutSection { get; }
+    public AutoLayoutSectionViewModel? AutoLayoutSection { get; }
+    public bool HasAutoLayout => AutoLayoutSection is not null;
     public PaddingSectionViewModel PaddingSection { get; }
     public AlignmentSectionViewModel ContentAlignmentSection { get; }
     public SizeSectionViewModel SizeSection { get; }
@@ -25,7 +26,8 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
 
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
         VisibilitySection = new VisibilitySectionViewModel(element, onChanged, title: "Visibility");
-        AutoLayoutSection = new AutoLayoutSectionViewModel(element, onChanged, title: "Auto Layout");
+        if (element.Orientation != CardStackOrientation.Frame)
+            AutoLayoutSection = new AutoLayoutSectionViewModel(element, onChanged, title: "Auto Layout");
         PaddingSection = new PaddingSectionViewModel(element.Padding, onChanged, title: "Padding");
         ContentAlignmentSection = AlignmentSectionViewModel.ForStackContent(element, onChanged, title: "Content Alignment");
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");

@@ -35,14 +35,12 @@
                     SelectedIndex="{x:Bind ViewModel.OrientationIndex, Mode=TwoWay}">
                     <ComboBoxItem Content="Vertical" />
                     <ComboBoxItem Content="Horizontal" />
-                    <ComboBoxItem Content="Frame" />
                 </ComboBox>
 
                 <NumberBox
                     Grid.Column="1"
                     Header="Gap / Spacing"
                     Value="{x:Bind ViewModel.Spacing, Mode=TwoWay}"
-                    IsEnabled="{x:Bind ViewModel.IsSpacingEnabled, Mode=OneWay}"
                     Minimum="0"
                     Maximum="200"
                     SmallChange="1"

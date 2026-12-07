@@ -12,10 +12,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
     public string Title { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSpacingEnabled))]
     public partial int OrientationIndex { get; set; }
-
-    public bool IsSpacingEnabled => OrientationIndex != (int)CardStackOrientation.Frame;
 
     [ObservableProperty]
     public partial double Spacing { get; set; }
@@ -41,7 +38,7 @@ public sealed partial class AutoLayoutSectionViewModel : ObservableObject
 
     partial void OnOrientationIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > 2)
+        if (_suppressUpdates || value < (int)CardStackOrientation.Vertical || value > (int)CardStackOrientation.Horizontal)
             return;
 
         _stackModel.Orientation = (CardStackOrientation)value;
