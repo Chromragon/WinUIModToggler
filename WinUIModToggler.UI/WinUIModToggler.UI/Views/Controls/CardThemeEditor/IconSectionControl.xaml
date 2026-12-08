@@ -2,6 +2,7 @@
     x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.IconSectionControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -33,14 +34,12 @@
                     Header="Glyph"
                     Text="{x:Bind ViewModel.Glyph, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Column="1"
                     Header="Icon Size"
                     Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}"
                     Minimum="4"
-                    Maximum="200"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="200" />
             </Grid>
         </StackPanel>
     </StackPanel>

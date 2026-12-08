@@ -28,6 +28,7 @@
                 SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
                 <ComboBoxItem Content="Always Show" />
                 <ComboBoxItem Content="No Card Preview" />
+                <ComboBoxItem Content="No Fully Visible Card Preview" />
                 <ComboBoxItem Content="Has Card Preview" />
                 <ComboBoxItem Content="Has Target" />
                 <ComboBoxItem Content="No Target" />

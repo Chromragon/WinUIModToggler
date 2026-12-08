@@ -2,6 +2,7 @@
     x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.AutoLayoutSectionControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -37,14 +38,12 @@
                     <ComboBoxItem Content="Horizontal" />
                 </ComboBox>
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Column="1"
                     Header="Gap / Spacing"
                     Value="{x:Bind ViewModel.Spacing, Mode=TwoWay}"
                     Minimum="0"
-                    Maximum="200"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="200" />
             </Grid>
 
             <CheckBox

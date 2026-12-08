@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
+using CommunityToolkit.WinUI.Media;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
@@ -362,8 +364,11 @@ public sealed partial class ModCard : UserControl
         CardContainer.Opacity = Math.Clamp(root.Opacity, 0.0, 1.0);
         CardContainer.CornerRadius = outerRadius;
         InnerClippingBorder.CornerRadius = innerRadius;
-        ApplyRoundedClip(CardContainer, (float)outerRadius.TopLeft, cardWidth, cardHeight);
-        ApplyRoundedClip(InnerClippingBorder, (float)innerRadius.TopLeft, cardWidth - (root.BorderThickness * 2), cardHeight - (root.BorderThickness * 2));
+        ApplyRoundedClip(CardContainer, cardWidth, cardHeight);
+        ApplyRoundedClip(
+            InnerClippingBorder,
+            cardWidth - root.BorderThickness * 2,
+            cardHeight - root.BorderThickness * 2);
 
         ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
         ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
@@ -371,7 +376,7 @@ public sealed partial class ModCard : UserControl
         OverlayRootGrid.Width = cardWidth;
         OverlayRootGrid.Height = cardHeight;
 
-        bool rootHasOpaqueBackground = root.Background.Type != CardBrushType.None;
+        bool rootHasOpaqueBackground = root.Background.Type is not (CardBrushType.None or CardBrushType.BackdropBlur);
         foreach (var child in root.Children)
         {
             var builtElement = BuildElement(child, style, rootHasOpaqueBackground);
@@ -618,36 +623,6 @@ public sealed partial class ModCard : UserControl
         return fallback;
     }
 
-    private static bool ShouldRenderElement(CardElementDefinition elementDef, ModCardViewModel? vm)
-    {
-        if (!elementDef.IsVisible)
-            return false;
-
-        bool hasPreviewImages = vm != null && vm.HasPreviews;
-        bool hasTarget = vm != null ? vm.HasTarget : true;
-        bool hasAuthor = vm != null ? vm.HasAuthor : true;
-        bool hasVersion = vm != null ? vm.HasVersion : true;
-        bool isEnabled = vm?.IsEnabled ?? true;
-        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
-
-        return elementDef.VisibilityCondition switch
-        {
-            CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
-            CardVisibilityCondition.HasCardPreview => hasPreviewImages,
-            CardVisibilityCondition.HasTarget => hasTarget,
-            CardVisibilityCondition.NoTarget => !hasTarget,
-            CardVisibilityCondition.HasAuthor => hasAuthor,
-            CardVisibilityCondition.NoAuthor => !hasAuthor,
-            CardVisibilityCondition.HasVersion => hasVersion,
-            CardVisibilityCondition.NoVersion => !hasVersion,
-            CardVisibilityCondition.IsEnabled => isEnabled,
-            CardVisibilityCondition.IsDisabled => !isEnabled,
-            CardVisibilityCondition.InBrowsePage => isInBrowsePage,
-            CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
-            _ => true
-        };
-    }
-
     private FrameworkElement? BuildElement(CardElementDefinition elementDef, CardTheme style, bool hasOpaqueAncestor = false)
     {
         FrameworkElement? control = elementDef switch
@@ -685,6 +660,7 @@ public sealed partial class ModCard : UserControl
                 var flipView = new CustomFlipView();
                 flipView.SetViewportSize(flipWidth, flipHeight);
                 flipView.SelectedIndexChanged += OnPreviewIndexChanged;
+                flipView.PreviewPresentationChanged += OnPreviewPresentationChanged;
                 _flipView = flipView;
                 _flipViewDef = sys;
                 return flipView;
@@ -776,7 +752,8 @@ public sealed partial class ModCard : UserControl
 
     private FrameworkElement BuildStackElement(CardStackElement stackDef, CardTheme style, bool hasOpaqueAncestor)
     {
-        bool childHasOpaqueAncestor = hasOpaqueAncestor || stackDef.Background.Type != CardBrushType.None;
+        bool childHasOpaqueAncestor = hasOpaqueAncestor ||
+            stackDef.Background.Type is not (CardBrushType.None or CardBrushType.BackdropBlur);
         Panel panel = stackDef.Orientation == CardStackOrientation.Frame
             ? new Grid
             {
@@ -812,10 +789,8 @@ public sealed partial class ModCard : UserControl
             Child = panel
         };
 
-        if (stackDef.CornerRadius.TopLeft > 0)
-        {
-            ApplyRoundedClip(containerBorder, (float)stackDef.CornerRadius.TopLeft, stackDef.Width, stackDef.Height);
-        }
+        if (!containerBorder.CornerRadius.Equals(default(CornerRadius)))
+            ApplyRoundedClip(containerBorder, stackDef.Width, stackDef.Height);
 
         FrameworkElement stackElement = containerBorder;
 
@@ -958,7 +933,7 @@ public sealed partial class ModCard : UserControl
                 CornerRadius = ToCornerRadius(imageDef.CornerRadius),
                 Child = img
             };
-            ApplyRoundedClip(imgBorder, (float)imageDef.CornerRadius.TopLeft, imageDef.Width, imageDef.Height);
+            ApplyRoundedClip(imgBorder, imageDef.Width, imageDef.Height);
             return imgBorder;
         }
 
@@ -1070,7 +1045,9 @@ public sealed partial class ModCard : UserControl
 
     private void UpdateConditionalElementsAndLabels(ModCardViewModel? vm)
     {
-        bool hasPreviewImages = vm?.HasPreviews == true && !_keepPreviewPlaceholder;
+        bool hasPreviewImages = vm?.HasPreviews == true;
+        bool hasFullyVisiblePreview = hasPreviewImages && !_keepPreviewPlaceholder &&
+            _flipViewDef?.IsVisible == true && _flipView?.HasFullyVisiblePreview == true;
         bool hasTarget = vm?.HasTarget ?? true;
         bool hasAuthor = vm?.HasAuthor ?? true;
         bool hasVersion = vm?.HasVersion ?? true;
@@ -1090,7 +1067,8 @@ public sealed partial class ModCard : UserControl
             bool shouldShow = def.VisibilityCondition switch
             {
                 CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
-                CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+                CardVisibilityCondition.NoFullyVisibleCardPreview => !hasFullyVisiblePreview,
+                CardVisibilityCondition.HasCardPreview => hasPreviewImages && !_keepPreviewPlaceholder,
                 CardVisibilityCondition.HasTarget => hasTarget,
                 CardVisibilityCondition.NoTarget => !hasTarget,
                 CardVisibilityCondition.HasAuthor => hasAuthor,
@@ -1124,15 +1102,14 @@ public sealed partial class ModCard : UserControl
 
     private void OnPreviewIndexChanged(object? sender, EventArgs e)
     {
-        if (_keepPreviewPlaceholder && _raisedPreviewLayers is null && _previewOperationViewModel is null)
-        {
-            // The user navigated away from the preview the card was waiting for.
-            ResetPreviewPresentation();
-            UpdateBindingValues(ViewModel, refreshPreviewImages: false);
-            return;
-        }
-
+        OnPreviewPresentationChanged(sender, e);
         UpdatePreviewNavigationButtons();
+    }
+
+    private void OnPreviewPresentationChanged(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _flipView))
+            UpdateConditionalElementsAndLabels(ViewModel);
     }
 
     private void UpdatePreviewNavigationButtons()
@@ -1263,6 +1240,17 @@ public sealed partial class ModCard : UserControl
                 return new SolidColorBrush(Colors.Transparent);
             }
 
+            case CardBrushType.BackdropBlur:
+                if (brushDef.BlurAmount <= 0 || brushDef.Opacity <= 0)
+                    return new SolidColorBrush(Colors.Transparent);
+
+                return new BackdropBlurBrush
+                {
+                    Amount = brushDef.BlurAmount,
+                    FallbackColor = Colors.Transparent,
+                    Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
+                };
+
             case CardBrushType.DiagonalStripes:
             {
                 double spacing = Math.Clamp(brushDef.PatternStripeSpacing, 2.0, 100.0);
@@ -1341,48 +1329,81 @@ public sealed partial class ModCard : UserControl
         }
     }
 
-    private static void ApplyRoundedClip(UIElement element, float cornerRadius, double? width = null, double? height = null)
+    private static void ApplyRoundedClip(Border border, double? width, double? height)
+    {
+        border.SizeChanged -= OnRoundedClipSizeChanged;
+        if (border.CornerRadius.Equals(default(CornerRadius)) || (width is > 0 && height is > 0))
+        {
+            UpdateRoundedClip(border, width ?? 0, height ?? 0);
+            return;
+        }
+
+        border.SizeChanged += OnRoundedClipSizeChanged;
+        UpdateRoundedClip(border, border.ActualWidth, border.ActualHeight);
+    }
+
+    private static void OnRoundedClipSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateRoundedClip((Border)sender, e.NewSize.Width, e.NewSize.Height);
+
+    private static void UpdateRoundedClip(Border border, double width, double height)
     {
         try
         {
-            var visual = ElementCompositionPreview.GetElementVisual(element);
-            if (cornerRadius <= 0)
+            var visual = ElementCompositionPreview.GetElementVisual(border);
+            var radii = border.CornerRadius;
+            visual.Clip = null;
+            if (width <= 0 || height <= 0 || radii.Equals(default(CornerRadius)))
+                return;
+
+            var compositor = visual.Compositor;
+            if (radii.TopLeft == radii.TopRight && radii.TopLeft == radii.BottomRight && radii.TopLeft == radii.BottomLeft)
             {
-                visual.Clip = null;
+                var rectangle = compositor.CreateRoundedRectangleGeometry();
+                rectangle.Size = new Vector2((float)width, (float)height);
+                rectangle.CornerRadius = new Vector2((float)radii.TopLeft);
+                visual.Clip = compositor.CreateGeometricClip(rectangle);
                 return;
             }
 
-            var compositor = visual.Compositor;
-
-            var geometry = compositor.CreateRoundedRectangleGeometry();
-            geometry.CornerRadius = new Vector2(cornerRadius, cornerRadius);
-
-            if (width.HasValue && height.HasValue && width.Value > 0 && height.Value > 0)
-            {
-                geometry.Size = new Vector2((float)width.Value, (float)height.Value);
-                visual.Clip = compositor.CreateGeometricClip(geometry);
-            }
-            else if (element is FrameworkElement fe)
-            {
-                fe.SizeChanged += (s, e) =>
-                {
-                    if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
-                    {
-                        geometry.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
-                        visual.Clip = compositor.CreateGeometricClip(geometry);
-                    }
-                };
-                if (fe.ActualWidth > 0 && fe.ActualHeight > 0)
-                {
-                    geometry.Size = new Vector2((float)fe.ActualWidth, (float)fe.ActualHeight);
-                    visual.Clip = compositor.CreateGeometricClip(geometry);
-                }
-            }
+            var outline = CreateRoundedOutline(radii, (float)width, (float)height);
+            var geometry = compositor.CreatePathGeometry(new CompositionPath(outline));
+            visual.Clip = compositor.CreateGeometricClip(geometry);
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore composition initialization issues when detached
+            System.Diagnostics.Debug.WriteLine($"Couldn't apply the rounded card clip: {ex.Message}");
         }
+    }
+
+    private static CanvasGeometry CreateRoundedOutline(CornerRadius radii, float width, float height)
+    {
+        // Scale oversized radii together so adjacent corners fit within every edge.
+        double horizontalRadius = Math.Max(radii.TopLeft + radii.TopRight, radii.BottomLeft + radii.BottomRight);
+        double verticalRadius = Math.Max(radii.TopLeft + radii.BottomLeft, radii.TopRight + radii.BottomRight);
+        double scale = Math.Min(1, Math.Min(width / horizontalRadius, height / verticalRadius));
+        float topLeft = (float)(radii.TopLeft * scale);
+        float topRight = (float)(radii.TopRight * scale);
+        float bottomRight = (float)(radii.BottomRight * scale);
+        float bottomLeft = (float)(radii.BottomLeft * scale);
+
+        using var path = new CanvasPathBuilder(null);
+        path.BeginFigure(topLeft, 0);
+        path.AddLine(width - topRight, 0);
+        AddCorner(path, new Vector2(width, topRight), topRight);
+        path.AddLine(width, height - bottomRight);
+        AddCorner(path, new Vector2(width - bottomRight, height), bottomRight);
+        path.AddLine(bottomLeft, height);
+        AddCorner(path, new Vector2(0, height - bottomLeft), bottomLeft);
+        path.AddLine(0, topLeft);
+        AddCorner(path, new Vector2(topLeft, 0), topLeft);
+        path.EndFigure(CanvasFigureLoop.Closed);
+        return CanvasGeometry.CreatePath(path);
+    }
+
+    private static void AddCorner(CanvasPathBuilder path, Vector2 endPoint, float radius)
+    {
+        if (radius > 0)
+            path.AddArc(endPoint, radius, radius, 0, CanvasSweepDirection.Clockwise, CanvasArcSize.Small);
     }
 
     private static Thickness ToThickness(CardSpacingThickness t) => new(t.Left, t.Top, t.Right, t.Bottom);
@@ -1819,19 +1840,22 @@ public sealed partial class ModCard : UserControl
         }
 
         int version = _previewPresentationVersion;
+        _keepPreviewPlaceholder = true;
+        UpdateBindingValues(ViewModel, refreshPreviewImages: false);
         bool isReady = await flipView.PreloadPreviewAsync(imagePaths[0]);
-        if (version != _previewPresentationVersion || flipView.HasImages)
+        if (version != _previewPresentationVersion)
             return;
 
-        flipView.SetImages(imagePaths);
-        _keepPreviewPlaceholder = !isReady;
+        if (!flipView.HasImages)
+            flipView.SetImages(imagePaths);
         if (isReady && IsLoaded)
             await FadePreviewOverPlaceholderAsync(flipView, version);
+        else
+            CompletePreviewPresentation();
     }
 
     private async Task FadePreviewOverPlaceholderAsync(CustomFlipView flipView, int version)
     {
-        _keepPreviewPlaceholder = true;
         _raisedPreviewLayers = RaisePreviewAbovePlaceholders(flipView);
         try
         {
@@ -1871,7 +1895,7 @@ public sealed partial class ModCard : UserControl
                 int top = index;
                 foreach (var (element, def) in _conditionalElements)
                 {
-                    if (def.VisibilityCondition == CardVisibilityCondition.NoCardPreview &&
+                    if (def.VisibilityCondition == CardVisibilityCondition.NoFullyVisibleCardPreview &&
                         element.Visibility == Visibility.Visible)
                     {
                         top = Math.Max(top, FindGridLayerIndex(grid, element));

@@ -1,0 +1,39 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.NumericDragField"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor">
+
+    <StackPanel Spacing="8">
+        <TextBlock Text="{x:Bind Header, Mode=OneWay}" LineHeight="20" />
+        <Grid>
+            <!-- AcceptsReturn removes the clear button. The text handler keeps input on one line. -->
+            <TextBox
+                x:Name="ValueTextBox"
+                AutomationProperties.Name="{x:Bind Header, Mode=OneWay}"
+                MinWidth="0"
+                Padding="30,5,4,6"
+                InputScope="Number"
+                AcceptsReturn="True"
+                BeforeTextChanging="OnBeforeTextChanging"
+                GotFocus="OnValueGotFocus"
+                LostFocus="OnValueLostFocus"
+                PreviewKeyDown="OnValueKeyDown" />
+
+            <local:NumericDragHandle
+                x:Name="DragHandle"
+                Width="28"
+                HorizontalAlignment="Left"
+                Background="Transparent"
+                AutomationProperties.AccessibilityView="Raw"
+                ToolTipService.ToolTip="Drag left or right to adjust the value"
+                PointerPressed="OnHandlePointerPressed"
+                PointerMoved="OnHandlePointerMoved"
+                PointerReleased="OnHandlePointerFinished"
+                PointerCanceled="OnHandlePointerFinished"
+                PointerCaptureLost="OnHandlePointerFinished">
+                <FontIcon Glyph="&#xE9E9;" FontSize="13" IsHitTestVisible="False" />
+            </local:NumericDragHandle>
+        </Grid>
+    </StackPanel>
+</UserControl>

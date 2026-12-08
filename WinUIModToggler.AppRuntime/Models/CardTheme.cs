@@ -72,13 +72,14 @@ public enum CardBrushType
     SolidColor,
     LinearGradient,
     ThemeResource,
-    DiagonalStripes
+    DiagonalStripes,
+    BackdropBlur
 }
 
 public enum CardVisibilityCondition
 {
     AlwaysShow = 0,
-    NoCardPreview = 1,
+    NoFullyVisibleCardPreview = 1, // Preserve the saved value for the fade-aware condition.
     HasCardPreview = 2,
     HasTarget = 3,
     NoTarget = 4,
@@ -89,7 +90,8 @@ public enum CardVisibilityCondition
     IsEnabled = 9,
     IsDisabled = 10,
     InBrowsePage = 11,
-    NotInBrowsePage = 12
+    NotInBrowsePage = 12,
+    NoCardPreview = 13
 }
 
 public enum CardThemeBrushKey
@@ -246,6 +248,10 @@ public sealed class CardGradientStop
 
 public sealed class CardBrushDefinition
 {
+    public const double MaxBlurAmount = 250;
+    private const double DefaultBlurAmount = 5;
+    private double _blurAmount = DefaultBlurAmount;
+
     public CardBrushType Type { get; set; } = CardBrushType.None;
 
     private string _solidColorHex = "#FFFFFF";
@@ -278,6 +284,12 @@ public sealed class CardBrushDefinition
     }
 
     public double PatternStripeSpacing { get; set; } = 7.0;
+
+    public double BlurAmount
+    {
+        get => _blurAmount;
+        set => _blurAmount = double.IsFinite(value) ? Math.Clamp(value, 0, MaxBlurAmount) : DefaultBlurAmount;
+    }
 
     public static CardBrushDefinition CreateNone() => new() { Type = CardBrushType.None };
 
@@ -343,7 +355,8 @@ public sealed class CardBrushDefinition
         GradientStops = GradientStops.Select(s => s.Clone()).ToList(),
         PatternBackgroundColorHex = PatternBackgroundColorHex,
         PatternStripeColorHex = PatternStripeColorHex,
-        PatternStripeSpacing = PatternStripeSpacing
+        PatternStripeSpacing = PatternStripeSpacing,
+        BlurAmount = BlurAmount
     };
 }
 

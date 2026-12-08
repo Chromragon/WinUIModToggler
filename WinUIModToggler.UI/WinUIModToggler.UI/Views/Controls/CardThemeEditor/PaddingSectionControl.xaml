@@ -2,6 +2,7 @@
     x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.PaddingSectionControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -32,45 +33,37 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Row="0"
                     Grid.Column="0"
                     Header="Left"
                     Value="{x:Bind ViewModel.Left, Mode=TwoWay}"
                     Minimum="0"
-                    Maximum="400"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="400" />
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Row="0"
                     Grid.Column="1"
                     Header="Top"
                     Value="{x:Bind ViewModel.Top, Mode=TwoWay}"
                     Minimum="0"
-                    Maximum="400"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="400" />
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Row="1"
                     Grid.Column="0"
                     Header="Right"
                     Value="{x:Bind ViewModel.Right, Mode=TwoWay}"
                     Minimum="0"
-                    Maximum="400"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="400" />
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Row="1"
                     Grid.Column="1"
                     Header="Bottom"
                     Value="{x:Bind ViewModel.Bottom, Mode=TwoWay}"
                     Minimum="0"
-                    Maximum="400"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Compact" />
+                    Maximum="400" />
             </Grid>
         </StackPanel>
     </StackPanel>

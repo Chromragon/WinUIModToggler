@@ -16,6 +16,7 @@ namespace WinUIModToggler.UI.Views.Controls.Common;
 public sealed partial class CustomFlipView : UserControl
 {
     public event EventHandler? SelectedIndexChanged;
+    internal event EventHandler? PreviewPresentationChanged;
 
     private double _itemWidth = 250;
     private double _itemHeight = 400;
@@ -25,7 +26,15 @@ public sealed partial class CustomFlipView : UserControl
     public int Count => ItemsHost.Children.Count;
     public bool HasImages => ItemsHost.Children.Count > 0;
 
+    private Image? SelectedPreview => _selectedIndex >= 0 && _selectedIndex < Count
+        ? ItemsHost.Children[_selectedIndex] as Image
+        : null;
+
+    internal bool HasFullyVisiblePreview => SelectedPreview is { Source: BitmapImage { PixelWidth: > 0 } } image &&
+        !ReferenceEquals(image, _fadingPreview);
+
     private readonly List<string> _imagePaths = [];
+    private Image? _fadingPreview;
     private Storyboard? _transitionStoryboard;
     private TaskCompletionSource? _transitionCompletion;
     private readonly PreviewImageCacheService _imageCache = App.Services.GetRequiredService<PreviewImageCacheService>();
@@ -127,13 +136,14 @@ public sealed partial class CustomFlipView : UserControl
             return;
         }
 
+        bool shouldFade = !preview.FromDiskCache && IsLoaded &&
+            ReferenceEquals(SelectedPreview, firstImage) && _transitionStoryboard is null;
+        Task fade = shouldFade ? FadeInPreviewAsync(firstImage, TimeSpan.FromMilliseconds(100)) : Task.CompletedTask;
         firstImage.Source = preview.Image;
-        if (!preview.FromDiskCache &&
-            IsLoaded && _selectedIndex == 0 && ReferenceEquals(ItemsHost.Children[0], firstImage) &&
-            _transitionStoryboard is null)
-        {
-            await FadeInPreviewAsync(firstImage, TimeSpan.FromMilliseconds(100));
-        }
+        if (ReferenceEquals(SelectedPreview, firstImage))
+            PreviewPresentationChanged?.Invoke(this, EventArgs.Empty);
+
+        await fade;
     }
 
     public async Task<bool> PreloadPreviewAsync(string path) =>
@@ -265,6 +275,7 @@ public sealed partial class CustomFlipView : UserControl
         CancelTransition();
         var storyboard = new Storyboard { FillBehavior = FillBehavior.Stop };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fadingPreview = target as Image;
         _transitionStoryboard = storyboard;
         _transitionCompletion = completion;
 
@@ -275,6 +286,7 @@ public sealed partial class CustomFlipView : UserControl
 
             _transitionStoryboard = null;
             _transitionCompletion = null;
+            FinishPreviewFade();
             completion.TrySetResult();
         };
 
@@ -293,7 +305,16 @@ public sealed partial class CustomFlipView : UserControl
         _transitionStoryboard = null;
         _transitionCompletion = null;
         storyboard?.Stop();
+        FinishPreviewFade();
         completion?.TrySetResult();
+    }
+
+    private void FinishPreviewFade()
+    {
+        var preview = _fadingPreview;
+        _fadingPreview = null;
+        if (preview is not null && ReferenceEquals(SelectedPreview, preview))
+            PreviewPresentationChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task ReplaceImageAsync(
@@ -375,13 +396,21 @@ public sealed partial class CustomFlipView : UserControl
 
     private Image CreateImage(BitmapImage? image)
     {
-        return new Image
+        var preview = new Image
         {
             Width = _itemWidth,
             Height = _itemHeight,
-            Stretch = Stretch.UniformToFill,
-            Source = image
+            Stretch = Stretch.UniformToFill
         };
+        preview.ImageOpened += OnPreviewImageOpened;
+        preview.Source = image;
+        return preview;
+    }
+
+    private void OnPreviewImageOpened(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(SelectedPreview, sender))
+            PreviewPresentationChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private BitmapImage? GetCachedImage(string imagePath) => _imageCache.Get(imagePath, _itemWidth, _itemHeight);

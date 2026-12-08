@@ -162,11 +162,11 @@ internal static class CardThemeStorage
             Id = "sys-flipview"
         };
 
-        // ZZZ-inspired Placeholder (shown when No Card Preview)
+        // Keep the placeholder behind the preview through its fade.
         var placeholder = new CardStackElement(CardStackOrientation.Vertical, "Placeholder")
         {
             Id = "stack-placeholder",
-            VisibilityCondition = CardVisibilityCondition.NoCardPreview,
+            VisibilityCondition = CardVisibilityCondition.NoFullyVisibleCardPreview,
             HorizontalAlignment = CardHorizontalAlignment.Stretch,
             VerticalAlignment = CardVerticalAlignment.Stretch,
             ContentHorizontalAlignment = CardHorizontalAlignment.Center,

@@ -5,6 +5,24 @@ namespace WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 
 public sealed partial class VisibilitySectionViewModel : ObservableObject
 {
+    private static readonly CardVisibilityCondition[] Conditions =
+    [
+        CardVisibilityCondition.AlwaysShow,
+        CardVisibilityCondition.NoCardPreview,
+        CardVisibilityCondition.NoFullyVisibleCardPreview,
+        CardVisibilityCondition.HasCardPreview,
+        CardVisibilityCondition.HasTarget,
+        CardVisibilityCondition.NoTarget,
+        CardVisibilityCondition.HasAuthor,
+        CardVisibilityCondition.NoAuthor,
+        CardVisibilityCondition.HasVersion,
+        CardVisibilityCondition.NoVersion,
+        CardVisibilityCondition.IsEnabled,
+        CardVisibilityCondition.IsDisabled,
+        CardVisibilityCondition.InBrowsePage,
+        CardVisibilityCondition.NotInBrowsePage
+    ];
+
     private readonly CardElementDefinition _model;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
@@ -24,16 +42,16 @@ public sealed partial class VisibilitySectionViewModel : ObservableObject
         Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
-        ConditionIndex = (int)model.VisibilityCondition;
+        ConditionIndex = Array.IndexOf(Conditions, model.VisibilityCondition);
         _suppressUpdates = false;
     }
 
     partial void OnConditionIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > (int)CardVisibilityCondition.NotInBrowsePage)
+        if (_suppressUpdates || value < 0 || value >= Conditions.Length)
             return;
 
-        _model.VisibilityCondition = (CardVisibilityCondition)value;
+        _model.VisibilityCondition = Conditions[value];
         _onChanged();
     }
 }

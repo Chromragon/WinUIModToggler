@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:models="using:WinUIModToggler.AppRuntime.Models"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
     mc:Ignorable="d">
 
     <StackPanel Spacing="0">
@@ -40,17 +41,17 @@
                     <ComboBoxItem Content="Linear Gradient" />
                     <ComboBoxItem Content="Theme Resource" />
                     <ComboBoxItem Content="Diagonal Stripes" />
+                    <ComboBoxItem Content="Backdrop Blur" />
                 </ComboBox>
 
-                <NumberBox
+                <editorControls:NumericDragField
                     Grid.Column="1"
-                    Header="Opacity %"
-                    Visibility="{x:Bind ViewModel.HasBrush, Mode=OneWay}"
-                    Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}"
+                    Header="Opacity"
+                    Suffix="%"
                     Minimum="0"
                     Maximum="100"
-                    SmallChange="5"
-                    SpinButtonPlacementMode="Compact" />
+                    Visibility="{x:Bind ViewModel.HasBrush, Mode=OneWay}"
+                    Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}" />
             </Grid>
 
             <toolkitControls:SwitchPresenter
@@ -114,16 +115,21 @@
                                 PlaceholderText="#222222" />
                         </Grid>
 
-                        <NumberBox
+                        <editorControls:NumericDragField
                             Header="Stripe Spacing"
                             Value="{x:Bind ViewModel.PatternStripeSpacing, Mode=TwoWay}"
                             Minimum="2"
-                            Maximum="64"
-                            SmallChange="1"
-                            SpinButtonPlacementMode="Compact" />
+                            Maximum="64" />
                     </StackPanel>
                 </toolkitControls:Case>
 
+                <toolkitControls:Case Value="BackdropBlur">
+                    <editorControls:NumericDragField
+                        Header="Blur Amount"
+                        Value="{x:Bind ViewModel.BlurAmount, Mode=TwoWay}"
+                        Minimum="0"
+                        Maximum="{x:Bind ViewModel.MaxBlurAmount}" />
+                </toolkitControls:Case>
             </toolkitControls:SwitchPresenter>
         </StackPanel>
     </StackPanel>
