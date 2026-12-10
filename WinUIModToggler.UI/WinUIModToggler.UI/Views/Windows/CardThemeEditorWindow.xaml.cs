@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,6 +30,7 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private readonly ModalService _modalService = new();
     private readonly AppRuntimeContext _runtime;
+    private readonly DispatcherQueueTimer _previewRefreshTimer;
     private readonly WindowMaterialBackdrop _previewBackdrop = new();
     private ElementTheme _appTheme;
     private ElementTheme _editorMode;
@@ -45,6 +47,10 @@ public sealed partial class CardThemeEditorWindow : Window
         ThemeId = ViewModel.CurrentStyle.Id;
 
         InitializeComponent();
+        _previewRefreshTimer = DispatcherQueue.CreateTimer();
+        _previewRefreshTimer.Interval = TimeSpan.FromMilliseconds(50);
+        _previewRefreshTimer.IsRepeating = false;
+        _previewRefreshTimer.Tick += OnPreviewRefreshTick;
         _modalService.AttachHost(EditorModalHost, EditorSurface);
         InitializePreviewMenus();
         ApplyPreviewBackdrop(AppBackdrop.Mica);
@@ -105,6 +111,8 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs e)
     {
+        _previewRefreshTimer.Stop();
+        _previewRefreshTimer.Tick -= OnPreviewRefreshTick;
         _modalService.DetachHost();
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.StyleChanged -= OnStyleChanged;
@@ -167,8 +175,12 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnStyleChanged()
     {
-        RecreatePreviewCard();
+        // Keep property edits live while coalescing the more expensive preview rebuilds.
+        if (!_previewRefreshTimer.IsRunning)
+            _previewRefreshTimer.Start();
     }
+
+    private void OnPreviewRefreshTick(DispatcherQueueTimer sender, object args) => RecreatePreviewCard();
 
     internal void ApplyAppMode(ElementTheme theme)
     {

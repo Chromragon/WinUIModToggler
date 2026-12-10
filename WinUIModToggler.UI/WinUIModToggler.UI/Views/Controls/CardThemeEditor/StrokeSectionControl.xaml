@@ -88,10 +88,9 @@
                     Maximum="100" />
             </Grid>
 
-            <TextBox
-                Header="Stroke Color (Hex)"
-                Text="{x:Bind ViewModel.BorderColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                PlaceholderText="#525C75" />
+            <editorControls:HexColorField
+                Header="Stroke Color"
+                Hex="{x:Bind ViewModel.BorderColorHex, Mode=TwoWay}" />
         </StackPanel>
     </StackPanel>
 </UserControl>
