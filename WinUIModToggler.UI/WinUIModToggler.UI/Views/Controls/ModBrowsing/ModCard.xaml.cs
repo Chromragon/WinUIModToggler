@@ -643,7 +643,7 @@ public sealed partial class ModCard : UserControl
             ApplyCommonLayoutProperties(control, elementDef);
         }
 
-        if (elementDef.VisibilityCondition != CardVisibilityCondition.AlwaysShow || !elementDef.IsVisible)
+        if (elementDef.VisibilityConditions.Count != 0 || !elementDef.IsVisible)
         {
             _conditionalElements.Add((control, elementDef));
         }
@@ -1065,23 +1065,33 @@ public sealed partial class ModCard : UserControl
                 continue;
             }
 
-            bool shouldShow = def.VisibilityCondition switch
+            bool shouldShow = true;
+            foreach (var condition in def.VisibilityConditions)
             {
-                CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
-                CardVisibilityCondition.NoFullyVisibleCardPreview => !hasFullyVisiblePreview,
-                CardVisibilityCondition.HasCardPreview => hasPreviewImages && !_keepPreviewPlaceholder,
-                CardVisibilityCondition.HasTarget => hasTarget,
-                CardVisibilityCondition.NoTarget => !hasTarget,
-                CardVisibilityCondition.HasAuthor => hasAuthor,
-                CardVisibilityCondition.NoAuthor => !hasAuthor,
-                CardVisibilityCondition.HasVersion => hasVersion,
-                CardVisibilityCondition.NoVersion => !hasVersion,
-                CardVisibilityCondition.IsEnabled => isEnabled,
-                CardVisibilityCondition.IsDisabled => !isEnabled,
-                CardVisibilityCondition.InBrowsePage => isInBrowsePage,
-                CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
-                _ => true
-            };
+                bool matches = condition switch
+                {
+                    CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
+                    CardVisibilityCondition.NoFullyVisibleCardPreview => !hasFullyVisiblePreview,
+                    CardVisibilityCondition.HasCardPreview => hasPreviewImages && !_keepPreviewPlaceholder,
+                    CardVisibilityCondition.HasTarget => hasTarget,
+                    CardVisibilityCondition.NoTarget => !hasTarget,
+                    CardVisibilityCondition.HasAuthor => hasAuthor,
+                    CardVisibilityCondition.NoAuthor => !hasAuthor,
+                    CardVisibilityCondition.HasVersion => hasVersion,
+                    CardVisibilityCondition.NoVersion => !hasVersion,
+                    CardVisibilityCondition.IsEnabled => isEnabled,
+                    CardVisibilityCondition.IsDisabled => !isEnabled,
+                    CardVisibilityCondition.InBrowsePage => isInBrowsePage,
+                    CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
+                    _ => true
+                };
+
+                if (!matches)
+                {
+                    shouldShow = false;
+                    break;
+                }
+            }
 
             var targetVisibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
             if (element.Visibility != targetVisibility)
@@ -1912,7 +1922,7 @@ public sealed partial class ModCard : UserControl
                 int top = index;
                 foreach (var (element, def) in _conditionalElements)
                 {
-                    if (def.VisibilityCondition == CardVisibilityCondition.NoFullyVisibleCardPreview &&
+                    if (def.VisibilityConditions.Contains(CardVisibilityCondition.NoFullyVisibleCardPreview) &&
                         element.Visibility == Visibility.Visible)
                     {
                         top = Math.Max(top, FindGridLayerIndex(grid, element));

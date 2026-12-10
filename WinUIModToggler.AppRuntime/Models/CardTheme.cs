@@ -403,7 +403,25 @@ public abstract class CardElementDefinition
     public bool IsSystemElement { get; set; }
     public bool CanHaveChildren { get; set; }
     public bool IsVisible { get; set; } = true;
-    public CardVisibilityCondition VisibilityCondition { get; set; } = CardVisibilityCondition.AlwaysShow;
+    private List<CardVisibilityCondition>? _visibilityConditions;
+    private CardVisibilityCondition _legacyVisibilityCondition;
+
+    public List<CardVisibilityCondition> VisibilityConditions
+    {
+        get => _visibilityConditions ??= _legacyVisibilityCondition == CardVisibilityCondition.AlwaysShow
+            ? []
+            : [_legacyVisibilityCondition];
+        set => _visibilityConditions = value;
+    }
+
+    [JsonPropertyName("visibilityCondition")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public CardVisibilityCondition LegacyVisibilityCondition
+    {
+        get => CardVisibilityCondition.AlwaysShow;
+        set => _legacyVisibilityCondition = value;
+    }
+
     public double? Width { get; set; }
     public double? Height { get; set; }
     public CardSpacingThickness Margin { get; set; } = new();
@@ -420,7 +438,7 @@ public abstract class CardElementDefinition
         target.IsSystemElement = IsSystemElement;
         target.CanHaveChildren = CanHaveChildren;
         target.IsVisible = IsVisible;
-        target.VisibilityCondition = VisibilityCondition;
+        target.VisibilityConditions = [.. VisibilityConditions];
         target.Width = Width;
         target.Height = Height;
         target.Margin = Margin.Clone();

@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sections="using:WinUIModToggler.ViewModels.CardThemeEditor.Sections"
     mc:Ignorable="d">
 
     <StackPanel Spacing="0">
@@ -21,26 +22,60 @@
                 VerticalAlignment="Center" />
         </Border>
 
-        <StackPanel Padding="14,12,14,16" Spacing="10">
-            <ComboBox
-                Header="Condition"
+        <StackPanel Padding="14,12,14,16" Spacing="8">
+            <StackPanel
+                Spacing="4"
+                Visibility="{x:Bind ViewModel.HasConditions, Mode=OneWay}">
+                <TextBlock
+                    Text="Show when all conditions match"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveConditions, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sections:VisibilityConditionOption">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Text="{x:Bind Label}"
+                                    TextWrapping="Wrap"
+                                    VerticalAlignment="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    Tag="{x:Bind}"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    AutomationProperties.Name="Remove condition"
+                                    ToolTipService.ToolTip="Remove condition"
+                                    Click="RemoveCondition_Click">
+                                    <FontIcon FontSize="12" Glyph="&#xE8BB;" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <Button
                 HorizontalAlignment="Stretch"
-                SelectedIndex="{x:Bind ViewModel.ConditionIndex, Mode=TwoWay}">
-                <ComboBoxItem Content="Always Show" />
-                <ComboBoxItem Content="No Card Preview" />
-                <ComboBoxItem Content="No Fully Visible Card Preview" />
-                <ComboBoxItem Content="Has Card Preview" />
-                <ComboBoxItem Content="Has Target" />
-                <ComboBoxItem Content="No Target" />
-                <ComboBoxItem Content="Has Author" />
-                <ComboBoxItem Content="No Author" />
-                <ComboBoxItem Content="Has Version" />
-                <ComboBoxItem Content="No Version" />
-                <ComboBoxItem Content="Is Enabled" />
-                <ComboBoxItem Content="Is Disabled" />
-                <ComboBoxItem Content="In Browse Page" />
-                <ComboBoxItem Content="Not in Browse Page" />
-            </ComboBox>
+                HorizontalContentAlignment="Left"
+                IsEnabled="{x:Bind ViewModel.CanAddCondition, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                    <TextBlock Text="Add condition" />
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="AddConditionFlyout_Opening" />
+                </Button.Flyout>
+            </Button>
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -166,7 +166,7 @@ internal static class CardThemeStorage
         var placeholder = new CardStackElement(CardStackOrientation.Vertical, "Placeholder")
         {
             Id = "stack-placeholder",
-            VisibilityCondition = CardVisibilityCondition.NoFullyVisibleCardPreview,
+            VisibilityConditions = [CardVisibilityCondition.NoFullyVisibleCardPreview],
             HorizontalAlignment = CardHorizontalAlignment.Stretch,
             VerticalAlignment = CardVerticalAlignment.Stretch,
             ContentHorizontalAlignment = CardHorizontalAlignment.Center,
@@ -327,7 +327,7 @@ internal static class CardThemeStorage
             Id = "sys-activeborder",
             StrokeThickness = 3.0,
             CornerRadius = 10.0,
-            VisibilityCondition = CardVisibilityCondition.IsEnabled
+            VisibilityConditions = [CardVisibilityCondition.IsEnabled]
         };
 
         root.Children.Add(flipView);
