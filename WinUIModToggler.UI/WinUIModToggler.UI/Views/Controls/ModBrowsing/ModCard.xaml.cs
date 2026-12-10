@@ -50,6 +50,7 @@ public sealed partial class ModCard : UserControl
     private bool? _isOutsideShadowViewport;
     private Storyboard? _shadowFade;
     public bool IsPreviewMode { get; set; }
+    internal bool IsContextMenuEnabled { get; set; } = true;
     private bool IsPreview => IsPreviewMode || (ViewModel?.IsPreviewSample ?? false);
 
     private CustomFlipView? _flipView;
@@ -1464,6 +1465,9 @@ public sealed partial class ModCard : UserControl
 
     private void Card_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
+        if (!IsContextMenuEnabled)
+            return;
+
         MenuFlyout menu = BuildContextMenu();
         CursorFix.SetEnabled(menu, true);
         menu.ShowAt(CardRoot, e.GetPosition(CardRoot));

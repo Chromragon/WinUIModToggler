@@ -28,6 +28,11 @@ public sealed partial class CardThemeEditorWindow : Window
     public CardThemeEditorViewModel ViewModel { get; }
 
     private readonly ModalService _modalService = new();
+    private readonly AppRuntimeContext _runtime;
+    private readonly WindowMaterialBackdrop _previewBackdrop = new();
+    private ElementTheme _appTheme;
+    private ElementTheme _editorMode;
+    private string? _previewImagePath;
     private CardElementDefinition? _currentEditingElement;
     private ModCardViewModel? _previewViewModel;
     private bool _allowClose;
@@ -35,12 +40,15 @@ public sealed partial class CardThemeEditorWindow : Window
 
     public CardThemeEditorWindow(string themeId)
     {
-        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
-        ViewModel = new CardThemeEditorViewModel(runtime, themeId);
+        _runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        ViewModel = new CardThemeEditorViewModel(_runtime, themeId);
         ThemeId = ViewModel.CurrentStyle.Id;
 
         InitializeComponent();
-        _modalService.AttachHost(EditorModalHost, EditorBody);
+        _modalService.AttachHost(EditorModalHost, EditorSurface);
+        InitializePreviewMenus();
+        ApplyPreviewBackdrop(AppBackdrop.Mica);
+        SystemBackdrop = _previewBackdrop;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(EditorTitleBar);
@@ -173,28 +181,112 @@ public sealed partial class CardThemeEditorWindow : Window
         RecreatePreviewCard();
     }
 
+    internal void ApplyAppMode(ElementTheme theme)
+    {
+        _appTheme = theme;
+        if (_editorMode == ElementTheme.Default)
+            RootGrid.RequestedTheme = theme;
+    }
+
+    private void InitializePreviewMenus()
+    {
+        foreach (string name in BackgroundColorPresets.Names)
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = name,
+                GroupName = "PreviewBackgroundColor",
+                IsChecked = name == BackgroundColorPresets.DefaultName
+            };
+            item.Click += (_, _) => PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(name);
+            PreviewBackgroundMenu.Items.Add(item);
+        }
+    }
+
+    private void EditorMode_Click(object sender, RoutedEventArgs e)
+    {
+        _editorMode = Enum.Parse<ElementTheme>((string)((MenuFlyoutItem)sender).Tag);
+        RootGrid.RequestedTheme = _editorMode == ElementTheme.Default ? _appTheme : _editorMode;
+    }
+
+    private void PreviewBackdrop_Click(object sender, RoutedEventArgs e) =>
+        ApplyPreviewBackdrop(Enum.Parse<AppBackdrop>((string)((MenuFlyoutItem)sender).Tag));
+
+    private void ApplyPreviewBackdrop(AppBackdrop backdrop) =>
+        SolidPreviewBackdrop.Visibility = _previewBackdrop.SetMaterial(backdrop)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
     private void RecreatePreviewCard()
     {
+        string primaryNamespace = _runtime.CurrentGameProfile?.Settings.PrimaryNamespaceRoutingKeyword ?? "";
+        string namespaceName = PrimaryNamespaceItem.IsChecked
+            ? (string.IsNullOrWhiteSpace(primaryNamespace) ? "Character" : primaryNamespace)
+            : "Misc";
+        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, _runtime, namespaceName);
+        _previewViewModel.CardTheme = ViewModel.CurrentStyle;
+        _previewViewModel.IsInBrowsePage = BrowsePreviewItem.IsChecked;
+        UpdatePreviewImage();
+
         var card = new ModCard
         {
-            IsPreviewMode = true
+            IsPreviewMode = true,
+            IsContextMenuEnabled = false,
+            DataContext = _previewViewModel
         };
-        var runtime = App.Services.GetService<AppRuntimeContext>();
-        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, runtime);
-        _previewViewModel.CardTheme = ViewModel.CurrentStyle;
-        if (PreviewContextComboBox != null)
-        {
-            _previewViewModel.IsInBrowsePage = PreviewContextComboBox.SelectedIndex == 1;
-        }
-        card.DataContext = _previewViewModel;
         card.ApplyStyle(ViewModel.CurrentStyle);
         PreviewCardHost.Content = card;
     }
 
-    private void PreviewContextComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void PreviewPage_Click(object sender, RoutedEventArgs e)
     {
-        if (_previewViewModel is null) return;
-        _previewViewModel.IsInBrowsePage = PreviewContextComboBox.SelectedIndex == 1;
+        if (_previewViewModel is not null)
+            _previewViewModel.IsInBrowsePage = ReferenceEquals(sender, BrowsePreviewItem);
+    }
+
+    private void PrimaryNamespace_Click(object sender, RoutedEventArgs e)
+    {
+        _previewViewModel = null;
+        RecreatePreviewCard();
+    }
+
+    private async void ChoosePreviewImage_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker
+        {
+            ViewMode = PickerViewMode.Thumbnail,
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary
+        };
+        foreach (string extension in new[] { ".png", ".jpg", ".jpeg", ".webp", ".bmp" })
+            picker.FileTypeFilter.Add(extension);
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+
+        var file = await picker.PickSingleFileAsync();
+        if (file is null || RootGrid.XamlRoot is null)
+            return;
+
+        _previewImagePath = file.Path;
+        ShowPreviewImageItem.IsEnabled = true;
+        ShowPreviewImageItem.IsChecked = true;
+        UpdatePreviewImage();
+    }
+
+    private void ShowPreviewImage_Click(object sender, RoutedEventArgs e) => UpdatePreviewImage();
+
+    private void UpdatePreviewImage()
+    {
+        if (_previewViewModel is { } preview)
+        {
+            if (ShowPreviewImageItem.IsChecked && _previewImagePath is { } path)
+            {
+                if (preview.PreviewImagePaths.Count != 1 || preview.PreviewImagePaths[0] != path)
+                    preview.UpdatePreviewImagePaths([path]);
+            }
+            else if (preview.HasPreviews)
+            {
+                preview.UpdatePreviewImagePaths([]);
+            }
+        }
     }
 
     // ==========================================
@@ -552,23 +644,41 @@ public sealed partial class CardThemeEditorWindow : Window
     // ==========================================
     // SAVE & ASSET ACTIONS
     // ==========================================
-    private async void SaveStyleButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveMenuItem_Click(object sender, RoutedEventArgs e) => await SaveFromMenuAsync();
+
+    private async void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
+        e.Handled = true;
+        await SaveFromMenuAsync();
+    }
+
+    private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => RequestExit();
+
+    private void ExitAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        e.Handled = true;
+        RequestExit();
+    }
+
+    private void RequestExit()
+    {
+        if (_modalService.IsOpen || _isCloseDialogOpen)
+            return;
+
+        if (ViewModel.HasUnsavedChanges)
+            _ = PromptSaveBeforeCloseAsync();
+        else
+            Close();
+    }
+
+    private async Task SaveFromMenuAsync()
+    {
+        if (_modalService.IsOpen || _isCloseDialogOpen || !ViewModel.HasUnsavedChanges)
+            return;
+
         try
         {
             ViewModel.SaveStyle();
-
-            if (SaveStyleButton.Content is StackPanel sp && sp.Children.Count >= 2)
-            {
-                if (sp.Children[0] is FontIcon icon && sp.Children[1] is TextBlock textBlock)
-                {
-                    icon.Glyph = "\uE73E";
-                    textBlock.Text = "Saved!";
-                    await Task.Delay(1500);
-                    icon.Glyph = "\uE74E";
-                    textBlock.Text = "Save Theme";
-                }
-            }
         }
         catch (Exception ex)
         {

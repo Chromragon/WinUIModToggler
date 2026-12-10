@@ -51,7 +51,7 @@ public sealed class CardThemeEditorService
         }
 
         var window = new CardThemeEditorWindow(themeId);
-        ApplyEditorMode(window, App.MainWindow.AppearanceTheme);
+        window.ApplyAppMode(App.MainWindow.AppearanceTheme);
 
         _openWindows[themeId] = window;
         window.Closed += (_, _) => _openWindows.Remove(themeId);
@@ -61,13 +61,7 @@ public sealed class CardThemeEditorService
     internal void ApplyAppMode(ElementTheme theme)
     {
         foreach (var window in _openWindows.Values)
-            ApplyEditorMode(window, theme);
-    }
-
-    private static void ApplyEditorMode(CardThemeEditorWindow window, ElementTheme theme)
-    {
-        if (window.Content is FrameworkElement root)
-            root.RequestedTheme = theme;
+            window.ApplyAppMode(theme);
     }
 
     private void SyncOpenWindowsWithThemes(List<AppRuntime.Models.CardTheme> themes)

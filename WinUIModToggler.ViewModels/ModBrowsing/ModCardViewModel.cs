@@ -192,7 +192,10 @@ public sealed partial class ModCardViewModel : ObservableObject
         return $"{truncated}…";
     }
 
-    public static ModCardViewModel CreatePreviewSample(CardTheme? cardTheme = null, AppRuntimeContext? runtime = null)
+    public static ModCardViewModel CreatePreviewSample(
+        CardTheme? cardTheme = null,
+        AppRuntimeContext? runtime = null,
+        string namespaceName = "Character")
     {
         runtime ??= new AppRuntimeContext();
         var parsedMod = new ParsedMod
@@ -201,7 +204,7 @@ public sealed partial class ModCardViewModel : ObservableObject
             ModName = "Mod Name",
             Author = "Author",
             Version = "v1.0.0",
-            NamespaceRoutingKeyword = "Character",
+            NamespaceRoutingKeyword = namespaceName,
             Target = "Target",
             IsDisabled = false
         };
@@ -219,7 +222,8 @@ public sealed partial class ModCardViewModel : ObservableObject
             onToggleRequested: null,
             cardTheme: cardTheme,
             canToggle: false,
-            showAddToPresetMenu: false
+            showAddToPresetMenu: false,
+            loadPreviewImages: false
         )
         {
             IsPreviewSample = true
