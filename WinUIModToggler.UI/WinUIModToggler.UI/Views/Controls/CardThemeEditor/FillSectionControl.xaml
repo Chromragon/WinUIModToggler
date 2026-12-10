@@ -25,32 +25,29 @@
         </Border>
 
         <StackPanel Padding="14,12,14,16" Spacing="10">
-            <Grid ColumnSpacing="8">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <ComboBox
                     Grid.Column="0"
                     Header="Brush Type"
                     HorizontalAlignment="Stretch"
-                    SelectedIndex="{x:Bind ViewModel.BrushTypeIndex, Mode=TwoWay}">
-                    <ComboBoxItem Content="None" />
-                    <ComboBoxItem Content="Solid Color" />
-                    <ComboBoxItem Content="Linear Gradient" />
-                    <ComboBoxItem Content="Theme Resource" />
-                    <ComboBoxItem Content="Diagonal Stripes" />
-                    <ComboBoxItem Content="Backdrop Blur" />
-                </ComboBox>
+                    ItemsSource="{x:Bind ViewModel.BrushTypeLabels, Mode=OneWay}"
+                    PlaceholderText="{x:Bind ViewModel.BrushTypePlaceholder, Mode=OneWay}"
+                    SelectedIndex="{x:Bind ViewModel.BrushTypeIndex, Mode=TwoWay}" />
 
                 <editorControls:NumericDragField
                     Grid.Column="1"
+                    Width="96"
+                    Margin="8,0,0,0"
                     Header="Opacity"
                     Suffix="%"
                     Minimum="0"
                     Maximum="100"
-                    Visibility="{x:Bind ViewModel.HasBrush, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.HasBrushOpacity, Mode=OneWay}"
                     Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}" />
             </Grid>
 
@@ -94,25 +91,55 @@
                         SelectedIndex="{x:Bind ViewModel.SelectedThemeBrushIndex, Mode=TwoWay}" />
                 </toolkitControls:Case>
 
-                <toolkitControls:Case Value="DiagonalStripes">
+                <toolkitControls:Case Value="Pattern">
                     <StackPanel Spacing="8">
-                        <Grid ColumnSpacing="8">
+                        <ComboBox
+                            Header="Stripe Direction"
+                            HorizontalAlignment="Stretch"
+                            SelectedIndex="{x:Bind ViewModel.StripeDirectionIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="Diagonal &#x2197;" />
+                            <ComboBoxItem Content="Diagonal &#x2198;" />
+                            <ComboBoxItem Content="Horizontal" />
+                            <ComboBoxItem Content="Vertical" />
+                        </ComboBox>
+
+                        <Grid ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="96" />
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
                             <TextBox
-                                Grid.Column="0"
                                 Header="Base Color"
                                 Text="{x:Bind ViewModel.PatternBackgroundColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 PlaceholderText="#1B1B1B" />
+                            <editorControls:NumericDragField
+                                Grid.Column="1"
+                                Header="Opacity"
+                                AutomationProperties.Name="Base color opacity"
+                                Suffix="%"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="{x:Bind ViewModel.PatternBackgroundOpacityPercent, Mode=TwoWay}" />
 
                             <TextBox
-                                Grid.Column="1"
+                                Grid.Row="1"
                                 Header="Stripe Color"
                                 Text="{x:Bind ViewModel.PatternStripeColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 PlaceholderText="#222222" />
+                            <editorControls:NumericDragField
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Header="Opacity"
+                                AutomationProperties.Name="Stripe color opacity"
+                                Suffix="%"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="{x:Bind ViewModel.PatternStripeOpacityPercent, Mode=TwoWay}" />
                         </Grid>
 
                         <editorControls:NumericDragField

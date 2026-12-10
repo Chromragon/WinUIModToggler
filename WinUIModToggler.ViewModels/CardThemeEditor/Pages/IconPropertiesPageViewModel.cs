@@ -22,7 +22,7 @@ public sealed partial class IconPropertiesPageViewModel : ObservableObject
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
         VisibilitySection = new VisibilitySectionViewModel(element, onChanged, title: "Visibility");
         IconSection = new IconSectionViewModel(element, onChanged, title: "Icon Settings");
-        ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Icon Fill");
+        ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Icon Fill", allowPatterns: false);
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
         MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");

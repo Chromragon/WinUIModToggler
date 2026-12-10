@@ -11,6 +11,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Windows.Storage;
 using Windows.UI;
+using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Services;
@@ -22,6 +23,7 @@ namespace WinUIModToggler.UI.Services;
 public sealed class CardThemeResourcesService : IDisposable
 {
     private const string FontCacheDirectory = "CardThemeFonts";
+    private const int MaxCachedPatternBitmaps = 16;
 
     private sealed record CachedFont(long Length, DateTime LastWriteTimeUtc, FontFamily Family);
 
@@ -160,25 +162,29 @@ public sealed class CardThemeResourcesService : IDisposable
     }
 
     /// <summary>
-    /// Returns a cached diagonal-stripe tile bitmap (must be called on the UI thread on cache miss).
+    /// Returns a cached stripe bitmap (must be called on the UI thread on cache miss).
     /// </summary>
     public WriteableBitmap GetOrCreateStripeBitmap(
         double spacing,
         Color bgColor,
         Color stripeColor,
+        CardStripeDirection direction,
         int width = 1024,
         int height = 1024)
     {
         int period = (int)Math.Round(spacing * 2.0);
         if (period < 4) period = 4;
 
-        string cacheKey = $"{period}_{bgColor.A:X2}{bgColor.R:X2}{bgColor.G:X2}{bgColor.B:X2}_{stripeColor.A:X2}{stripeColor.R:X2}{stripeColor.G:X2}{stripeColor.B:X2}_{width}_{height}";
+        string cacheKey = $"{direction}_{period}_{bgColor.A:X2}{bgColor.R:X2}{bgColor.G:X2}{bgColor.B:X2}_{stripeColor.A:X2}{stripeColor.R:X2}{stripeColor.G:X2}{stripeColor.B:X2}_{width}_{height}";
 
         if (_patternBitmapCache.TryGetValue(cacheKey, out var existing))
         {
             return existing;
         }
 
+        // WriteableBitmap expects premultiplied BGRA. Interpolate those channels at stripe edges.
+        bgColor = Premultiply(bgColor);
+        stripeColor = Premultiply(stripeColor);
         uint[] lut = new uint[period];
         double periodD = period;
         for (int i = 0; i < period; i++)
@@ -222,13 +228,21 @@ public sealed class CardThemeResourcesService : IDisposable
         byte[] pixelBytes = new byte[width * height * 4];
         Span<uint> pixelSpan = MemoryMarshal.Cast<byte, uint>(pixelBytes.AsSpan());
         int dstIdx = 0;
+        int columnStep = direction == CardStripeDirection.Horizontal ? 0 : 1;
         for (int y = 0; y < height; y++)
         {
-            int idx = y % period;
+            int rowOffset = y % period;
+            int idx = direction switch
+            {
+                CardStripeDirection.Vertical => 0,
+                CardStripeDirection.DiagonalDown => (period - rowOffset) % period,
+                _ => rowOffset
+            };
             for (int x = 0; x < width; x++)
             {
                 pixelSpan[dstIdx++] = lut[idx];
-                if (++idx == period) idx = 0;
+                idx += columnStep;
+                if (idx == period) idx = 0;
             }
         }
 
@@ -239,9 +253,21 @@ public sealed class CardThemeResourcesService : IDisposable
         }
         wb.Invalidate();
 
+        // Live color and opacity edits can generate a new bitmap on each drag step.
+        if (_patternBitmapCache.Count >= MaxCachedPatternBitmaps &&
+            _patternBitmapCache.Keys.FirstOrDefault() is { } key)
+        {
+            _patternBitmapCache.TryRemove(key, out _);
+        }
         _patternBitmapCache[cacheKey] = wb;
         return wb;
     }
+
+    private static Color Premultiply(Color color) => Color.FromArgb(
+        color.A,
+        (byte)((color.R * color.A + 127) / 255),
+        (byte)((color.G * color.A + 127) / 255),
+        (byte)((color.B * color.A + 127) / 255));
 
     public void ClearGeneratedGraphics()
     {

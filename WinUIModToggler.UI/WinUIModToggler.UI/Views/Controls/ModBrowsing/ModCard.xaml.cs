@@ -1253,19 +1253,32 @@ public sealed partial class ModCard : UserControl
                 };
 
             case CardBrushType.DiagonalStripes:
+            case CardBrushType.Pattern:
             {
+                var direction = brushDef.Type == CardBrushType.Pattern
+                    ? brushDef.PatternStripeDirection
+                    : CardStripeDirection.Diagonal;
                 double spacing = Math.Clamp(brushDef.PatternStripeSpacing, 2.0, 100.0);
                 Color bgColor = brushDef.PatternBackgroundColorHex.ToSolidColorBrush("#1B1B1B").Color;
                 Color stripeColor = brushDef.PatternStripeColorHex.ToSolidColorBrush("#222222").Color;
+                double backgroundOpacity = brushDef.EffectivePatternBackgroundOpacity;
+                double stripeOpacity = brushDef.EffectivePatternStripeOpacity;
+                double patternOpacity = Math.Max(backgroundOpacity, stripeOpacity);
+                if (patternOpacity == 0)
+                    return new SolidColorBrush(Colors.Transparent);
+
+                // Keep shared opacity on the brush so legacy patterns reuse the same opaque bitmap.
+                bgColor.A = (byte)Math.Round(255 * backgroundOpacity / patternOpacity);
+                stripeColor.A = (byte)Math.Round(255 * stripeOpacity / patternOpacity);
                 var stripeBitmap = App.Services.GetRequiredService<CardThemeResourcesService>()
-                    .GetOrCreateStripeBitmap(spacing, bgColor, stripeColor);
+                    .GetOrCreateStripeBitmap(spacing, bgColor, stripeColor, direction);
                 return new ImageBrush
                 {
                     ImageSource = stripeBitmap,
                     Stretch = Stretch.None,
                     AlignmentX = AlignmentX.Left,
                     AlignmentY = AlignmentY.Top,
-                    Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
+                    Opacity = patternOpacity
                 };
             }
             default:

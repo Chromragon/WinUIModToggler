@@ -72,8 +72,17 @@ public enum CardBrushType
     SolidColor,
     LinearGradient,
     ThemeResource,
-    DiagonalStripes,
-    BackdropBlur
+    DiagonalStripes, // Retain the value used by older themes.
+    BackdropBlur,
+    Pattern
+}
+
+public enum CardStripeDirection
+{
+    Diagonal,
+    Horizontal,
+    Vertical,
+    DiagonalDown
 }
 
 public enum CardVisibilityCondition
@@ -283,7 +292,23 @@ public sealed class CardBrushDefinition
         set => _patternStripeHex = CardColorHelper.NormalizeHex(value, "#222222");
     }
 
+    // Themes saved before per-color opacity use the brush opacity for both colors.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PatternBackgroundOpacity { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PatternStripeOpacity { get; set; }
+
+    [JsonIgnore]
+    public double EffectivePatternBackgroundOpacity => Math.Clamp(PatternBackgroundOpacity ?? Opacity, 0.0, 1.0);
+
+    [JsonIgnore]
+    public double EffectivePatternStripeOpacity => Math.Clamp(PatternStripeOpacity ?? Opacity, 0.0, 1.0);
+
     public double PatternStripeSpacing { get; set; } = 7.0;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public CardStripeDirection PatternStripeDirection { get; set; }
 
     public double BlurAmount
     {
@@ -355,7 +380,10 @@ public sealed class CardBrushDefinition
         GradientStops = GradientStops.Select(s => s.Clone()).ToList(),
         PatternBackgroundColorHex = PatternBackgroundColorHex,
         PatternStripeColorHex = PatternStripeColorHex,
+        PatternBackgroundOpacity = PatternBackgroundOpacity,
+        PatternStripeOpacity = PatternStripeOpacity,
         PatternStripeSpacing = PatternStripeSpacing,
+        PatternStripeDirection = PatternStripeDirection,
         BlurAmount = BlurAmount
     };
 }

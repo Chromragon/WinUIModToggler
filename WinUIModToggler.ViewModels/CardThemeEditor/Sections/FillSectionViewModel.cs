@@ -7,6 +7,28 @@ namespace WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 public sealed partial class FillSectionViewModel : ObservableObject
 {
     private sealed record ThemeBrushOption(CardThemeBrushKey Key, string Label);
+    private sealed record BrushTypeOption(CardBrushType Type, string Label);
+
+    private static readonly BrushTypeOption[] BackgroundBrushTypes =
+    [
+        new(CardBrushType.None, "None"),
+        new(CardBrushType.SolidColor, "Solid Color"),
+        new(CardBrushType.LinearGradient, "Linear Gradient"),
+        new(CardBrushType.ThemeResource, "Theme Resource"),
+        new(CardBrushType.Pattern, "Pattern (Stripes)"),
+        new(CardBrushType.BackdropBlur, "Backdrop Blur")
+    ];
+
+    private static readonly BrushTypeOption[] ForegroundBrushTypes =
+        BackgroundBrushTypes.Where(option => option.Type != CardBrushType.Pattern).ToArray();
+
+    private static readonly CardStripeDirection[] StripeDirections =
+    [
+        CardStripeDirection.Diagonal,
+        CardStripeDirection.DiagonalDown,
+        CardStripeDirection.Horizontal,
+        CardStripeDirection.Vertical
+    ];
 
     private static readonly ThemeBrushOption[] StandardThemeBrushes =
     [
@@ -19,6 +41,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
     ];
 
     private readonly ThemeBrushOption[] _themeBrushOptions;
+    private readonly BrushTypeOption[] _brushTypeOptions;
     private readonly CardBrushDefinition _brush;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
@@ -27,20 +50,15 @@ public sealed partial class FillSectionViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BrushType))]
-    [NotifyPropertyChangedFor(nameof(IsSolidColor))]
-    [NotifyPropertyChangedFor(nameof(IsLinearGradient))]
-    [NotifyPropertyChangedFor(nameof(IsThemeResource))]
-    [NotifyPropertyChangedFor(nameof(IsDiagonalStripes))]
-    [NotifyPropertyChangedFor(nameof(HasBrush))]
+    [NotifyPropertyChangedFor(nameof(HasBrushOpacity))]
     public partial int BrushTypeIndex { get; set; }
 
-    public CardBrushType BrushType => (CardBrushType)BrushTypeIndex;
-
-    public bool HasBrush => BrushTypeIndex != (int)CardBrushType.None;
-    public bool IsSolidColor => BrushTypeIndex == (int)CardBrushType.SolidColor;
-    public bool IsLinearGradient => BrushTypeIndex == (int)CardBrushType.LinearGradient;
-    public bool IsThemeResource => BrushTypeIndex == (int)CardBrushType.ThemeResource;
-    public bool IsDiagonalStripes => BrushTypeIndex == (int)CardBrushType.DiagonalStripes;
+    public IReadOnlyList<string> BrushTypeLabels { get; }
+    public string BrushTypePlaceholder { get; }
+    public CardBrushType BrushType => BrushTypeIndex >= 0 && BrushTypeIndex < _brushTypeOptions.Length
+        ? _brushTypeOptions[BrushTypeIndex].Type
+        : CardBrushType.DiagonalStripes;
+    public bool HasBrushOpacity => BrushType is not (CardBrushType.None or CardBrushType.Pattern);
 
     [ObservableProperty]
     public partial string SolidColorHex { get; set; } = "#FFFFFF";
@@ -63,7 +81,16 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public partial string PatternStripeColorHex { get; set; } = "#222222";
 
     [ObservableProperty]
+    public partial double PatternBackgroundOpacityPercent { get; set; } = 100.0;
+
+    [ObservableProperty]
+    public partial double PatternStripeOpacityPercent { get; set; } = 100.0;
+
+    [ObservableProperty]
     public partial double PatternStripeSpacing { get; set; } = 7.0;
+
+    [ObservableProperty]
+    public partial int StripeDirectionIndex { get; set; }
 
     [ObservableProperty]
     public partial double BlurAmount { get; set; }
@@ -76,16 +103,27 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public FillSectionViewModel(
         CardBrushDefinition brush,
         Action onChanged,
-        string title = "Fill")
+        string title = "Fill",
+        bool allowPatterns = true)
     {
         _brush = brush;
         _onChanged = onChanged;
         Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
-        BrushTypeIndex = brush.Type == CardBrushType.ThemeResource && brush.ThemeKey == CardThemeBrushKey.None
-            ? (int)CardBrushType.None
-            : (int)brush.Type;
+        _brushTypeOptions = allowPatterns ? BackgroundBrushTypes : ForegroundBrushTypes;
+        BrushTypeLabels = _brushTypeOptions.Select(option => option.Label).ToArray();
+        var type = brush.Type switch
+        {
+            CardBrushType.ThemeResource when brush.ThemeKey == CardThemeBrushKey.None => CardBrushType.None,
+            CardBrushType.DiagonalStripes => CardBrushType.Pattern,
+            _ => brush.Type
+        };
+        BrushTypeIndex = Array.FindIndex(_brushTypeOptions, option => option.Type == type);
+        BrushTypePlaceholder = type == CardBrushType.Pattern && !allowPatterns ? "Existing pattern" : "Choose a brush";
+        StripeDirectionIndex = brush.Type == CardBrushType.Pattern
+            ? Math.Max(0, Array.IndexOf(StripeDirections, brush.PatternStripeDirection))
+            : 0;
         SolidColorHex = string.IsNullOrWhiteSpace(brush.SolidColorHex) ? "#FFFFFF" : brush.SolidColorHex;
         var legacyThemeBrush = GetLegacyThemeBrush(brush.ThemeKey);
         _themeBrushOptions = legacyThemeBrush is null
@@ -98,6 +136,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
         PatternStripeSpacing = brush.PatternStripeSpacing > 0 ? brush.PatternStripeSpacing : 7.0;
         BlurAmount = brush.BlurAmount;
         OpacityPercent = Math.Round(brush.Opacity * 100.0, 0);
+        UpdatePatternOpacityFields();
 
         if (brush.GradientStops.Count >= 1)
             GradientStartColorHex = brush.GradientStops[0].ColorHex;
@@ -109,10 +148,15 @@ public sealed partial class FillSectionViewModel : ObservableObject
 
     partial void OnBrushTypeIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > (int)CardBrushType.BackdropBlur)
+        if (_suppressUpdates || value < 0 || value >= _brushTypeOptions.Length)
             return;
 
-        var newType = (CardBrushType)value;
+        var newType = _brushTypeOptions[value].Type;
+        if (_brush.Type is CardBrushType.DiagonalStripes or CardBrushType.Pattern)
+        {
+            _brush.PatternBackgroundOpacity ??= _brush.EffectivePatternBackgroundOpacity;
+            _brush.PatternStripeOpacity ??= _brush.EffectivePatternStripeOpacity;
+        }
         _brush.Type = newType;
 
         // Ensure visible opacity if switching from None
@@ -151,7 +195,8 @@ public sealed partial class FillSectionViewModel : ObservableObject
                 _brush.ThemeKey = _themeBrushOptions[SelectedThemeBrushIndex].Key;
                 break;
 
-            case CardBrushType.DiagonalStripes:
+            case CardBrushType.Pattern:
+                UpdatePatternOpacityFields();
                 if (string.IsNullOrWhiteSpace(PatternBackgroundColorHex))
                 {
                     PatternBackgroundColorHex = "#1B1B1B";
@@ -167,6 +212,8 @@ public sealed partial class FillSectionViewModel : ObservableObject
                 _brush.PatternBackgroundColorHex = PatternBackgroundColorHex;
                 _brush.PatternStripeColorHex = PatternStripeColorHex;
                 _brush.PatternStripeSpacing = PatternStripeSpacing;
+                if (StripeDirectionIndex >= 0 && StripeDirectionIndex < StripeDirections.Length)
+                    _brush.PatternStripeDirection = StripeDirections[StripeDirectionIndex];
                 break;
         }
 
@@ -242,6 +289,43 @@ public sealed partial class FillSectionViewModel : ObservableObject
             return;
 
         _brush.PatternStripeColorHex = value.Trim();
+        _onChanged();
+    }
+
+    private void UpdatePatternOpacityFields()
+    {
+        bool wasSuppressed = _suppressUpdates;
+        _suppressUpdates = true;
+        PatternBackgroundOpacityPercent = Math.Round(_brush.EffectivePatternBackgroundOpacity * 100.0, 8);
+        PatternStripeOpacityPercent = Math.Round(_brush.EffectivePatternStripeOpacity * 100.0, 8);
+        _suppressUpdates = wasSuppressed;
+    }
+
+    partial void OnPatternBackgroundOpacityPercentChanged(double value)
+    {
+        if (_suppressUpdates || BrushType != CardBrushType.Pattern || !double.IsFinite(value))
+            return;
+
+        _brush.PatternBackgroundOpacity = Math.Clamp(value, 0.0, 100.0) / 100.0;
+        _onChanged();
+    }
+
+    partial void OnPatternStripeOpacityPercentChanged(double value)
+    {
+        if (_suppressUpdates || BrushType != CardBrushType.Pattern || !double.IsFinite(value))
+            return;
+
+        _brush.PatternStripeOpacity = Math.Clamp(value, 0.0, 100.0) / 100.0;
+        _onChanged();
+    }
+
+    partial void OnStripeDirectionIndexChanged(int value)
+    {
+        if (_suppressUpdates || BrushType != CardBrushType.Pattern || value < 0 || value >= StripeDirections.Length)
+            return;
+
+        _brush.Type = CardBrushType.Pattern;
+        _brush.PatternStripeDirection = StripeDirections[value];
         _onChanged();
     }
 

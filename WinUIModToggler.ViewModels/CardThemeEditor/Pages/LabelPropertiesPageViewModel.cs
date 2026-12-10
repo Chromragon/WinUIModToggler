@@ -28,6 +28,6 @@ public sealed partial class LabelPropertiesPageViewModel : ObservableObject
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
         MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
         TypographySection = new TypographySectionViewModel(element, style.Fonts.Keys, onChanged, title: "Typography");
-        ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Text Fill");
+        ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Text Fill", allowPatterns: false);
     }
 }
