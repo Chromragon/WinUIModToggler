@@ -47,7 +47,7 @@
                     Suffix="%"
                     Minimum="0"
                     Maximum="100"
-                    Visibility="{x:Bind ViewModel.HasBrushOpacity, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ShowStandaloneOpacity, Mode=OneWay}"
                     Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}" />
             </Grid>
 
@@ -56,10 +56,24 @@
                 TargetType="models:CardBrushType">
 
                 <toolkitControls:Case Value="SolidColor">
-                    <TextBox
-                        Header="Color (Hex)"
-                        Text="{x:Bind ViewModel.SolidColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        PlaceholderText="#FFFFFF" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="96" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox
+                            Header="Color"
+                            Text="{x:Bind ViewModel.SolidColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="#FFFFFF" />
+                        <editorControls:NumericDragField
+                            Grid.Column="1"
+                            Header="Opacity"
+                            Suffix="%"
+                            Minimum="0"
+                            Maximum="100"
+                            Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}" />
+                    </Grid>
                 </toolkitControls:Case>
 
                 <toolkitControls:Case Value="LinearGradient">
