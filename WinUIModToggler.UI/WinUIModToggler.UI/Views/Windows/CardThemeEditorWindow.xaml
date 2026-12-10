@@ -196,11 +196,13 @@
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="Margin" Value="12,0" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 </Style>
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="editorVm:CardAssetItemViewModel">
-                                    <Grid Padding="4,8" ColumnSpacing="10">
+                                    <Grid Padding="4" ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
@@ -209,25 +211,24 @@
 
                                         <FontIcon
                                             Grid.Column="0"
+                                            Width="16"
                                             Glyph="{x:Bind IconGlyph}"
                                             FontSize="16"
                                             VerticalAlignment="Center" />
 
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock
-                                                Text="{x:Bind FileName}"
-                                                Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                TextTrimming="CharacterEllipsis" />
-                                            <TextBlock
-                                                Text="{x:Bind AssetTypeLabel}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{x:Bind FileName}"
+                                            VerticalAlignment="Center"
+                                            TextTrimming="CharacterEllipsis" />
 
                                         <Button
                                             Grid.Column="2"
                                             Tag="{x:Bind}"
                                             Click="DeleteAssetButton_Click"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Remove asset"
                                             Padding="6,4"
                                             Background="Transparent"
                                             BorderThickness="0"
