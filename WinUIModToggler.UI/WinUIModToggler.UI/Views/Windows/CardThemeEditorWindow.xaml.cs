@@ -36,7 +36,7 @@ public sealed partial class CardThemeEditorWindow : Window
     private CardElementDefinition? _currentEditingElement;
     private ModCardViewModel? _previewViewModel;
     private bool _allowClose;
-    private bool _isCloseDialogOpen;
+    private bool _isClosePromptOpen;
 
     public CardThemeEditorWindow(string themeId)
     {
@@ -114,65 +114,54 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_allowClose || !ViewModel.HasUnsavedChanges)
-        {
-            return;
-        }
+        if (!CanCloseEditor())
+            args.Cancel = true;
+    }
 
-        args.Cancel = true;
+    private bool CanCloseEditor()
+    {
+        if (_allowClose)
+            return true;
+
+        if (_isClosePromptOpen || _modalService.IsOpen)
+            return false;
+
+        if (!ViewModel.HasUnsavedChanges)
+            return true;
+
         _ = PromptSaveBeforeCloseAsync();
+        return false;
     }
 
     private async Task PromptSaveBeforeCloseAsync()
     {
-        if (_isCloseDialogOpen || RootGrid.XamlRoot is null)
-        {
+        if (RootGrid.XamlRoot is null)
             return;
-        }
 
-        _isCloseDialogOpen = true;
+        _isClosePromptOpen = true;
         try
         {
-            var dialog = new ContentDialog
-            {
-                Title = "Unsaved Changes",
-                Content = $"You have unsaved changes in \"{ViewModel.StyleDisplayName}\". Do you want to save before closing?",
-                PrimaryButtonText = "Save",
-                SecondaryButtonText = "Discard",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                RequestedTheme = RootGrid.ActualTheme,
-                XamlRoot = RootGrid.XamlRoot
-            };
+            var prompt = new UnsavedThemeChangesModalContent(ViewModel.StyleDisplayName, _modalService.Close);
+            await _modalService.ShowAsync(prompt, closeOnBackdropClick: false, closeOnEscape: false);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary)
+            switch (prompt.Choice)
             {
-                ViewModel.SaveStyle();
-                _allowClose = true;
-                Close();
-            }
-            else if (result == ContentDialogResult.Secondary)
-            {
-                _allowClose = true;
-                Close();
+                case UnsavedThemeChangesChoice.Save:
+                    ViewModel.SaveStyle();
+                    ForceClose();
+                    break;
+                case UnsavedThemeChangesChoice.Discard:
+                    ForceClose();
+                    break;
             }
         }
         catch (Exception ex)
         {
-            var errorDialog = new ContentDialog
-            {
-                Title = "Error Saving Theme",
-                Content = ex.Message,
-                CloseButtonText = "OK",
-                RequestedTheme = RootGrid.ActualTheme,
-                XamlRoot = RootGrid.XamlRoot
-            };
-            await errorDialog.ShowAsync();
+            await ShowSaveErrorAsync(ex);
         }
         finally
         {
-            _isCloseDialogOpen = false;
+            _isClosePromptOpen = false;
         }
     }
 
@@ -662,18 +651,13 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void RequestExit()
     {
-        if (_modalService.IsOpen || _isCloseDialogOpen)
-            return;
-
-        if (ViewModel.HasUnsavedChanges)
-            _ = PromptSaveBeforeCloseAsync();
-        else
+        if (CanCloseEditor())
             Close();
     }
 
     private async Task SaveFromMenuAsync()
     {
-        if (_modalService.IsOpen || _isCloseDialogOpen || !ViewModel.HasUnsavedChanges)
+        if (_modalService.IsOpen || _isClosePromptOpen || !ViewModel.HasUnsavedChanges)
             return;
 
         try
@@ -682,16 +666,24 @@ public sealed partial class CardThemeEditorWindow : Window
         }
         catch (Exception ex)
         {
-            var dialog = new ContentDialog
-            {
-                Title = "Error Saving Theme",
-                Content = ex.Message,
-                CloseButtonText = "OK",
-                RequestedTheme = RootGrid.ActualTheme,
-                XamlRoot = RootGrid.XamlRoot
-            };
-            await dialog.ShowAsync();
+            await ShowSaveErrorAsync(ex);
         }
+    }
+
+    private async Task ShowSaveErrorAsync(Exception error)
+    {
+        if (RootGrid.XamlRoot is not { } xamlRoot)
+            return;
+
+        var dialog = new ContentDialog
+        {
+            Title = "Error Saving Theme",
+            Content = error.Message,
+            CloseButtonText = "OK",
+            RequestedTheme = RootGrid.ActualTheme,
+            XamlRoot = xamlRoot
+        };
+        await dialog.ShowAsync();
     }
 
     private async void ImportAssetButton_Click(object sender, RoutedEventArgs e)
