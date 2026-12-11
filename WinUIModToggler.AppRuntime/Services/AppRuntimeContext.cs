@@ -31,7 +31,7 @@ public sealed partial class AppRuntimeContext
     private readonly BehaviorSubject<ObservableCollection<UnresolvedMod>> _unresolvedMods = new([]);
     private readonly BehaviorSubject<List<ModPreset>> _presets = new([]);
     private readonly BehaviorSubject<SelectionMixSnapshot> _mixSnapshot = new(SelectionMixSnapshot.Empty);
-    private readonly Subject<Unit> _modStatesChanged = new();
+    private readonly Subject<IReadOnlySet<ParsedMod>> _modStatesChanged = new();
     private readonly Subject<ModPreviewChange> _modPreviewsChanged = new();
     private GameProfileMixState _mixState = new();
 
@@ -59,7 +59,8 @@ public sealed partial class AppRuntimeContext
     public List<ModPreset> CurrentPresets => _presets.Value;
     public IObservable<SelectionMixSnapshot> MixSnapshot => _mixSnapshot;
     public SelectionMixSnapshot CurrentMixSnapshot => _mixSnapshot.Value;
-    public IObservable<Unit> ModStatesChanged => _modStatesChanged;
+    // Only successful manual changes (including displaced mods) animate on loaded cards.
+    public IObservable<IReadOnlySet<ParsedMod>> ModStatesChanged => _modStatesChanged;
     public IObservable<ModPreviewChange> ModPreviewsChanged => _modPreviewsChanged.AsObservable();
 
     // ===========================================================================
@@ -964,6 +965,7 @@ public sealed partial class AppRuntimeContext
             if (targetResolved is null)
                 return;
 
+            var manualChanges = new HashSet<ParsedMod>();
             var added = new List<string>();
             var removed = new List<string>();
 
@@ -986,6 +988,7 @@ public sealed partial class AppRuntimeContext
                         {
                             if (ModActivation.SetModEnabled(sibling.Mod, profile.Settings, enabled: false))
                             {
+                                manualChanges.Add(sibling.Mod);
                                 removed.Add(SelectionMixEngine.GetNormalizedFolderName(sibling.Mod, disabledPrefix));
                             }
                         }
@@ -994,6 +997,7 @@ public sealed partial class AppRuntimeContext
 
                 if (ModActivation.SetModEnabled(targetMod, profile.Settings, enabled: turningOn))
                 {
+                    manualChanges.Add(targetMod);
                     string norm = SelectionMixEngine.GetNormalizedFolderName(targetMod, disabledPrefix);
                     if (turningOn)
                         added.Add(norm);
@@ -1014,7 +1018,7 @@ public sealed partial class AppRuntimeContext
                 _mixSnapshot.OnNext(eval.Snapshot);
             }
 
-            _modStatesChanged.OnNext(Unit.Default);
+            _modStatesChanged.OnNext(manualChanges);
         }
         finally
         {
@@ -1553,7 +1557,7 @@ public sealed partial class AppRuntimeContext
 
         SaveMixState(settings.ProfileId, eval.ExpectedEnabledMods);
         _mixSnapshot.OnNext(eval.Snapshot);
-        _modStatesChanged.OnNext(Unit.Default);
+        _modStatesChanged.OnNext(new HashSet<ParsedMod>());
         return disabledAnyMod;
     }
 

@@ -23,8 +23,33 @@
         </Border>
 
         <StackPanel Padding="14,12,14,16" Spacing="10">
+            <ComboBox
+                Header="Border Style"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.StyleIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Breathing" />
+                <ComboBoxItem Content="Static" />
+            </ComboBox>
+
+            <StackPanel Spacing="10" Visibility="{x:Bind ViewModel.IsBreathing, Mode=OneWay}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <editorControls:HexColorField Header="Start Color" Hex="{x:Bind ViewModel.StartColorHex, Mode=TwoWay}" />
+                    <editorControls:HexColorField Grid.Column="1" Header="End Color" Hex="{x:Bind ViewModel.EndColorHex, Mode=TwoWay}" />
+                </Grid>
+                <editorControls:NumericDragField
+                    Header="Cycle Duration"
+                    Suffix=" ms"
+                    WholeNumbersOnly="True"
+                    Minimum="100" Maximum="60000"
+                    Value="{x:Bind ViewModel.DurationMilliseconds, Mode=TwoWay}" />
+            </StackPanel>
+
             <editorControls:NumericDragField
-                Header="Breathing Border Thickness"
+                Header="Border Thickness"
                 Value="{x:Bind ViewModel.StrokeThickness, Mode=TwoWay}"
                 Minimum="0"
                 Maximum="20" />
@@ -35,5 +60,8 @@
                 Minimum="0"
                 Maximum="100" />
         </StackPanel>
+        <editorControls:FillSectionControl
+            Visibility="{x:Bind ViewModel.IsStatic, Mode=OneWay}"
+            ViewModel="{x:Bind ViewModel.StaticFill, Mode=OneWay}" />
     </StackPanel>
 </UserControl>

@@ -147,10 +147,21 @@ public sealed partial class ModCardViewModel : ObservableObject
         RefreshState();
     }
 
-    public void RefreshState()
+    // Scoped to the synchronous property notification. Recycled views never inherit a pending fade.
+    public bool IsManualActivationChange { get; private set; }
+
+    public void RefreshState(bool manualChange = false)
     {
-        IsEnabled = ShowActivationState && !Model.Mod.IsDisabled;
-        IsDisabled = !IsEnabled;
+        IsManualActivationChange = manualChange;
+        try
+        {
+            IsEnabled = ShowActivationState && !Model.Mod.IsDisabled;
+            IsDisabled = !IsEnabled;
+        }
+        finally
+        {
+            IsManualActivationChange = false;
+        }
         RefreshPreviewImagePaths();
     }
 

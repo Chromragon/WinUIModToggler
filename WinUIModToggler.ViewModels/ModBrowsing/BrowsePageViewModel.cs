@@ -128,11 +128,11 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
         _runtime.ModStatesChanged
             .ObserveOnUI(_uiScheduler)
-            .Subscribe(_ =>
+            .Subscribe(manualChanges =>
             {
                 foreach (var modVm in _allMods)
                 {
-                    modVm.RefreshState();
+                    modVm.RefreshState(manualChanges.Contains(modVm.Model.Mod));
                 }
             });
 

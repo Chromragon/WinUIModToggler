@@ -507,8 +507,31 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
     }
 }
 
+public enum ActiveBorderStyle { Breathing, Static }
+
+public sealed class ActiveBorderSettings
+{
+    public ActiveBorderStyle Style { get; set; }
+    public string StartColorHex { get; set; } = "#F9DA00";
+    public string EndColorHex { get; set; } = "#8FBB00";
+    public double DurationMilliseconds { get; set; } = 1500;
+    public CardBrushDefinition Fill { get; set; } = CardBrushDefinition.CreateSolid("#F9DA00");
+
+    public ActiveBorderSettings Clone() => new()
+    {
+        Style = Style,
+        StartColorHex = StartColorHex,
+        EndColorHex = EndColorHex,
+        DurationMilliseconds = DurationMilliseconds,
+        Fill = Fill.Clone()
+    };
+}
+
 public sealed class CardSystemElement : CardElementDefinition
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ActiveBorderSettings? ActiveBorder { get; set; }
+
     public double StrokeThickness { get; set; } = 3.0;
     public double CornerRadius { get; set; } = 10.0;
     public string Glyph { get; set; } = string.Empty;
@@ -554,6 +577,7 @@ public sealed class CardSystemElement : CardElementDefinition
     {
         var copy = new CardSystemElement
         {
+            ActiveBorder = ActiveBorder?.Clone(),
             StrokeThickness = StrokeThickness,
             CornerRadius = CornerRadius,
             Glyph = Glyph,

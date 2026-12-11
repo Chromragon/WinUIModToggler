@@ -59,6 +59,8 @@ public sealed partial class ModCard : UserControl
     private CardSystemElement? _prevButtonDef;
     private Button? _nextButton;
     private CardSystemElement? _nextButtonDef;
+    private Storyboard? _activeBorderFade;
+    private bool? _staticBorderShown;
     private Border? _activeBorderElement;
     private CardSystemElement? _activeBorderDef;
     private float _activeBorderStrokeThickness = 2.0f;
@@ -130,7 +132,7 @@ public sealed partial class ModCard : UserControl
             {
                 _currentStyle = targetStyle;
 
-                if (_borderVisual == null && _activeBorderElement != null)
+                if (_borderVisual == null && _activeBorderElement != null && _activeBorderDef?.ActiveBorder?.Style != ActiveBorderStyle.Static)
                 {
                     float borderRadius = Math.Max(0f, (float)(_activeBorderDef?.CornerRadius ?? 0.0));
 
@@ -174,6 +176,7 @@ public sealed partial class ModCard : UserControl
 
     private void ModCard_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
+        ResetActiveBorderFade();
         ResetPreviewPresentation();
         if (_subscribedVm != null)
         {
@@ -287,6 +290,7 @@ public sealed partial class ModCard : UserControl
     private void DisposeCompositionResources()
     {
         StopShadowFade();
+        ResetActiveBorderFade();
 
         if (_activeBorderElement != null)
         {
@@ -643,7 +647,7 @@ public sealed partial class ModCard : UserControl
             ApplyCommonLayoutProperties(control, elementDef);
         }
 
-        if (elementDef.VisibilityConditions.Count != 0 || !elementDef.IsVisible)
+        if (elementDef.ElementType == CardElementType.ActiveBorder || elementDef.VisibilityConditions.Count != 0 || !elementDef.IsVisible)
         {
             _conditionalElements.Add((control, elementDef));
         }
@@ -739,10 +743,16 @@ public sealed partial class ModCard : UserControl
                 };
                 _activeBorderStrokeThickness = borderStroke;
                 _activeBorderDef = sys;
-                SetupActiveBorderComposition(
-                    activeBorder,
-                    _activeBorderStrokeThickness,
-                    borderRadius);
+                if (sys.ActiveBorder is { Style: ActiveBorderStyle.Static } settings)
+                {
+                    activeBorder.BorderThickness = new Thickness(borderStroke);
+                    activeBorder.CornerRadius = new CornerRadius(borderRadius);
+                    activeBorder.BorderBrush = ResolveBrush(settings.Fill);
+                }
+                else
+                {
+                    SetupActiveBorderComposition(activeBorder, borderStroke, borderRadius);
+                }
                 _activeBorderElement = activeBorder;
                 return activeBorder;
             }
@@ -1012,17 +1022,6 @@ public sealed partial class ModCard : UserControl
 
         UpdatePreviewNavigationButtons();
 
-        if (_activeBorderElement != null)
-        {
-            bool isBorderVisible = _activeBorderDef?.IsVisible ?? true;
-            bool isEnabled = vm?.IsEnabled ?? true;
-            var targetActiveBorderVisibility = (isBorderVisible && isEnabled) ? Visibility.Visible : Visibility.Collapsed;
-            if (_activeBorderElement.Visibility != targetActiveBorderVisibility)
-            {
-                _activeBorderElement.Visibility = targetActiveBorderVisibility;
-            }
-        }
-
         if (_stackShadowLinks.Count > 0)
         {
             _needsShadowBoundsSync = true;
@@ -1090,6 +1089,16 @@ public sealed partial class ModCard : UserControl
                 {
                     shouldShow = false;
                     break;
+                }
+            }
+
+            if (ReferenceEquals(element, _activeBorderElement))
+            {
+                shouldShow &= isEnabled;
+                if (_activeBorderDef?.ActiveBorder?.Style == ActiveBorderStyle.Static)
+                {
+                    UpdateStaticBorder(element, shouldShow, vm?.IsManualActivationChange == true);
+                    continue;
                 }
             }
 
@@ -1297,6 +1306,42 @@ public sealed partial class ModCard : UserControl
         }
     }
 
+    private void ResetActiveBorderFade()
+    {
+        _activeBorderFade?.Stop();
+        _activeBorderFade = null;
+        _staticBorderShown = null;
+    }
+
+    private void UpdateStaticBorder(FrameworkElement border, bool show, bool manualChange)
+    {
+        // Preview refreshes and IsDisabled notifications can follow the same toggle.
+        if (_staticBorderShown == show)
+            return;
+
+        bool animate = manualChange && _staticBorderShown.HasValue && IsLoaded && !_isExitCopy && !IsPreview;
+        double from = border.Opacity;
+        ResetActiveBorderFade();
+        _staticBorderShown = show;
+        double to = show ? Math.Clamp(_activeBorderDef!.Opacity, 0, 1) : 0;
+        border.Opacity = to;
+        if (!animate || from == to)
+            return;
+
+        var fade = new DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(140),
+            FillBehavior = FillBehavior.Stop
+        };
+        Storyboard.SetTarget(fade, border);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        _activeBorderFade = new Storyboard();
+        _activeBorderFade.Children.Add(fade);
+        _activeBorderFade.Begin();
+    }
+
     private void SetupActiveBorderComposition(
         Border targetBorder,
         float strokeThickness,
@@ -1311,15 +1356,16 @@ public sealed partial class ModCard : UserControl
 
             var borderElementVisual = ElementCompositionPreview.GetElementVisual(targetBorder);
 
-            Color dimColor = Color.FromArgb(255, 0x8F, 0xBB, 0x00);
-            Color brightColor = Color.FromArgb(255, 0xF9, 0xDA, 0x00);
+            var settings = _activeBorderDef!.ActiveBorder;
+            Color dimColor = (settings?.EndColorHex ?? "#8FBB00").ToColor(Color.FromArgb(255, 0x8F, 0xBB, 0x00));
+            Color brightColor = (settings?.StartColorHex ?? "#F9DA00").ToColor(Color.FromArgb(255, 0xF9, 0xDA, 0x00));
 
             var colorBrush = compositor.CreateColorBrush();
             colorBrush.Color = dimColor;
             _compColorBrush = colorBrush;
 
             var colorAnimation = compositor.CreateExpressionAnimation("ColorLerp(brightColor, dimColor, shared.Progress)");
-            colorAnimation.SetReferenceParameter("shared", syncService.SharedPropertySet);
+            colorAnimation.SetReferenceParameter("shared", syncService.GetLoop(_activeBorderDef));
             colorAnimation.SetColorParameter("brightColor", brightColor);
             colorAnimation.SetColorParameter("dimColor", dimColor);
             colorBrush.StartAnimation("Color", colorAnimation);

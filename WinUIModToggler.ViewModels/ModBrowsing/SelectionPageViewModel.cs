@@ -195,13 +195,13 @@ public sealed partial class SelectionPageViewModel : ObservableObject
 
         _runtime.ModStatesChanged
             .ObserveOnUI(_uiScheduler)
-            .Subscribe(_ =>
+            .Subscribe(manualChanges =>
             {
                 foreach (var card in Mods.Cast<ModCardViewModel>())
                 {
                     bool isEnabled = !card.Model.Mod.IsDisabled;
                     if (card.IsEnabled != isEnabled)
-                        card.RefreshState();
+                        card.RefreshState(manualChanges.Contains(card.Model.Mod));
                 }
             });
     }

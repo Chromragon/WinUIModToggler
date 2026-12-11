@@ -19,6 +19,9 @@ public sealed partial class FillSectionViewModel : ObservableObject
         new(CardBrushType.BackdropBlur, "Backdrop Blur")
     ];
 
+    private static readonly BrushTypeOption[] BorderBrushTypes =
+        BackgroundBrushTypes.Where(option => option.Type is CardBrushType.SolidColor or CardBrushType.LinearGradient).ToArray();
+
     private static readonly BrushTypeOption[] ForegroundBrushTypes =
         BackgroundBrushTypes.Where(option => option.Type != CardBrushType.Pattern).ToArray();
 
@@ -99,14 +102,15 @@ public sealed partial class FillSectionViewModel : ObservableObject
         CardBrushDefinition brush,
         Action onChanged,
         string title = "Fill",
-        bool allowPatterns = true)
+        bool allowPatterns = true,
+        bool borderOnly = false)
     {
         _brush = brush;
         _onChanged = onChanged;
         Title = title?.ToUpperInvariant() ?? string.Empty;
 
         _suppressUpdates = true;
-        _brushTypeOptions = allowPatterns ? BackgroundBrushTypes : ForegroundBrushTypes;
+        _brushTypeOptions = borderOnly ? BorderBrushTypes : allowPatterns ? BackgroundBrushTypes : ForegroundBrushTypes;
         BrushTypeLabels = _brushTypeOptions.Select(option => option.Label).ToArray();
         var type = brush.Type switch
         {
