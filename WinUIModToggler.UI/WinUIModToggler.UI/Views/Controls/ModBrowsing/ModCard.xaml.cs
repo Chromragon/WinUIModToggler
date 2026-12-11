@@ -60,7 +60,7 @@ public sealed partial class ModCard : UserControl
     private Button? _nextButton;
     private CardSystemElement? _nextButtonDef;
     private Storyboard? _activeBorderFade;
-    private bool? _staticBorderShown;
+    private bool? _activeBorderShown;
     private Border? _activeBorderElement;
     private CardSystemElement? _activeBorderDef;
     private float _activeBorderStrokeThickness = 2.0f;
@@ -1094,12 +1094,9 @@ public sealed partial class ModCard : UserControl
 
             if (ReferenceEquals(element, _activeBorderElement))
             {
-                shouldShow &= isEnabled;
-                if (_activeBorderDef?.ActiveBorder?.Style == ActiveBorderStyle.Static)
-                {
-                    UpdateStaticBorder(element, shouldShow, vm?.IsManualActivationChange == true);
-                    continue;
-                }
+                // Fade the host so the breathing brush stays on its shared color cycle.
+                UpdateActiveBorderOpacity(element, shouldShow && isEnabled, vm?.IsManualActivationChange == true);
+                continue;
             }
 
             var targetVisibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
@@ -1310,19 +1307,19 @@ public sealed partial class ModCard : UserControl
     {
         _activeBorderFade?.Stop();
         _activeBorderFade = null;
-        _staticBorderShown = null;
+        _activeBorderShown = null;
     }
 
-    private void UpdateStaticBorder(FrameworkElement border, bool show, bool manualChange)
+    private void UpdateActiveBorderOpacity(FrameworkElement border, bool show, bool manualChange)
     {
         // Preview refreshes and IsDisabled notifications can follow the same toggle.
-        if (_staticBorderShown == show)
+        if (_activeBorderShown == show)
             return;
 
-        bool animate = manualChange && _staticBorderShown.HasValue && IsLoaded && !_isExitCopy && !IsPreview;
+        bool animate = manualChange && _activeBorderShown.HasValue && IsLoaded && !_isExitCopy && !IsPreview;
         double from = border.Opacity;
         ResetActiveBorderFade();
-        _staticBorderShown = show;
+        _activeBorderShown = show;
         double to = show ? Math.Clamp(_activeBorderDef!.Opacity, 0, 1) : 0;
         border.Opacity = to;
         if (!animate || from == to)
