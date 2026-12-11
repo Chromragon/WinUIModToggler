@@ -7,6 +7,22 @@
     xmlns:sections="using:WinUIModToggler.ViewModels.CardThemeEditor.Sections"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <StaticResource x:Key="VisibilityConditionStrokeBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="VisibilityConditionStrokeBrush" Color="#26FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="VisibilityConditionStrokeBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
     <StackPanel Spacing="0">
         <Border
             Background="{ThemeResource LayerFillColorDefaultBrush}"
@@ -36,7 +52,7 @@
                         <DataTemplate x:DataType="sections:VisibilityConditionOption">
                             <Grid
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderBrush="{ThemeResource VisibilityConditionStrokeBrush}"
                                 BorderThickness="1"
                                 ColumnSpacing="6"
                                 CornerRadius="6">
