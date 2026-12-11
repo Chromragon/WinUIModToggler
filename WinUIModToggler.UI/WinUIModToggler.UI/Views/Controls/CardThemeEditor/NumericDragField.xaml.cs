@@ -96,7 +96,7 @@ public sealed partial class NumericDragField : UserControl
         RefreshText();
     }
 
-    private void CommitText()
+    internal void CommitText()
     {
         if (ValueTextBox.Text == FormatValue())
             return;

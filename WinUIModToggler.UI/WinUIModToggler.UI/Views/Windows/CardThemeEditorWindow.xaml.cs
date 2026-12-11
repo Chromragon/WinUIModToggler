@@ -4,11 +4,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Storage.Pickers;
+using VirtualKey = Windows.System.VirtualKey;
+using Windows.UI.Core;
 using WinRT.Interop;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
@@ -216,7 +220,7 @@ public sealed partial class CardThemeEditorWindow : Window
         ApplyPreviewBackdrop(Enum.Parse<AppBackdrop>((string)((MenuFlyoutItem)sender).Tag));
 
     private void ApplyPreviewBackdrop(AppBackdrop backdrop) =>
-        SolidPreviewBackdrop.Visibility = _previewBackdrop.SetMaterial(backdrop)
+        SolidBackdrop.Visibility = _previewBackdrop.SetMaterial(backdrop)
             ? Visibility.Collapsed
             : Visibility.Visible;
 
@@ -640,10 +644,52 @@ public sealed partial class CardThemeEditorWindow : Window
     // ==========================================
     private async void SaveMenuItem_Click(object sender, RoutedEventArgs e) => await SaveFromMenuAsync();
 
-    private async void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    private async void EditorRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key != VirtualKey.S || !IsKeyDown(VirtualKey.Control) ||
+            IsKeyDown(VirtualKey.Shift) || IsKeyDown(VirtualKey.Menu))
+        {
+            return;
+        }
+
         e.Handled = true;
+        if (e.KeyStatus.WasKeyDown || _modalService.IsOpen || _isClosePromptOpen)
+            return;
+
+        CommitFocusedField();
         await SaveFromMenuAsync();
+    }
+
+    private static bool IsKeyDown(VirtualKey key) =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
+
+    private void CommitFocusedField()
+    {
+        if (RootGrid.XamlRoot is not { } xamlRoot)
+            return;
+
+        AutoSuggestBox? fontPicker = null;
+        var element = FocusManager.GetFocusedElement(xamlRoot) as DependencyObject;
+        while (element is not null && element != RootGrid)
+        {
+            switch (element)
+            {
+                case NumericDragField numeric:
+                    numeric.CommitText();
+                    return;
+                case HexColorField hex:
+                    hex.CommitHexText();
+                    return;
+                case AutoSuggestBox picker:
+                    fontPicker = picker;
+                    break;
+                case TypographySectionControl typography when fontPicker is not null:
+                    typography.CommitFont(fontPicker);
+                    return;
+            }
+
+            element = VisualTreeHelper.GetParent(element);
+        }
     }
 
     private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => RequestExit();

@@ -9,15 +9,26 @@
     xmlns:editorVm="using:WinUIModToggler.ViewModels.CardThemeEditor"
     mc:Ignorable="d">
 
-    <Grid x:Name="RootGrid" Background="Transparent" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="RootGrid" Background="Transparent" KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="EditorRoot_PreviewKeyDown">
         <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
             <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="ExitAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <Border
+            x:Name="SolidBackdrop"
+            Grid.RowSpan="2"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <Border
+            Grid.Row="0"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            IsHitTestVisible="False" />
 
         <TitleBar
             x:Name="EditorTitleBar"
@@ -242,6 +253,10 @@
                     </Grid>
                 </Grid>
 
+                <!-- Keep the splitter columns solid while the preview material is active. -->
+                <Border Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" IsHitTestVisible="False" />
+                <Border Grid.Column="3" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" IsHitTestVisible="False" />
+
                 <!-- Vertical GridSplitter -->
                 <controls:GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
@@ -249,10 +264,8 @@
                 <!-- 2. CENTER PANE: PREVIEW CANVAS             -->
                 <!-- ========================================== -->
                 <Grid Grid.Column="2">
-                    <Border x:Name="SolidPreviewBackdrop"
-                            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                            IsHitTestVisible="False" />
                     <Border x:Name="PreviewBackgroundTint" IsHitTestVisible="False" />
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" IsHitTestVisible="False" />
                     <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Padding="40">
                         <ContentPresenter x:Name="PreviewCardHost" />
                     </Grid>

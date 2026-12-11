@@ -110,7 +110,7 @@ public sealed partial class HexColorField : UserControl
         }
     }
 
-    private void CommitHexText()
+    internal void CommitHexText()
     {
         if (TryReadColor(HexTextBox.Text, allowLegacyLength: true, out var color))
             ApplyColor(color);

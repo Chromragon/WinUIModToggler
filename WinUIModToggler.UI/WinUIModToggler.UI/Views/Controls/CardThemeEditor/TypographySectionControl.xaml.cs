@@ -56,8 +56,10 @@ public sealed partial class TypographySectionControl : UserControl
     private void FontFamily_LostFocus(object sender, RoutedEventArgs e)
     {
         if (sender is AutoSuggestBox box)
-            CommitFont(box, box.Text);
+            CommitFont(box);
     }
+
+    internal void CommitFont(AutoSuggestBox box) => CommitFont(box, box.Text);
 
     private void CommitFont(AutoSuggestBox box, string text)
     {
