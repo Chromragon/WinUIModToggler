@@ -20,6 +20,9 @@ public sealed partial class NumericDragField : UserControl
     [GeneratedDependencyProperty]
     public partial string? Header { get; set; }
 
+    [GeneratedDependencyProperty(DefaultValue = Visibility.Visible)]
+    public partial Visibility HeaderVisibility { get; set; }
+
     [GeneratedDependencyProperty(DefaultValue = double.MinValue)]
     public partial double Minimum { get; set; }
 

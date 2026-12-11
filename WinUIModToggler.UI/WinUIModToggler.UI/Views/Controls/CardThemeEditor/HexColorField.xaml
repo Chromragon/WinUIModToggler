@@ -5,7 +5,7 @@
     xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor">
 
     <StackPanel Spacing="8">
-        <TextBlock Text="{x:Bind Header, Mode=OneWay}" LineHeight="20" />
+        <TextBlock Visibility="{x:Bind HeaderVisibility, Mode=OneWay}" Text="{x:Bind Header, Mode=OneWay}" LineHeight="20" />
         <Grid>
             <!-- AcceptsReturn removes the clear button. The text handler keeps input on one line. -->
             <TextBox

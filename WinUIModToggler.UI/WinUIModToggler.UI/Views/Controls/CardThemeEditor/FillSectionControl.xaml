@@ -7,6 +7,7 @@
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:models="using:WinUIModToggler.AppRuntime.Models"
     xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
+    xmlns:sections="using:WinUIModToggler.ViewModels.CardThemeEditor.Sections"
     mc:Ignorable="d">
 
     <StackPanel Spacing="0">
@@ -76,22 +77,71 @@
                 </toolkitControls:Case>
 
                 <toolkitControls:Case Value="LinearGradient">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <editorControls:HexColorField
-                            Grid.Column="0"
-                            Header="Start Color"
-                            Hex="{x:Bind ViewModel.GradientStartColorHex, Mode=TwoWay}" />
-
-                        <editorControls:HexColorField
-                            Grid.Column="1"
-                            Header="End Color"
-                            Hex="{x:Bind ViewModel.GradientEndColorHex, Mode=TwoWay}" />
-                    </Grid>
+                    <StackPanel Spacing="6">
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="32" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Text="Position" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Color" />
+                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="Opacity" />
+                            <Button
+                                Grid.Column="3"
+                                Width="32" Height="32" Padding="0"
+                                Click="AddGradientStop_Click"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                AutomationProperties.Name="Add stop"
+                                ToolTipService.ToolTip="Add stop">
+                                <FontIcon Glyph="&#xE710;" FontSize="12" />
+                            </Button>
+                        </Grid>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.GradientStops, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="sections:GradientStopViewModel">
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="32" />
+                                        </Grid.ColumnDefinitions>
+                                        <editorControls:NumericDragField
+                                            Header="Position" HeaderVisibility="Collapsed"
+                                            Suffix="%" Minimum="0" Maximum="100"
+                                            Value="{x:Bind PositionPercent, Mode=TwoWay}" />
+                                        <editorControls:HexColorField
+                                            Grid.Column="1"
+                                            Header="Color" HeaderVisibility="Collapsed"
+                                            Hex="{x:Bind ColorHex, Mode=TwoWay}" />
+                                        <editorControls:NumericDragField
+                                            Grid.Column="2"
+                                            Header="Opacity" HeaderVisibility="Collapsed"
+                                            Suffix="%" Minimum="0" Maximum="100"
+                                            Value="{x:Bind OpacityPercent, Mode=TwoWay}" />
+                                        <Button
+                                            Grid.Column="3"
+                                            Width="32" Height="32" Padding="0"
+                                            IsEnabled="{x:Bind CanRemove, Mode=OneWay}"
+                                            Tag="{x:Bind}"
+                                            Click="RemoveGradientStop_Click"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            AutomationProperties.Name="Remove stop"
+                                            ToolTipService.ToolTip="Remove stop">
+                                            <FontIcon Glyph="&#xE921;" FontSize="12" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </toolkitControls:Case>
 
                 <toolkitControls:Case Value="ThemeResource">

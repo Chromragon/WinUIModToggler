@@ -1212,12 +1212,13 @@ public sealed partial class ModCard : UserControl
                     EndPoint = new Point(brushDef.EndX, brushDef.EndY),
                     Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
                 };
-                foreach (var stop in brushDef.GradientStops)
+                foreach (var stop in brushDef.GradientStops.OrderBy(stop => stop.Offset))
                 {
-                    var solid = stop.ColorHex.ToSolidColorBrush("#FFFFFF");
+                    Color color = stop.ColorHex.ToColor(Colors.White);
+                    color.A = (byte)Math.Round(color.A * Math.Clamp(stop.Opacity, 0.0, 1.0));
                     grad.GradientStops.Add(new GradientStop
                     {
-                        Color = solid.Color,
+                        Color = color,
                         Offset = stop.Offset
                     });
                 }

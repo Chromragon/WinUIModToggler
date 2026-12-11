@@ -241,6 +241,7 @@ public sealed class CardGradientStop
     }
 
     public double Offset { get; set; } = 0.0;
+    public double Opacity { get; set; } = 1.0;
 
     public CardGradientStop()
     {
@@ -252,7 +253,7 @@ public sealed class CardGradientStop
         Offset = offset;
     }
 
-    public CardGradientStop Clone() => new(ColorHex, Offset);
+    public CardGradientStop Clone() => new(ColorHex, Offset) { Opacity = Opacity };
 }
 
 public sealed class CardBrushDefinition

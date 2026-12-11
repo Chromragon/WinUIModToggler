@@ -22,6 +22,9 @@ public sealed partial class HexColorField : UserControl
     [GeneratedDependencyProperty]
     public partial string? Header { get; set; }
 
+    [GeneratedDependencyProperty(DefaultValue = Visibility.Visible)]
+    public partial Visibility HeaderVisibility { get; set; }
+
     public static readonly DependencyProperty HexProperty = DependencyProperty.Register(
         nameof(Hex), typeof(string), typeof(HexColorField), new PropertyMetadata("#FFFFFF", OnHexChanged));
 

@@ -58,17 +58,12 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public CardBrushType BrushType => BrushTypeIndex >= 0 && BrushTypeIndex < _brushTypeOptions.Length
         ? _brushTypeOptions[BrushTypeIndex].Type
         : CardBrushType.DiagonalStripes;
-    public bool ShowStandaloneOpacity => BrushType is not (CardBrushType.None or CardBrushType.Pattern or CardBrushType.SolidColor);
+    public bool ShowStandaloneOpacity => BrushType is not (CardBrushType.None or CardBrushType.Pattern or CardBrushType.SolidColor or CardBrushType.LinearGradient);
 
     [ObservableProperty]
     public partial string SolidColorHex { get; set; } = "#FFFFFF";
 
-    [ObservableProperty]
-    public partial string GradientStartColorHex { get; set; } = "#525C75";
-
-    [ObservableProperty]
-    public partial string GradientEndColorHex { get; set; } = "#182337";
-
+    public ObservableCollection<GradientStopViewModel> GradientStops { get; }
     public ObservableCollection<string> ThemeBrushLabels { get; }
 
     [ObservableProperty]
@@ -138,11 +133,8 @@ public sealed partial class FillSectionViewModel : ObservableObject
         OpacityPercent = Math.Round(brush.Opacity * 100.0, 0);
         UpdatePatternOpacityFields();
 
-        if (brush.GradientStops.Count >= 1)
-            GradientStartColorHex = brush.GradientStops[0].ColorHex;
-        if (brush.GradientStops.Count >= 2)
-            GradientEndColorHex = brush.GradientStops[1].ColorHex;
-
+        GradientStops = new(brush.GradientStops.Select(CreateStopViewModel));
+        UpdateGradientStopRemoval();
         _suppressUpdates = false;
     }
 
@@ -157,6 +149,12 @@ public sealed partial class FillSectionViewModel : ObservableObject
             _brush.PatternBackgroundOpacity ??= _brush.EffectivePatternBackgroundOpacity;
             _brush.PatternStripeOpacity ??= _brush.EffectivePatternStripeOpacity;
         }
+        if (_brush.Type == CardBrushType.LinearGradient)
+        {
+            ApplyGradientOpacity();
+            _brush.Opacity = OpacityPercent / 100.0;
+        }
+
         _brush.Type = newType;
 
         // Ensure visible opacity if switching from None
@@ -177,17 +175,9 @@ public sealed partial class FillSectionViewModel : ObservableObject
                 break;
 
             case CardBrushType.LinearGradient:
-                if (string.IsNullOrWhiteSpace(GradientStartColorHex))
-                {
-                    GradientStartColorHex = "#525C75";
-                }
-                if (string.IsNullOrWhiteSpace(GradientEndColorHex))
-                {
-                    GradientEndColorHex = "#182337";
-                }
-                EnsureTwoGradientStops();
-                _brush.GradientStops[0].ColorHex = GradientStartColorHex;
-                _brush.GradientStops[1].ColorHex = GradientEndColorHex;
+                _brush.Opacity = 1.0;
+                if (GradientStops.Count == 0)
+                    AddDefaultGradientStops();
                 break;
 
             case CardBrushType.ThemeResource:
@@ -226,26 +216,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
             return;
 
         _brush.SolidColorHex = value.Trim();
-        _onChanged();
-    }
-
-    partial void OnGradientStartColorHexChanged(string value)
-    {
-        if (_suppressUpdates || string.IsNullOrWhiteSpace(value))
-            return;
-
-        EnsureTwoGradientStops();
-        _brush.GradientStops[0].ColorHex = value.Trim();
-        _onChanged();
-    }
-
-    partial void OnGradientEndColorHexChanged(string value)
-    {
-        if (_suppressUpdates || string.IsNullOrWhiteSpace(value))
-            return;
-
-        EnsureTwoGradientStops();
-        _brush.GradientStops[1].ColorHex = value.Trim();
         _onChanged();
     }
 
@@ -356,13 +326,90 @@ public sealed partial class FillSectionViewModel : ObservableObject
         _onChanged();
     }
 
-    private void EnsureTwoGradientStops()
+    private GradientStopViewModel CreateStopViewModel(CardGradientStop stop) =>
+        new(stop, _brush, ApplyGradientOpacity, _onChanged);
+
+    // Fold the legacy brush multiplier into every stop before editing individual opacity.
+    // Simply inspecting a layer must leave the saved theme untouched.
+    private void ApplyGradientOpacity()
     {
-        while (_brush.GradientStops.Count < 2)
+        if (_brush.Opacity == 1.0)
+            return;
+
+        foreach (var stop in _brush.GradientStops)
+            stop.Opacity = Math.Clamp(stop.Opacity, 0, 1) * Math.Clamp(_brush.Opacity, 0, 1);
+
+        _brush.Opacity = 1.0;
+    }
+
+    public void AddGradientStop()
+    {
+        if (GradientStops.Count == 0)
         {
-            _brush.GradientStops.Add(new CardGradientStop(
-                _brush.GradientStops.Count == 0 ? GradientStartColorHex : GradientEndColorHex,
-                _brush.GradientStops.Count == 0 ? 0.0 : 1.0));
+            AddDefaultGradientStops();
+            _onChanged();
+            return;
         }
+
+        var orderedStops = GradientStops.OrderBy(stop => stop.Model.Offset).ToArray();
+        var source = orderedStops[0].Model;
+        int insertIndex = GradientStops.IndexOf(orderedStops[0]);
+        double start = 0.0;
+        double end = Math.Clamp(source.Offset, 0.0, 1.0);
+
+        // Put the new stop in the widest interval, including the space before and after the stops.
+        for (int i = 0; i < orderedStops.Length; i++)
+        {
+            var next = i + 1 < orderedStops.Length ? orderedStops[i + 1] : null;
+            double candidateStart = Math.Clamp(orderedStops[i].Model.Offset, 0.0, 1.0);
+            double candidateEnd = next is null ? 1.0 : Math.Clamp(next.Model.Offset, 0.0, 1.0);
+            if (candidateEnd - candidateStart <= end - start)
+                continue;
+
+            start = candidateStart;
+            end = candidateEnd;
+            source = orderedStops[i].Model;
+            insertIndex = next is null ? GradientStops.Count : GradientStops.IndexOf(next);
+        }
+
+        var stop = source.Clone();
+        stop.Offset = (start + end) / 2;
+        InsertGradientStop(insertIndex, stop);
+        UpdateGradientStopRemoval();
+        _onChanged();
+    }
+
+    public void RemoveGradientStop(GradientStopViewModel stop)
+    {
+        if (GradientStops.Count <= 2)
+            return;
+
+        int index = GradientStops.IndexOf(stop);
+        if (index < 0)
+            return;
+
+        _brush.GradientStops.RemoveAt(index);
+        GradientStops.RemoveAt(index);
+        UpdateGradientStopRemoval();
+        _onChanged();
+    }
+
+    private void AddDefaultGradientStops()
+    {
+        InsertGradientStop(0, new CardGradientStop("#525C75", 0.0));
+        InsertGradientStop(1, new CardGradientStop("#182337", 1.0));
+    }
+
+    private void InsertGradientStop(int index, CardGradientStop stop)
+    {
+        _brush.GradientStops.Insert(index, stop);
+        GradientStops.Insert(index, CreateStopViewModel(stop));
+    }
+
+    private void UpdateGradientStopRemoval()
+    {
+        bool canRemove = GradientStops.Count > 2;
+        foreach (var stop in GradientStops)
+            stop.CanRemove = canRemove;
     }
 }

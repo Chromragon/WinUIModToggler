@@ -1,4 +1,5 @@
 using CommunityToolkit.WinUI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 
@@ -12,5 +13,13 @@ public sealed partial class FillSectionControl : UserControl
     public FillSectionControl()
     {
         this.InitializeComponent();
+    }
+
+    private void AddGradientStop_Click(object sender, RoutedEventArgs e) => ViewModel?.AddGradientStop();
+
+    private void RemoveGradientStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: GradientStopViewModel stop })
+            ViewModel?.RemoveGradientStop(stop);
     }
 }
