@@ -53,7 +53,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BrushType))]
-    [NotifyPropertyChangedFor(nameof(ShowStandaloneOpacity))]
     public partial int BrushTypeIndex { get; set; }
 
     public IReadOnlyList<string> BrushTypeLabels { get; }
@@ -61,7 +60,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public CardBrushType BrushType => BrushTypeIndex >= 0 && BrushTypeIndex < _brushTypeOptions.Length
         ? _brushTypeOptions[BrushTypeIndex].Type
         : CardBrushType.DiagonalStripes;
-    public bool ShowStandaloneOpacity => BrushType is not (CardBrushType.None or CardBrushType.Pattern or CardBrushType.SolidColor or CardBrushType.LinearGradient);
 
     [ObservableProperty]
     public partial string SolidColorHex { get; set; } = "#FFFFFF";

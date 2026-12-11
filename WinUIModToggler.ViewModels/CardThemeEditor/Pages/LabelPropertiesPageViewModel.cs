@@ -11,7 +11,7 @@ public sealed partial class LabelPropertiesPageViewModel : ObservableObject
     public VisibilitySectionViewModel VisibilitySection { get; }
     public SizeSectionViewModel SizeSection { get; }
     public AlignmentSectionViewModel AlignmentSection { get; }
-    public MarginSectionViewModel MarginSection { get; }
+    public FourValueEditorViewModel MarginSection { get; }
     public TypographySectionViewModel TypographySection { get; }
     public FillSectionViewModel ForegroundSection { get; }
 
@@ -26,7 +26,7 @@ public sealed partial class LabelPropertiesPageViewModel : ObservableObject
         VisibilitySection = new VisibilitySectionViewModel(element, onChanged);
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
-        MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
+        MarginSection = FourValueEditorViewModel.ForSpacing(element.Margin, onChanged, "Margin", minimum: -200);
         TypographySection = new TypographySectionViewModel(element, style.Fonts.Keys, onChanged, title: "Typography");
         ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Text Fill", allowPatterns: false);
     }

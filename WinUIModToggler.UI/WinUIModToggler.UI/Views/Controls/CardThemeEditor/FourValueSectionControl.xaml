@@ -1,0 +1,25 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.FourValueSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor">
+
+    <StackPanel>
+        <Border
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,1"
+            Padding="14,6">
+            <TextBlock
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                FontSize="11"
+                FontWeight="SemiBold"
+                CharacterSpacing="60"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                VerticalAlignment="Center" />
+        </Border>
+        <editorControls:FourValueEditor
+            Margin="14,12,14,16"
+            ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+    </StackPanel>
+</UserControl>

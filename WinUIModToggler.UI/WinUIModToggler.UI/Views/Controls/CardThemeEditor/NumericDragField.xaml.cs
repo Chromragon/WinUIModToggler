@@ -32,6 +32,9 @@ public sealed partial class NumericDragField : UserControl
     [GeneratedDependencyProperty(DefaultValue = false)]
     public partial bool WholeNumbersOnly { get; set; }
 
+    [GeneratedDependencyProperty]
+    public partial double MixedValueBaseline { get; set; }
+
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value), typeof(double), typeof(NumericDragField), new PropertyMetadata(0d, OnDisplayValueChanged));
 
@@ -59,22 +62,29 @@ public sealed partial class NumericDragField : UserControl
     private static void OnDisplayValueChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) =>
         ((NumericDragField)sender).RefreshText();
 
-    private string FormatValue() => Value.ToString(CultureInfo.CurrentCulture) + Suffix;
+    private double EditBaseline => double.IsNaN(Value) ? MixedValueBaseline : Value;
+
+    private string FormatValue() => double.IsNaN(Value)
+        ? string.Empty
+        : Value.ToString(CultureInfo.CurrentCulture) + Suffix;
 
     private void RefreshText()
     {
         if (ValueTextBox is not null)
+        {
+            ValueTextBox.PlaceholderText = double.IsNaN(Value) ? "Mixed" : string.Empty;
             ValueTextBox.Text = FormatValue();
+        }
     }
 
-    private double ReadEditedValue()
+    private bool TryReadEditedValue(out double value)
     {
         string text = ValueTextBox.Text.Trim();
         if (Suffix.Length > 0 && text.EndsWith(Suffix, StringComparison.Ordinal))
             text = text[..^Suffix.Length];
 
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) &&
-            double.IsFinite(value) ? value : Value;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
+            double.IsFinite(value);
     }
 
     private void SetEditedValue(double value)
@@ -88,8 +98,13 @@ public sealed partial class NumericDragField : UserControl
 
     private void CommitText()
     {
-        if (ValueTextBox.Text != FormatValue())
-            SetEditedValue(ReadEditedValue());
+        if (ValueTextBox.Text == FormatValue())
+            return;
+
+        if (TryReadEditedValue(out double value))
+            SetEditedValue(value);
+        else
+            RefreshText();
     }
 
     private void OnBeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs args) =>
@@ -111,7 +126,8 @@ public sealed partial class NumericDragField : UserControl
                 break;
             case VirtualKey.Up:
             case VirtualKey.Down:
-                SetEditedValue(ReadEditedValue() + (e.Key == VirtualKey.Up ? 1 : -1));
+                double baseline = TryReadEditedValue(out double value) ? value : EditBaseline;
+                SetEditedValue(baseline + (e.Key == VirtualKey.Up ? 1 : -1));
                 break;
             default:
                 return;
@@ -134,7 +150,7 @@ public sealed partial class NumericDragField : UserControl
         CommitText();
         _dragPointerId = e.Pointer.PointerId;
         _dragStartX = point.Position.X;
-        _dragStartValue = Value;
+        _dragStartValue = EditBaseline;
         e.Handled = true;
     }
 
@@ -146,7 +162,7 @@ public sealed partial class NumericDragField : UserControl
         double distance = e.GetCurrentPoint(this).Position.X - _dragStartX;
         double steps = Math.Round(distance / DragDistancePerStep);
         double nextValue = Math.Clamp(_dragStartValue + steps, Minimum, Maximum);
-        if (nextValue != Value)
+        if (nextValue != Value && (!double.IsNaN(Value) || nextValue != _dragStartValue))
             SetEditedValue(nextValue);
 
         e.Handled = true;

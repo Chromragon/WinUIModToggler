@@ -11,11 +11,11 @@
         <StackPanel Spacing="0">
             <editorControls:LayerIdentitySectionControl ViewModel="{x:Bind ViewModel.IdentitySection, Mode=OneWay}" />
             <editorControls:VisibilitySectionControl ViewModel="{x:Bind ViewModel.VisibilitySection, Mode=OneWay}" />
-            <editorControls:TypographySectionControl ViewModel="{x:Bind ViewModel.TypographySection, Mode=OneWay}" />
-            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.ForegroundSection, Mode=OneWay}" />
+            <editorControls:FourValueSectionControl ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
             <editorControls:SizeSectionControl ViewModel="{x:Bind ViewModel.SizeSection, Mode=OneWay}" />
             <editorControls:AlignmentSectionControl ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
-            <editorControls:MarginSectionControl ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
+            <editorControls:TypographySectionControl ViewModel="{x:Bind ViewModel.TypographySection, Mode=OneWay}" />
+            <editorControls:FillSectionControl ViewModel="{x:Bind ViewModel.ForegroundSection, Mode=OneWay}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

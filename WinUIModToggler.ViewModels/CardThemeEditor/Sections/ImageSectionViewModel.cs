@@ -13,24 +13,14 @@ public sealed partial class ImageSectionViewModel : ObservableObject
 
     public string Title { get; }
     public ObservableCollection<string> AvailableAssets { get; } = [];
+    public bool HasImageAssets => AvailableAssets.Count > 0;
+    public string AssetPlaceholder => HasImageAssets ? "Select image asset..." : "No image assets";
 
     [ObservableProperty]
     public partial string? SelectedAssetFileName { get; set; }
 
     [ObservableProperty]
     public partial int StretchIndex { get; set; }
-
-    [ObservableProperty]
-    public partial double CornerTopLeft { get; set; }
-
-    [ObservableProperty]
-    public partial double CornerTopRight { get; set; }
-
-    [ObservableProperty]
-    public partial double CornerBottomRight { get; set; }
-
-    [ObservableProperty]
-    public partial double CornerBottomLeft { get; set; }
 
     public ImageSectionViewModel(
         CardImageElement image,
@@ -46,7 +36,6 @@ public sealed partial class ImageSectionViewModel : ObservableObject
         RefreshAssets();
 
         _suppressUpdates = true;
-        SelectedAssetFileName = image.AssetFileName;
         StretchIndex = image.Stretch?.ToLowerInvariant() switch
         {
             "uniform" => 1,
@@ -54,23 +43,31 @@ public sealed partial class ImageSectionViewModel : ObservableObject
             "none" => 3,
             _ => 0 // UniformToFill
         };
-        CornerTopLeft = image.CornerRadius.TopLeft;
-        CornerTopRight = image.CornerRadius.TopRight;
-        CornerBottomRight = image.CornerRadius.BottomRight;
-        CornerBottomLeft = image.CornerRadius.BottomLeft;
         _suppressUpdates = false;
     }
 
     public void RefreshAssets()
     {
-        AvailableAssets.Clear();
-        foreach (var asset in _style.AssetFiles)
+        _suppressUpdates = true;
+        try
         {
-            if (IsImageFile(asset))
+            AvailableAssets.Clear();
+            foreach (var asset in _style.AssetFiles)
             {
-                AvailableAssets.Add(asset);
+                if (IsImageFile(asset))
+                    AvailableAssets.Add(asset);
             }
+
+            SelectedAssetFileName = AvailableAssets.FirstOrDefault(asset =>
+                string.Equals(asset, _image.AssetFileName, StringComparison.OrdinalIgnoreCase));
         }
+        finally
+        {
+            _suppressUpdates = false;
+        }
+
+        OnPropertyChanged(nameof(HasImageAssets));
+        OnPropertyChanged(nameof(AssetPlaceholder));
     }
 
     private static bool IsImageFile(string fileName)
@@ -101,34 +98,6 @@ public sealed partial class ImageSectionViewModel : ObservableObject
             3 => "None",
             _ => "UniformToFill"
         };
-        _onChanged();
-    }
-
-    partial void OnCornerTopLeftChanged(double value)
-    {
-        if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
-        _image.CornerRadius.TopLeft = value;
-        _onChanged();
-    }
-
-    partial void OnCornerTopRightChanged(double value)
-    {
-        if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
-        _image.CornerRadius.TopRight = value;
-        _onChanged();
-    }
-
-    partial void OnCornerBottomRightChanged(double value)
-    {
-        if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
-        _image.CornerRadius.BottomRight = value;
-        _onChanged();
-    }
-
-    partial void OnCornerBottomLeftChanged(double value)
-    {
-        if (_suppressUpdates || double.IsNaN(value) || value < 0) return;
-        _image.CornerRadius.BottomLeft = value;
         _onChanged();
     }
 }

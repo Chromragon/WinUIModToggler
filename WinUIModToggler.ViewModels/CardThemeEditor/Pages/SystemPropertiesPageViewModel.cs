@@ -9,7 +9,7 @@ public sealed partial class SystemPropertiesPageViewModel : ObservableObject
     public CardSystemElement Element { get; }
     public LayerIdentitySectionViewModel IdentitySection { get; }
     public AlignmentSectionViewModel AlignmentSection { get; }
-    public MarginSectionViewModel MarginSection { get; }
+    public FourValueEditorViewModel MarginSection { get; }
     public SystemElementSectionViewModel SystemSection { get; }
 
     public bool ShowActiveBorderSection => Element.ElementType == CardElementType.ActiveBorder;
@@ -22,7 +22,7 @@ public sealed partial class SystemPropertiesPageViewModel : ObservableObject
 
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
-        MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
+        MarginSection = FourValueEditorViewModel.ForSpacing(element.Margin, onChanged, "Margin", minimum: -200);
         SystemSection = new SystemElementSectionViewModel(element, onChanged, title: "Active Border");
     }
 }

@@ -713,7 +713,14 @@ public sealed partial class CardThemeEditorWindow : Window
         if (file != null)
         {
             ViewModel.ImportAsset(file.Path);
+            RefreshImageAssetPicker();
         }
+    }
+
+    private void RefreshImageAssetPicker()
+    {
+        if (PropertyFrame.Content is ImagePropertiesPage page)
+            page.ViewModel.ImageSection.RefreshAssets();
     }
 
     private async Task<bool> ConfirmDeleteAsync(string title, string message, string? notice = null)
@@ -759,6 +766,7 @@ public sealed partial class CardThemeEditorWindow : Window
         try
         {
             asset.DeleteAsset();
+            RefreshImageAssetPicker();
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {

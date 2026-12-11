@@ -13,7 +13,7 @@ public sealed partial class IconPropertiesPageViewModel : ObservableObject
     public FillSectionViewModel ForegroundSection { get; }
     public SizeSectionViewModel SizeSection { get; }
     public AlignmentSectionViewModel AlignmentSection { get; }
-    public MarginSectionViewModel MarginSection { get; }
+    public FourValueEditorViewModel MarginSection { get; }
 
     public IconPropertiesPageViewModel(CardIconElement element, Action onChanged)
     {
@@ -25,6 +25,6 @@ public sealed partial class IconPropertiesPageViewModel : ObservableObject
         ForegroundSection = new FillSectionViewModel(element.Foreground, onChanged, title: "Icon Fill", allowPatterns: false);
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
-        MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
+        MarginSection = FourValueEditorViewModel.ForSpacing(element.Margin, onChanged, "Margin", minimum: -200);
     }
 }

@@ -2,7 +2,6 @@
     x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.ImageSectionControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:editorControls="using:WinUIModToggler.UI.Views.Controls.CardThemeEditor"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -23,12 +22,16 @@
         </Border>
 
         <StackPanel Padding="14,12,14,16" Spacing="10">
-            <ComboBox
-                Header="Asset"
-                HorizontalAlignment="Stretch"
-                ItemsSource="{x:Bind ViewModel.AvailableAssets, Mode=OneWay}"
-                SelectedItem="{x:Bind ViewModel.SelectedAssetFileName, Mode=TwoWay}"
-                PlaceholderText="Select image asset..." />
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="AssetLabel" Text="Asset" LineHeight="20" />
+                <ComboBox
+                    AutomationProperties.LabeledBy="{Binding ElementName=AssetLabel}"
+                    HorizontalAlignment="Stretch"
+                    ItemsSource="{x:Bind ViewModel.AvailableAssets, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedAssetFileName, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.HasImageAssets, Mode=OneWay}"
+                    PlaceholderText="{x:Bind ViewModel.AssetPlaceholder, Mode=OneWay}" />
+            </StackPanel>
 
             <ComboBox
                 Header="Stretch"
@@ -39,49 +42,6 @@
                 <ComboBoxItem Content="Fill (Stretch)" />
                 <ComboBoxItem Content="None" />
             </ComboBox>
-
-            <Grid ColumnSpacing="8" RowSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <editorControls:NumericDragField
-                    Grid.Row="0"
-                    Grid.Column="0"
-                    Header="Top Left Radius"
-                    Value="{x:Bind ViewModel.CornerTopLeft, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="100" />
-
-                <editorControls:NumericDragField
-                    Grid.Row="0"
-                    Grid.Column="1"
-                    Header="Top Right Radius"
-                    Value="{x:Bind ViewModel.CornerTopRight, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="100" />
-
-                <editorControls:NumericDragField
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Header="Bottom Left Radius"
-                    Value="{x:Bind ViewModel.CornerBottomLeft, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="100" />
-
-                <editorControls:NumericDragField
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Header="Bottom Right Radius"
-                    Value="{x:Bind ViewModel.CornerBottomRight, Mode=TwoWay}"
-                    Minimum="0"
-                    Maximum="100" />
-            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -4,13 +4,13 @@ using WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 
 namespace WinUIModToggler.UI.Views.Controls.CardThemeEditor;
 
-public sealed partial class MarginSectionControl : UserControl
+public sealed partial class FourValueSectionControl : UserControl
 {
     [GeneratedDependencyProperty]
-    public partial MarginSectionViewModel? ViewModel { get; set; }
+    public partial FourValueEditorViewModel? ViewModel { get; set; }
 
-    public MarginSectionControl()
+    public FourValueSectionControl()
     {
-        this.InitializeComponent();
+        InitializeComponent();
     }
 }

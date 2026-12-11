@@ -16,7 +16,7 @@
             <editorControls:AlignmentSectionControl
                 Visibility="{x:Bind ViewModel.ShowAlignmentSection, Mode=OneWay}"
                 ViewModel="{x:Bind ViewModel.AlignmentSection, Mode=OneWay}" />
-            <editorControls:MarginSectionControl
+            <editorControls:FourValueSectionControl
                 Visibility="{x:Bind ViewModel.ShowMarginSection, Mode=OneWay}"
                 ViewModel="{x:Bind ViewModel.MarginSection, Mode=OneWay}" />
         </StackPanel>

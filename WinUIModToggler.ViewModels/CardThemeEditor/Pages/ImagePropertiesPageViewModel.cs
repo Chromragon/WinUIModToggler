@@ -10,9 +10,10 @@ public sealed partial class ImagePropertiesPageViewModel : ObservableObject
     public LayerIdentitySectionViewModel IdentitySection { get; }
     public VisibilitySectionViewModel VisibilitySection { get; }
     public ImageSectionViewModel ImageSection { get; }
+    public FourValueEditorViewModel CornerRadiusSection { get; }
     public SizeSectionViewModel SizeSection { get; }
     public AlignmentSectionViewModel AlignmentSection { get; }
-    public MarginSectionViewModel MarginSection { get; }
+    public FourValueEditorViewModel MarginSection { get; }
 
     public ImagePropertiesPageViewModel(
         CardImageElement element,
@@ -26,6 +27,7 @@ public sealed partial class ImagePropertiesPageViewModel : ObservableObject
         ImageSection = new ImageSectionViewModel(element, style, onChanged, title: "Image Source");
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
-        MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
+        CornerRadiusSection = FourValueEditorViewModel.ForCorners(element.CornerRadius, onChanged);
+        MarginSection = FourValueEditorViewModel.ForSpacing(element.Margin, onChanged, "Margin", minimum: -200);
     }
 }

@@ -9,11 +9,12 @@ public sealed partial class RootPropertiesPageViewModel : ObservableObject
     public CardRootElement Element { get; }
     public SizeSectionViewModel SizeSection { get; }
     public GridLayoutSectionViewModel GridLayoutSection { get; }
-    public PaddingSectionViewModel GridMarginSection { get; }
+    public FourValueEditorViewModel GridMarginSection { get; }
     public AlignmentSectionViewModel ContentAlignmentSection { get; }
-    public PaddingSectionViewModel PaddingSection { get; }
+    public FourValueEditorViewModel PaddingSection { get; }
     public FillSectionViewModel FillSection { get; }
     public StrokeSectionViewModel StrokeSection { get; }
+    public FourValueEditorViewModel CornerRadiusSection { get; }
     public EffectsSectionViewModel EffectsSection { get; }
 
     public RootPropertiesPageViewModel(CardRootElement element, Action onChanged)
@@ -23,14 +24,12 @@ public sealed partial class RootPropertiesPageViewModel : ObservableObject
 
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: false, title: "Card Dimensions");
         GridLayoutSection = new GridLayoutSectionViewModel(element, onChanged, title: "Grid Layout");
-        GridMarginSection = new PaddingSectionViewModel(element.GridMargin, onChanged, title: "Grid Margin");
+        GridMarginSection = FourValueEditorViewModel.ForSpacing(element.GridMargin, onChanged, "Grid Margin");
         ContentAlignmentSection = AlignmentSectionViewModel.ForRootContent(element, onChanged, title: "Content Alignment");
-        PaddingSection = new PaddingSectionViewModel(element.Padding, onChanged, title: "Padding");
+        PaddingSection = FourValueEditorViewModel.ForSpacing(element.Padding, onChanged, "Padding");
         FillSection = new FillSectionViewModel(element.Background, onChanged, title: "Background Fill");
-        StrokeSection = new StrokeSectionViewModel(
-            element,
-            onChanged,
-            title: "Stroke & Corner Radius");
+        CornerRadiusSection = FourValueEditorViewModel.ForCorners(element.CornerRadius, onChanged);
+        StrokeSection = new StrokeSectionViewModel(element, onChanged);
         EffectsSection = new EffectsSectionViewModel(element, onChanged, title: "Effects");
     }
 }
