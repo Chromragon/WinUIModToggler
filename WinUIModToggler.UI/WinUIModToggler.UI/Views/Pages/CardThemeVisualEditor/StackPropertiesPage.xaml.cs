@@ -20,6 +20,7 @@ public sealed partial class StackPropertiesPage : Page
         if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardStackElement stackModel } args)
         {
             ViewModel = new StackPropertiesPageViewModel(stackModel, args.OnElementChanged);
+            ViewModel.VisibilitySection.Configure = args.ConfigureVisibility;
         }
     }
 }

@@ -23,7 +23,7 @@ public sealed partial class LabelPropertiesPageViewModel : ObservableObject
         Element = element;
 
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
-        VisibilitySection = new VisibilitySectionViewModel(element, onChanged, title: "Visibility");
+        VisibilitySection = new VisibilitySectionViewModel(element, onChanged);
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");
         MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");

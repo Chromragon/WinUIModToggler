@@ -15,6 +15,7 @@ using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Controls.Common;
+using WinUIModToggler.UI.Views.Controls.CardThemeEditor;
 using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.UI.Views.Pages.Main.CardThemeVisualEditor;
 using WinUIModToggler.ViewModels.CardThemeEditor;
@@ -220,13 +221,10 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void RecreatePreviewCard()
     {
-        string primaryNamespace = _runtime.CurrentGameProfile?.Settings.PrimaryNamespaceRoutingKeyword ?? "";
-        string namespaceName = PrimaryNamespaceItem.IsChecked
-            ? (string.IsNullOrWhiteSpace(primaryNamespace) ? "Character" : primaryNamespace)
-            : "Misc";
-        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, _runtime, namespaceName);
+        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, _runtime, PrimaryNamespaceItem.IsChecked);
         _previewViewModel.CardTheme = ViewModel.CurrentStyle;
-        _previewViewModel.IsInBrowsePage = BrowsePreviewItem.IsChecked;
+        _previewViewModel.CardPage = BrowsePreviewItem.IsChecked ? ModCardPage.Browse
+            : PresetsPreviewItem.IsChecked ? ModCardPage.Presets : ModCardPage.Selection;
         UpdatePreviewImage();
 
         var card = new ModCard
@@ -242,7 +240,8 @@ public sealed partial class CardThemeEditorWindow : Window
     private void PreviewPage_Click(object sender, RoutedEventArgs e)
     {
         if (_previewViewModel is not null)
-            _previewViewModel.IsInBrowsePage = ReferenceEquals(sender, BrowsePreviewItem);
+            _previewViewModel.CardPage = ReferenceEquals(sender, BrowsePreviewItem) ? ModCardPage.Browse
+                : ReferenceEquals(sender, PresetsPreviewItem) ? ModCardPage.Presets : ModCardPage.Selection;
     }
 
     private void PrimaryNamespace_Click(object sender, RoutedEventArgs e)
@@ -371,7 +370,9 @@ public sealed partial class CardThemeEditorWindow : Window
         {
             Element = element,
             Style = ViewModel.CurrentStyle,
-            OnElementChanged = ViewModel.NotifyElementModified
+            OnElementChanged = ViewModel.NotifyElementModified,
+            ConfigureVisibility = section => _ = _modalService.ShowAsync(
+                new VisibilityConditionsModalContent(section, _modalService.Close))
         };
 
         PropertyFrame.Navigate(pageType, navArgs);

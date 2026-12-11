@@ -343,7 +343,10 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             cardTheme: CurrentCardTheme,
             canToggle: false,
             showActivationState: false,
-            onRemoveFromPresetRequested: RemoveModFromSelectedPresetAsync));
+            onRemoveFromPresetRequested: RemoveModFromSelectedPresetAsync)
+        {
+            CardPage = ModCardPage.Presets
+        });
 
         NotifySelectedPresetDetailsChanged();
 

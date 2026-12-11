@@ -15,7 +15,20 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="FillLayerTintBrush" Color="#1A008577" />
+                    <SolidColorBrush x:Key="OverrideLayerTintBrush" Color="#1AB46400" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="FillLayerTintBrush" Color="#2243C6B7" />
+                    <SolidColorBrush x:Key="OverrideLayerTintBrush" Color="#22FFB752" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="FillLayerTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="OverrideLayerTintBrush" Color="Transparent" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
 
             <DataTemplate x:Key="ModCardItemTemplate">
                 <modBrowsing:ModCard />

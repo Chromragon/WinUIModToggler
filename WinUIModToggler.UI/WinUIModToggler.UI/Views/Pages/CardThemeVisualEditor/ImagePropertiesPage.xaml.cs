@@ -20,6 +20,7 @@ public sealed partial class ImagePropertiesPage : Page
         if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardImageElement imageModel } args)
         {
             ViewModel = new ImagePropertiesPageViewModel(imageModel, args.Style, args.OnElementChanged);
+            ViewModel.VisibilitySection.Configure = args.ConfigureVisibility;
             this.Bindings.Update();
         }
     }

@@ -281,7 +281,7 @@ public sealed partial class ModCard : UserControl
         if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
             e.PropertyName == nameof(ModCardViewModel.IsDisabled) ||
             e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) ||
-            e.PropertyName == nameof(ModCardViewModel.IsInBrowsePage))
+            e.PropertyName == nameof(ModCardViewModel.CardPage))
         {
             UpdateBindingValues(_subscribedVm);
         }
@@ -1052,7 +1052,7 @@ public sealed partial class ModCard : UserControl
         bool hasAuthor = vm?.HasAuthor ?? true;
         bool hasVersion = vm?.HasVersion ?? true;
         bool isEnabled = vm?.IsEnabled ?? true;
-        bool isInBrowsePage = vm?.IsInBrowsePage ?? false;
+        var page = vm?.CardPage ?? ModCardPage.Selection;
 
         for (int i = 0; i < _conditionalElements.Count; i++)
         {
@@ -1070,8 +1070,14 @@ public sealed partial class ModCard : UserControl
                 bool matches = condition switch
                 {
                     CardVisibilityCondition.NoCardPreview => !hasPreviewImages,
-                    CardVisibilityCondition.NoFullyVisibleCardPreview => !hasFullyVisiblePreview,
-                    CardVisibilityCondition.HasCardPreview => hasPreviewImages && !_keepPreviewPlaceholder,
+                    // Only a first-preview paste extends the placeholder through preload and fade.
+                    // Existing files loading during navigation never enter this transition.
+                    CardVisibilityCondition.NoFullyVisibleCardPreview => !hasPreviewImages || _keepPreviewPlaceholder,
+                    CardVisibilityCondition.HasCardPreview => hasPreviewImages,
+                    CardVisibilityCondition.PreviewNotReady => hasPreviewImages && !hasFullyVisiblePreview,
+                    CardVisibilityCondition.PreviewAbsentOrVisible => !hasPreviewImages || hasFullyVisiblePreview,
+                    CardVisibilityCondition.IsPrimaryNamespace => vm?.IsPrimaryNamespace == true,
+                    CardVisibilityCondition.IsNotPrimaryNamespace => vm?.IsPrimaryNamespace != true,
                     CardVisibilityCondition.HasTarget => hasTarget,
                     CardVisibilityCondition.NoTarget => !hasTarget,
                     CardVisibilityCondition.HasAuthor => hasAuthor,
@@ -1080,8 +1086,13 @@ public sealed partial class ModCard : UserControl
                     CardVisibilityCondition.NoVersion => !hasVersion,
                     CardVisibilityCondition.IsEnabled => isEnabled,
                     CardVisibilityCondition.IsDisabled => !isEnabled,
-                    CardVisibilityCondition.InBrowsePage => isInBrowsePage,
-                    CardVisibilityCondition.NotInBrowsePage => !isInBrowsePage,
+                    CardVisibilityCondition.InBrowsePage => page == ModCardPage.Browse,
+                    CardVisibilityCondition.NotInBrowsePage => page != ModCardPage.Browse,
+                    CardVisibilityCondition.InSelectionPage => page == ModCardPage.Selection,
+                    CardVisibilityCondition.NotInSelectionPage => page != ModCardPage.Selection,
+                    CardVisibilityCondition.InPresetsPage => page == ModCardPage.Presets,
+                    CardVisibilityCondition.NotInPresetsPage => page != ModCardPage.Presets,
+                    CardVisibilityCondition.HasFullyVisibleCardPreview => hasFullyVisiblePreview,
                     _ => true
                 };
 

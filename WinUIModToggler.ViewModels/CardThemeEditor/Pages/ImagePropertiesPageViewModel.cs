@@ -22,7 +22,7 @@ public sealed partial class ImagePropertiesPageViewModel : ObservableObject
         Element = element;
 
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
-        VisibilitySection = new VisibilitySectionViewModel(element, onChanged, title: "Visibility");
+        VisibilitySection = new VisibilitySectionViewModel(element, onChanged);
         ImageSection = new ImageSectionViewModel(element, style, onChanged, title: "Image Source");
         SizeSection = new SizeSectionViewModel(element, onChanged, isAutoAllowed: true, title: "Size");
         AlignmentSection = AlignmentSectionViewModel.ForElement(element, onChanged, title: "Alignment");

@@ -1,0 +1,79 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.CardThemeEditor.VisibilityConditionsModalContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
+    xmlns:common="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="HeadingTemplate">
+        <Grid ColumnSpacing="12" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Grid.Column="0"
+                Height="1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                Text="{Binding}" />
+
+            <Border
+                Grid.Column="2"
+                Height="1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Width="480" RowDefinitions="*,Auto">
+        <Border
+            Background="{ThemeResource ContentDialogTopOverlay}"
+            BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
+            BorderThickness="{ThemeResource ContentDialogSeparatorThickness}"
+            CornerRadius="7,7,0,0">
+            <Grid RowDefinitions="Auto,*">
+                <Grid Margin="24,24,24,16" ColumnDefinitions="*,Auto">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                        Text="Visibility conditions" />
+                    <Button
+                        Grid.Column="1"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.Name="Close"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="Cancel_Click"
+                        ToolTipService.ToolTip="Close">
+                        <FontIcon FontSize="12" Glyph="&#xE8BB;" />
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Groups" Padding="24,0,24,24" Spacing="16" />
+                </ScrollViewer>
+
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Padding="24" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button HorizontalAlignment="Stretch" Content="Done"
+                Click="Done_Click" Style="{ThemeResource AccentButtonStyle}" />
+            <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="Cancel" Click="Cancel_Click" />
+        </Grid>
+    </Grid>
+</UserControl>

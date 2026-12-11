@@ -20,6 +20,7 @@ public sealed partial class LabelPropertiesPage : Page
         if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardLabelElement labelModel } args)
         {
             ViewModel = new LabelPropertiesPageViewModel(labelModel, args.Style, args.OnElementChanged);
+            ViewModel.VisibilitySection.Configure = args.ConfigureVisibility;
         }
     }
 }

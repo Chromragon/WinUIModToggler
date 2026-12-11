@@ -20,6 +20,7 @@ public sealed partial class IconPropertiesPage : Page
         if (e.Parameter is CardElementPropertiesNavigationArgs { Element: CardIconElement iconModel } args)
         {
             ViewModel = new IconPropertiesPageViewModel(iconModel, args.OnElementChanged);
+            ViewModel.VisibilitySection.Configure = args.ConfigureVisibility;
         }
     }
 }

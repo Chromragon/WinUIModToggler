@@ -100,7 +100,16 @@ public enum CardVisibilityCondition
     IsDisabled = 10,
     InBrowsePage = 11,
     NotInBrowsePage = 12,
-    NoCardPreview = 13
+    NoCardPreview = 13,
+    InSelectionPage = 14,
+    NotInSelectionPage = 15,
+    InPresetsPage = 16,
+    NotInPresetsPage = 17,
+    HasFullyVisibleCardPreview = 18,
+    IsPrimaryNamespace = 19,
+    IsNotPrimaryNamespace = 20,
+    PreviewNotReady = 21,
+    PreviewAbsentOrVisible = 22
 }
 
 public enum CardThemeBrushKey

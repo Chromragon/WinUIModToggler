@@ -5,6 +5,8 @@ using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.ViewModels.Mods;
 
+public enum ModCardPage { Selection, Browse, Presets }
+
 [GeneratedBindableCustomProperty]
 public sealed partial class ModCardViewModel : ObservableObject
 {
@@ -54,6 +56,10 @@ public sealed partial class ModCardViewModel : ObservableObject
     public string CharacterDisplayName => TargetDisplayName;
 
     public string Namespace => Model.NamespaceRoutingKeyword;
+    private bool? PreviewPrimaryNamespace { get; init; }
+    public bool IsPrimaryNamespace => PreviewPrimaryNamespace ??
+        (!string.IsNullOrWhiteSpace(Namespace) && string.Equals(Namespace,
+            _runtime.CurrentGameProfile?.Settings.PrimaryNamespaceRoutingKeyword, StringComparison.OrdinalIgnoreCase));
     public string SectionKey => Model.SectionDefinition?.Key ?? Model.Mod.Target;
     public IReadOnlyList<string> PreviewImagePaths { get; private set; } = [];
     public bool HasPreviews => PreviewImagePaths.Count > 0;
@@ -69,7 +75,7 @@ public sealed partial class ModCardViewModel : ObservableObject
     public partial bool IsEnabled { get; private set; }
 
     [ObservableProperty]
-    public partial bool IsInBrowsePage { get; set; }
+    public partial ModCardPage CardPage { get; set; }
 
     [ObservableProperty]
     public partial bool IsPreviewSample { get; set; }
@@ -206,9 +212,15 @@ public sealed partial class ModCardViewModel : ObservableObject
     public static ModCardViewModel CreatePreviewSample(
         CardTheme? cardTheme = null,
         AppRuntimeContext? runtime = null,
-        string namespaceName = "Character")
+        bool usePrimaryNamespace = true)
     {
         runtime ??= new AppRuntimeContext();
+        var primary = runtime.CurrentGameProfile?.Settings.PrimaryNamespaceRoutingKeyword;
+        if (string.IsNullOrWhiteSpace(primary))
+            primary = "Character";
+
+        string namespaceName = usePrimaryNamespace ? primary
+            : primary.Equals("Misc", StringComparison.OrdinalIgnoreCase) ? "Character" : "Misc";
         var parsedMod = new ParsedMod
         {
             FolderName = "Mod Name",
@@ -237,7 +249,8 @@ public sealed partial class ModCardViewModel : ObservableObject
             loadPreviewImages: false
         )
         {
-            IsPreviewSample = true
+            IsPreviewSample = true,
+            PreviewPrimaryNamespace = usePrimaryNamespace
         };
     }
 }

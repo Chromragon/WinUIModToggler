@@ -25,7 +25,7 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
         Element = element;
 
         IdentitySection = new LayerIdentitySectionViewModel(element, onChanged, title: "Layer");
-        VisibilitySection = new VisibilitySectionViewModel(element, onChanged, title: "Visibility");
+        VisibilitySection = new VisibilitySectionViewModel(element, onChanged);
         if (element.Orientation != CardStackOrientation.Frame)
             AutoLayoutSection = new AutoLayoutSectionViewModel(element, onChanged, title: "Auto Layout");
         PaddingSection = new PaddingSectionViewModel(element.Padding, onChanged, title: "Padding");

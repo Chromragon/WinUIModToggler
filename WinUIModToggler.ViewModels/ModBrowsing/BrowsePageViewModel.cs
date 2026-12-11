@@ -297,7 +297,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 onToggleRequested: ToggleModAsync,
                 cardTheme: CurrentCardTheme)
             {
-                IsInBrowsePage = true
+                CardPage = ModCardPage.Browse
             });
         }
     }

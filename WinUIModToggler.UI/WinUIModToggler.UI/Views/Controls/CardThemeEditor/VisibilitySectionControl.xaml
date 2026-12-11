@@ -14,7 +14,7 @@
             BorderThickness="0,1,0,1"
             Padding="14,6">
             <TextBlock
-                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                Text="VISIBILITY CONDITIONS"
                 FontSize="11"
                 FontWeight="SemiBold"
                 CharacterSpacing="60"
@@ -26,9 +26,6 @@
             <StackPanel
                 Spacing="4"
                 Visibility="{x:Bind ViewModel.HasConditions, Mode=OneWay}">
-                <TextBlock
-                    Text="Show when all conditions match"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveConditions, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -37,26 +34,41 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="sections:VisibilityConditionOption">
-                            <Grid ColumnSpacing="8">
+                            <Grid
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                ColumnSpacing="6"
+                                CornerRadius="6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    Text="{x:Bind Label}"
-                                    TextWrapping="Wrap"
-                                    VerticalAlignment="Center" />
+                                <Border Grid.ColumnSpan="2" CornerRadius="5" Background="{ThemeResource FillLayerTintBrush}" Visibility="{x:Bind IsPositive}" />
+                                <Border Grid.ColumnSpan="2" CornerRadius="5" Background="{ThemeResource OverrideLayerTintBrush}" Visibility="{x:Bind IsNegative}" />
+                                <StackPanel Margin="10,4,0,4" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Text="Keep visible during preview fade-in"
+                                        Visibility="{x:Bind KeepDuringFade}"
+                                        Style="{ThemeResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
                                 <Button
                                     Grid.Column="1"
-                                    Width="32"
-                                    Height="32"
+                                    Width="24"
+                                    Height="24"
+                                    Margin="0,3,10,3"
+                                    VerticalAlignment="Center"
                                     Padding="0"
                                     Tag="{x:Bind}"
-                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Background="Transparent"
+                                    BorderThickness="0"
                                     AutomationProperties.Name="Remove condition"
                                     ToolTipService.ToolTip="Remove condition"
                                     Click="RemoveCondition_Click">
-                                    <FontIcon FontSize="12" Glyph="&#xE8BB;" />
+                                    <FontIcon FontSize="10" Glyph="&#xE8BB;" />
                                 </Button>
                             </Grid>
                         </DataTemplate>
@@ -67,14 +79,11 @@
             <Button
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
-                IsEnabled="{x:Bind ViewModel.CanAddCondition, Mode=OneWay}">
+                Click="Configure_Click">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="12" Glyph="&#xE710;" />
-                    <TextBlock Text="Add condition" />
+                    <FontIcon FontSize="14" Glyph="&#xE713;" />
+                    <TextBlock Text="Configure conditions…" />
                 </StackPanel>
-                <Button.Flyout>
-                    <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="AddConditionFlyout_Opening" />
-                </Button.Flyout>
             </Button>
         </StackPanel>
     </StackPanel>
