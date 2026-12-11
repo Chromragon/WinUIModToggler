@@ -150,6 +150,7 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
 
         var parentNode = node.Parent ?? RootNodes[0];
         var clonedModel = node.Model.DeepClone(generateNewIds: true);
+        RemoveSystemDescendants(clonedModel);
 
         int existingIndex = parentNode.Children.IndexOf(node);
         int insertIndex = existingIndex >= 0 ? existingIndex + 1 : parentNode.Children.Count;
@@ -167,6 +168,13 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
 
         NotifyElementModified();
         return clonedTreeVm;
+    }
+
+    private static void RemoveSystemDescendants(CardElementDefinition layer)
+    {
+        layer.Children.RemoveAll(child => child.IsSystemElement);
+        foreach (var child in layer.Children)
+            RemoveSystemDescendants(child);
     }
 
     public CardLayerTreeItemViewModel? WrapElementInStack(CardLayerTreeItemViewModel node, CardStackOrientation orientation)
