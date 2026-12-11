@@ -6,17 +6,21 @@ namespace WinUIModToggler.UI.Views.Controls.Common;
 
 public sealed partial class ConfirmModalContent : UserControl
 {
-    private readonly Action _onConfirm;
+    public bool Confirmed { get; private set; }
+
+    private readonly Action? _onConfirm;
     private readonly Action _closeModal;
 
     public ConfirmModalContent(
         string title,
         string message,
         string confirmText,
-        Action onConfirm,
-        Action closeModal)
+        Action? onConfirm,
+        Action closeModal,
+        string? notice = null,
+        bool focusCancel = false)
     {
-        _onConfirm = onConfirm ?? throw new ArgumentNullException(nameof(onConfirm));
+        _onConfirm = onConfirm;
         _closeModal = closeModal ?? throw new ArgumentNullException(nameof(closeModal));
 
         InitializeComponent();
@@ -25,13 +29,21 @@ public sealed partial class ConfirmModalContent : UserControl
         MessageTextBlock.Text = message;
         ConfirmButton.Content = confirmText;
 
-        Loaded += (_, _) => ConfirmButton.Focus(FocusState.Programmatic);
+        if (!string.IsNullOrWhiteSpace(notice))
+        {
+            NoticeBar.Message = notice;
+            NoticeBar.Visibility = Visibility.Visible;
+            NoticeBar.IsOpen = true;
+        }
+
+        Loaded += (_, _) => (focusCancel ? CancelButton : ConfirmButton).Focus(FocusState.Programmatic);
     }
 
     private void ConfirmButton_Click(object sender, RoutedEventArgs e)
     {
+        Confirmed = true;
         _closeModal();
-        _onConfirm();
+        _onConfirm?.Invoke();
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e)

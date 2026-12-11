@@ -47,7 +47,9 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
         StyleDisplayName = CurrentStyle.DisplayName;
 
         RootNodes.Clear();
-        RootNodes.Add(new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified));
+        var root = new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified);
+        NormalizeAndSyncRoot(root);
+        RootNodes.Add(root);
 
         RefreshAssetsList();
         _savedSnapshot = _runtime.SerializeCardThemeSnapshot(CurrentStyle);
@@ -128,10 +130,13 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
             _ => new CardLabelElement()
         };
 
-        parentNode.Model.Children.Add(newModel);
+        int index = parentNode.Children.Count;
+        while (index > 0 && parentNode.Children[index - 1].IsPinned)
+            index--;
 
         var newTreeVm = new CardLayerTreeItemViewModel(newModel, NotifyElementModified, parentNode);
-        parentNode.Children.Add(newTreeVm);
+        parentNode.Model.Children.Insert(index, newModel);
+        parentNode.Children.Insert(index, newTreeVm);
         parentNode.IsExpanded = true;
 
         NotifyElementModified();
@@ -218,14 +223,44 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
         return newStackVm;
     }
 
+    public static IEnumerable<CardLayerTreeItemViewModel> SystemDescendants(CardLayerTreeItemViewModel node)
+    {
+        foreach (var child in node.Children)
+        {
+            if (child.Model.IsSystemElement)
+                yield return child;
+            else
+                foreach (var descendant in SystemDescendants(child))
+                    yield return descendant;
+        }
+    }
+
     public void DeleteElement(CardLayerTreeItemViewModel node)
     {
-        if (node.IsRoot || node.Model.IsSystemElement)
+        if (node.IsRoot || node.Model.IsSystemElement || node.Parent is not { } parent)
             return;
 
-        var parentNode = node.Parent ?? RootNodes[0];
-        parentNode.Model.Children.Remove(node.Model);
-        parentNode.Children.Remove(node);
+        var root = RootNodes[0];
+        var branch = node;
+        while (branch.Parent is { } ancestor && ancestor != root)
+            branch = ancestor;
+
+        // Preserve the branch's paint order. A rescued preview must stay behind the navigation buttons.
+        int index = root.Children.IndexOf(branch);
+        if (index < 0 || !parent.Children.Contains(node))
+            return;
+
+        var preserved = SystemDescendants(node).ToList();
+        parent.Children.Remove(node);
+        parent.Model.Children.Remove(node.Model);
+        foreach (var layer in preserved)
+        {
+            layer.Parent!.Children.Remove(layer);
+            layer.Parent.Model.Children.Remove(layer.Model);
+            layer.Parent = root;
+            root.Children.Insert(index, layer);
+            root.Model.Children.Insert(index++, layer.Model);
+        }
 
         NotifyElementModified();
     }
@@ -268,15 +303,35 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
             }
         }
 
-        // 3. Enforce that leaf nodes (CanHaveChildren == false) cannot hold children
-        //    and ActiveBorder remains a direct child of Root
-        NormalizeNodeChildrenRecursive(rootNode, rootNode);
-
-        // 4. Synchronize underlying semantic model Children lists from the TreeView hierarchy
-        SyncModelChildrenRecursive(rootNode);
-
+        NormalizeAndSyncRoot(rootNode);
         UpdateHasUnsavedChanges();
         StyleChanged?.Invoke();
+    }
+
+    private static void NormalizeAndSyncRoot(CardLayerTreeItemViewModel root)
+    {
+        NormalizeNodeChildrenRecursive(root, root);
+
+        // Keep editable layers in their existing order, including a FlipView dropped at the root.
+        var pinned = root.Children.Where(child => child.IsPinned)
+            .OrderBy(child => child.Model.ElementType switch
+            {
+                CardElementType.ActiveBorder => 0,
+                CardElementType.PrevButton => 1,
+                _ => 2
+            }).ToArray();
+
+        for (int i = pinned.Length - 1; i >= 0; i--)
+        {
+            int target = root.Children.Count - pinned.Length + i;
+            if (root.Children[target] == pinned[i])
+                continue;
+
+            root.Children.Remove(pinned[i]);
+            root.Children.Insert(target, pinned[i]);
+        }
+
+        SyncModelChildrenRecursive(root);
     }
 
     private static void NormalizeNodeChildrenRecursive(
@@ -288,8 +343,7 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
             var child = parent.Children[i];
             child.Parent = parent;
 
-            if (!ReferenceEquals(parent, rootNode)
-                && child.Model.ElementType == CardElementType.ActiveBorder)
+            if (!ReferenceEquals(parent, rootNode) && child.IsPinned)
             {
                 parent.Children.RemoveAt(i);
                 child.Parent = rootNode;

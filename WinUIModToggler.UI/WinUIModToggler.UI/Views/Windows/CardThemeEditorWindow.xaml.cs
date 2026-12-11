@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
@@ -166,7 +167,7 @@ public sealed partial class CardThemeEditorWindow : Window
         }
         catch (Exception ex)
         {
-            await ShowSaveErrorAsync(ex);
+            await ShowEditorErrorAsync(ex, "Error Saving Theme");
         }
         finally
         {
@@ -386,7 +387,7 @@ public sealed partial class CardThemeEditorWindow : Window
         foreach (var item in args.Items)
         {
             if (TryExtractTreeItem(item, out var vm)
-                && (vm.IsRoot || vm.Model.ElementType == CardElementType.ActiveBorder))
+                && (vm.IsRoot || vm.IsPinned))
             {
                 args.Cancel = true;
                 return;
@@ -625,16 +626,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 Text = "Delete",
                 Icon = new FontIcon { Glyph = "\uE74D" }
             };
-            deleteItem.Click += (_, _) =>
-            {
-                ViewModel.DeleteElement(targetItem);
-                _currentEditingElement = null;
-                if (ViewModel.RootNodes.Count > 0)
-                {
-                    ElementTreeView.SelectedItem = ViewModel.RootNodes[0];
-                    NavigateToPropertiesPage(ViewModel.RootNodes[0].Model, force: true);
-                }
-            };
+            deleteItem.Click += async (_, _) => await ConfirmDeleteLayerAsync(targetItem);
 
             menu.Items.Add(duplicateItem);
             menu.Items.Add(deleteItem);
@@ -679,18 +671,18 @@ public sealed partial class CardThemeEditorWindow : Window
         }
         catch (Exception ex)
         {
-            await ShowSaveErrorAsync(ex);
+            await ShowEditorErrorAsync(ex, "Error Saving Theme");
         }
     }
 
-    private async Task ShowSaveErrorAsync(Exception error)
+    private async Task ShowEditorErrorAsync(Exception error, string title)
     {
         if (RootGrid.XamlRoot is not { } xamlRoot)
             return;
 
         var dialog = new ContentDialog
         {
-            Title = "Error Saving Theme",
+            Title = title,
             Content = error.Message,
             CloseButtonText = "OK",
             RequestedTheme = RootGrid.ActualTheme,
@@ -724,11 +716,53 @@ public sealed partial class CardThemeEditorWindow : Window
         }
     }
 
-    private void DeleteAssetButton_Click(object sender, RoutedEventArgs e)
+    private async Task<bool> ConfirmDeleteAsync(string title, string message, string? notice = null)
     {
-        if (sender is Button { Tag: CardAssetItemViewModel assetVm })
+        if (_modalService.IsOpen || ViewModel.CurrentStyle.IsBuiltIn)
+            return false;
+
+        var prompt = new ConfirmModalContent(
+            title, message, "Delete", onConfirm: null, closeModal: _modalService.Close,
+            notice: notice, focusCancel: true);
+        await _modalService.ShowAsync(prompt);
+        return prompt.Confirmed;
+    }
+
+    private async Task ConfirmDeleteLayerAsync(CardLayerTreeItemViewModel layer)
+    {
+        var preserved = CardThemeEditorViewModel.SystemDescendants(layer)
+            .Select(child => child.DisplayName).ToArray();
+        string? notice = preserved.Length == 0 ? null
+            : $"{string.Join(", ", preserved)} will move to Card (Root).";
+        string message = layer.Children.Any(child => !child.Model.IsSystemElement)
+            ? $"Delete “{layer.DisplayName}” and its custom layers?"
+            : $"Delete “{layer.DisplayName}”?";
+
+        if (!await ConfirmDeleteAsync("Delete Layer", message, notice))
+            return;
+
+        ViewModel.DeleteElement(layer);
+        _currentEditingElement = null;
+        ElementTreeView.SelectedItem = ViewModel.RootNodes[0];
+        NavigateToPropertiesPage(ViewModel.RootNodes[0].Model, force: true);
+    }
+
+    private async void DeleteAssetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: CardAssetItemViewModel asset })
+            return;
+
+        if (!await ConfirmDeleteAsync("Delete Asset",
+            $"Permanently delete “{asset.FileName}” from this theme? Discarding theme changes won’t restore the file."))
+            return;
+
+        try
         {
-            assetVm.DeleteAsset();
+            asset.DeleteAsset();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            await ShowEditorErrorAsync(ex, "Couldn’t Delete Asset");
         }
     }
 }

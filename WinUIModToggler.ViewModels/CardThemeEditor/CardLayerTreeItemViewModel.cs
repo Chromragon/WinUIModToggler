@@ -16,6 +16,8 @@ public sealed partial class CardLayerTreeItemViewModel : ObservableObject
     public CardLayerTreeItemViewModel? Parent { get; set; }
 
     public bool IsRoot => Model.ElementType == CardElementType.Root;
+    public bool IsPinned => Model.ElementType is CardElementType.ActiveBorder
+        or CardElementType.PrevButton or CardElementType.NextButton;
     public Visibility VisibilityButtonVisibility => IsRoot ? Visibility.Collapsed : Visibility.Visible;
 
     [ObservableProperty]

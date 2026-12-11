@@ -46,6 +46,11 @@
                     x:Name="MessageTextBlock"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
+                <InfoBar
+                    x:Name="NoticeBar"
+                    IsClosable="False"
+                    Severity="Informational"
+                    Visibility="Collapsed" />
             </StackPanel>
         </Border>
 
@@ -68,6 +73,7 @@
             <Button
                 Grid.Column="1"
                 HorizontalAlignment="Stretch"
+                x:Name="CancelButton"
                 Click="CancelButton_Click"
                 Content="Cancel" />
         </Grid>
