@@ -7,6 +7,9 @@ namespace WinUIModToggler.AppRuntime.Utilities;
 /// </summary>
 public static class CardThemeLayoutHelper
 {
+    public static CardSpacingThickness ResolveStroke(ICardStrokeElement element) =>
+        element.BorderSides ?? new CardSpacingThickness(element.BorderThickness);
+
     public const double DefaultCardWidth = 250.0;
     public const double DefaultCardHeight = 400.0;
 
@@ -27,8 +30,9 @@ public static class CardThemeLayoutHelper
         if (!TryFindElementPath(root, CardElementType.FlipView, path))
             return (rootWidth, rootHeight);
 
-        double availWidth = Math.Max(0.0, rootWidth - (root.BorderThickness * 2.0) - root.Padding.Left - root.Padding.Right);
-        double availHeight = Math.Max(0.0, rootHeight - (root.BorderThickness * 2.0) - root.Padding.Top - root.Padding.Bottom);
+        var stroke = ResolveStroke(root);
+        double availWidth = Math.Max(0.0, rootWidth - stroke.Left - stroke.Right - root.Padding.Left - root.Padding.Right);
+        double availHeight = Math.Max(0.0, rootHeight - stroke.Top - stroke.Bottom - root.Padding.Top - root.Padding.Bottom);
 
         for (int i = 1; i < path.Count - 1; i++)
         {
@@ -42,8 +46,9 @@ public static class CardThemeLayoutHelper
                 ? stack.Height!.Value
                 : Math.Max(0.0, availHeight - stack.Margin.Top - stack.Margin.Bottom);
 
-            availWidth = Math.Max(0.0, boxWidth - (stack.BorderThickness * 2.0) - stack.Padding.Left - stack.Padding.Right);
-            availHeight = Math.Max(0.0, boxHeight - (stack.BorderThickness * 2.0) - stack.Padding.Top - stack.Padding.Bottom);
+            stroke = ResolveStroke(stack);
+            availWidth = Math.Max(0.0, boxWidth - stroke.Left - stroke.Right - stack.Padding.Left - stack.Padding.Right);
+            availHeight = Math.Max(0.0, boxHeight - stroke.Top - stroke.Bottom - stack.Padding.Top - stack.Padding.Bottom);
         }
 
         CardElementDefinition flipView = path[^1];

@@ -351,11 +351,12 @@ public sealed partial class ModCard : UserControl
         double cardHeight = root.Height ?? 400;
 
         CornerRadius outerRadius = ToCornerRadius(root.CornerRadius);
+        var stroke = CardThemeLayoutHelper.ResolveStroke(root);
         CornerRadius innerRadius = new(
-            Math.Max(0, root.CornerRadius.TopLeft - root.BorderThickness),
-            Math.Max(0, root.CornerRadius.TopRight - root.BorderThickness),
-            Math.Max(0, root.CornerRadius.BottomRight - root.BorderThickness),
-            Math.Max(0, root.CornerRadius.BottomLeft - root.BorderThickness));
+            Math.Max(0, root.CornerRadius.TopLeft - Math.Max(stroke.Top, stroke.Left)),
+            Math.Max(0, root.CornerRadius.TopRight - Math.Max(stroke.Top, stroke.Right)),
+            Math.Max(0, root.CornerRadius.BottomRight - Math.Max(stroke.Bottom, stroke.Right)),
+            Math.Max(0, root.CornerRadius.BottomLeft - Math.Max(stroke.Bottom, stroke.Left)));
 
         CardRoot.Width = cardWidth;
         CardRoot.Height = cardHeight;
@@ -365,15 +366,15 @@ public sealed partial class ModCard : UserControl
         CardContainer.Padding = ToThickness(root.Padding);
         CardContainer.Background = ResolveBrush(root.Background);
         CardContainer.BorderBrush = ResolveBrush(root.BorderBrush);
-        CardContainer.BorderThickness = new Thickness(root.BorderThickness);
+        CardContainer.BorderThickness = ToThickness(stroke);
         CardContainer.Opacity = Math.Clamp(root.Opacity, 0.0, 1.0);
         CardContainer.CornerRadius = outerRadius;
         InnerClippingBorder.CornerRadius = innerRadius;
         ApplyRoundedClip(CardContainer, cardWidth, cardHeight);
         ApplyRoundedClip(
             InnerClippingBorder,
-            cardWidth - root.BorderThickness * 2,
-            cardHeight - root.BorderThickness * 2);
+            cardWidth - stroke.Left - stroke.Right,
+            cardHeight - stroke.Top - stroke.Bottom);
 
         ContentRootGrid.HorizontalAlignment = ToHorizontalAlignment(root.ContentHorizontalAlignment);
         ContentRootGrid.VerticalAlignment = ToVerticalAlignment(root.ContentVerticalAlignment);
@@ -795,7 +796,7 @@ public sealed partial class ModCard : UserControl
             Padding = ToThickness(stackDef.Padding),
             Background = ResolveBrush(stackDef.Background),
             CornerRadius = ToCornerRadius(stackDef.CornerRadius),
-            BorderThickness = new Thickness(stackDef.BorderThickness),
+            BorderThickness = ToThickness(CardThemeLayoutHelper.ResolveStroke(stackDef)),
             BorderBrush = ResolveBrush(stackDef.BorderBrush),
             Child = panel
         };

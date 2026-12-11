@@ -461,13 +461,21 @@ public abstract class CardElementDefinition
     public abstract CardElementDefinition DeepClone(bool generateNewIds = true);
 }
 
+public interface ICardStrokeElement
+{
+    CardCornerRadius CornerRadius { get; }
+    CardBrushDefinition BorderBrush { get; }
+    double BorderThickness { get; set; }
+    CardSpacingThickness? BorderSides { get; set; }
+}
+
 public interface ICardShadowElement
 {
     bool ShadowEnabled { get; set; }
     string ShadowTranslation { get; set; }
 }
 
-public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
+public sealed class CardRootElement : CardElementDefinition, ICardShadowElement, ICardStrokeElement
 {
     public CardHorizontalAlignment ContentHorizontalAlignment { get; set; } = CardHorizontalAlignment.Stretch;
     public CardVerticalAlignment ContentVerticalAlignment { get; set; } = CardVerticalAlignment.Stretch;
@@ -475,6 +483,8 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
     public CardBrushDefinition Background { get; set; } = CardBrushDefinition.CreateTheme(CardThemeBrushKey.CardBackgroundDefault);
     public CardCornerRadius CornerRadius { get; set; } = new(10);
     public double BorderThickness { get; set; } = 2.0;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardSpacingThickness? BorderSides { get; set; }
     public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateSolid("#525C75");
     public bool ShadowEnabled { get; set; } = false;
     public string ShadowTranslation { get; set; } = "0, 0, 16";
@@ -503,6 +513,7 @@ public sealed class CardRootElement : CardElementDefinition, ICardShadowElement
             Background = Background.Clone(),
             CornerRadius = CornerRadius.Clone(),
             BorderThickness = BorderThickness,
+            BorderSides = BorderSides?.Clone(),
             BorderBrush = BorderBrush.Clone(),
             ShadowEnabled = ShadowEnabled,
             ShadowTranslation = ShadowTranslation,
@@ -597,7 +608,7 @@ public sealed class CardSystemElement : CardElementDefinition
     }
 }
 
-public sealed class CardStackElement : CardElementDefinition, ICardShadowElement
+public sealed class CardStackElement : CardElementDefinition, ICardShadowElement, ICardStrokeElement
 {
     private CardStackOrientation _orientation = CardStackOrientation.Vertical;
 
@@ -623,6 +634,8 @@ public sealed class CardStackElement : CardElementDefinition, ICardShadowElement
     public CardBrushDefinition Background { get; set; } = CardBrushDefinition.CreateNone();
     public CardCornerRadius CornerRadius { get; set; } = new(0);
     public double BorderThickness { get; set; } = 0.0;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardSpacingThickness? BorderSides { get; set; }
     public CardBrushDefinition BorderBrush { get; set; } = CardBrushDefinition.CreateNone();
     public bool ScaleToFit { get; set; } = false;
     public bool ShadowEnabled { get; set; } = false;
@@ -661,6 +674,7 @@ public sealed class CardStackElement : CardElementDefinition, ICardShadowElement
             Background = Background.Clone(),
             CornerRadius = CornerRadius.Clone(),
             BorderThickness = BorderThickness,
+            BorderSides = BorderSides?.Clone(),
             BorderBrush = BorderBrush.Clone(),
             ScaleToFit = ScaleToFit,
             ShadowEnabled = ShadowEnabled,

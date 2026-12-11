@@ -28,10 +28,7 @@ public sealed partial class RootPropertiesPageViewModel : ObservableObject
         PaddingSection = new PaddingSectionViewModel(element.Padding, onChanged, title: "Padding");
         FillSection = new FillSectionViewModel(element.Background, onChanged, title: "Background Fill");
         StrokeSection = new StrokeSectionViewModel(
-            element.CornerRadius,
-            element.BorderThickness,
-            v => element.BorderThickness = v,
-            element.BorderBrush,
+            element,
             onChanged,
             title: "Stroke & Corner Radius");
         EffectsSection = new EffectsSectionViewModel(element, onChanged, title: "Effects");

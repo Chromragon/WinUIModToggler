@@ -35,10 +35,7 @@ public sealed partial class StackPropertiesPageViewModel : ObservableObject
         MarginSection = new MarginSectionViewModel(element.Margin, onChanged, title: "Margin");
         FillSection = new FillSectionViewModel(element.Background, onChanged, title: "Fill");
         StrokeSection = new StrokeSectionViewModel(
-            element.CornerRadius,
-            element.BorderThickness,
-            v => element.BorderThickness = v,
-            element.BorderBrush,
+            element,
             onChanged,
             title: "Stroke & Corner Radius");
         EffectsSection = new EffectsSectionViewModel(element, onChanged, title: "Effects");
