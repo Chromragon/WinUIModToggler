@@ -48,13 +48,15 @@
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
 
-                <ComboBox
-                    Grid.Column="0"
+                <AutoSuggestBox
                     Header="Font Family"
-                    HorizontalAlignment="Stretch"
-                    ItemsSource="{x:Bind ViewModel.AvailableFonts, Mode=OneWay}"
-                    SelectedItem="{x:Bind ViewModel.FontFamily, Mode=TwoWay}"
-                    PlaceholderText="Select font..." />
+                    PlaceholderText="Search fonts..."
+                    MaxSuggestionListHeight="256"
+                    Text="{x:Bind ViewModel.FontFamily, Mode=OneWay}"
+                    GotFocus="FontFamily_GotFocus"
+                    TextChanged="FontFamily_TextChanged"
+                    QuerySubmitted="FontFamily_QuerySubmitted"
+                    LostFocus="FontFamily_LostFocus" />
 
                 <editorControls:NumericDragField
                     Grid.Column="1"
