@@ -26,7 +26,6 @@
                 HorizontalAlignment="Left"
                 Background="Transparent"
                 AutomationProperties.AccessibilityView="Raw"
-                ToolTipService.ToolTip="Drag left or right to adjust the value"
                 PointerPressed="OnHandlePointerPressed"
                 PointerMoved="OnHandlePointerMoved"
                 PointerReleased="OnHandlePointerFinished"

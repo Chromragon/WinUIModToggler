@@ -131,6 +131,12 @@
                             ItemInvoked="ElementTreeView_ItemInvoked"
                             DragItemsStarting="ElementTreeView_DragItemsStarting"
                             DragItemsCompleted="ElementTreeView_DragItemsCompleted">
+                            <TreeView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <ContentThemeTransition />
+                                    <ReorderThemeTransition />
+                                </TransitionCollection>
+                            </TreeView.ItemContainerTransitions>
                             <TreeView.ItemTemplate>
                                 <DataTemplate x:DataType="editorVm:CardLayerTreeItemViewModel">
                                     <TreeViewItem
@@ -204,6 +210,12 @@
                             Grid.Row="1"
                             SelectionMode="None"
                             ItemsSource="{x:Bind ViewModel.Assets, Mode=OneWay}">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <AddDeleteThemeTransition />
+                                    <ReorderThemeTransition />
+                                </TransitionCollection>
+                            </ListView.ItemContainerTransitions>
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="Margin" Value="12,0" />

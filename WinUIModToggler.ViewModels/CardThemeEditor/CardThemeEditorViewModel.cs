@@ -47,8 +47,14 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
         StyleDisplayName = CurrentStyle.DisplayName;
 
         RootNodes.Clear();
-        var root = new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified);
+        var root = new CardLayerTreeItemViewModel(CurrentStyle.Root, NotifyElementModified, defaultExpanded: true);
         NormalizeAndSyncRoot(root);
+        root.IsExpanded = true;
+        foreach (var child in root.Children)
+        {
+            child.IsExpanded = false;
+        }
+
         RootNodes.Add(root);
 
         RefreshAssetsList();
@@ -160,7 +166,10 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
         else
             parentNode.Model.Children.Add(clonedModel);
 
-        var clonedTreeVm = new CardLayerTreeItemViewModel(clonedModel, NotifyElementModified, parentNode);
+        var clonedTreeVm = new CardLayerTreeItemViewModel(clonedModel, NotifyElementModified, parentNode, defaultExpanded: true)
+        {
+            IsExpanded = false
+        };
         if (insertIndex <= parentNode.Children.Count)
             parentNode.Children.Insert(insertIndex, clonedTreeVm);
         else
@@ -405,10 +414,20 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
 
     private void RefreshAssetsList()
     {
-        Assets.Clear();
+        var files = CurrentStyle.AssetFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (int index = Assets.Count - 1; index >= 0; index--)
+        {
+            if (!files.Contains(Assets[index].FileName))
+                Assets.RemoveAt(index);
+        }
+
+        foreach (var asset in Assets)
+            files.Remove(asset.FileName);
+
         foreach (var file in CurrentStyle.AssetFiles)
         {
-            Assets.Add(new CardAssetItemViewModel(file, DeleteAsset));
+            if (files.Remove(file))
+                Assets.Add(new CardAssetItemViewModel(file, DeleteAsset));
         }
     }
 }
