@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace WinUIModToggler.AppRuntime.Models;
@@ -685,6 +686,23 @@ public sealed class CardStackElement : CardElementDefinition, ICardShadowElement
     }
 }
 
+public enum CardLabelFontWeight : ushort
+{
+    Light = 300,
+    Regular = 400,
+    Medium = 500,
+    Semibold = 600,
+    Bold = 700,
+    Black = 900
+}
+
+public enum CardLabelTruncation
+{
+    None,
+    FitWidth,
+    CharacterLimit
+}
+
 public sealed class CardLabelElement : CardElementDefinition
 {
     public CardLabelBindingSource BindingSource { get; set; } = CardLabelBindingSource.ModName;
@@ -693,6 +711,29 @@ public sealed class CardLabelElement : CardElementDefinition
     public double FontSize { get; set; } = 14.0;
     public CardBrushDefinition Foreground { get; set; } = CardBrushDefinition.CreateSolid("#FFFFFF");
     public bool IsBold { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardLabelFontWeight? FontWeight { get; set; }
+
+    [JsonIgnore]
+    public CardLabelFontWeight EffectiveFontWeight =>
+        FontWeight ?? (IsBold ? CardLabelFontWeight.Bold : CardLabelFontWeight.Regular);
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardLabelTruncation? Truncation { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MaxCharacters { get; set; }
+
+    public const int DefaultMaxCharacters = 32;
+
+    [JsonIgnore]
+    public CardLabelTruncation EffectiveTruncation =>
+        Truncation ?? (EnableCharacterEllipsis ? CardLabelTruncation.FitWidth : CardLabelTruncation.None);
+
+    [JsonIgnore]
+    public int EffectiveMaxCharacters => MaxCharacters > 0 ? MaxCharacters : DefaultMaxCharacters;
+
     public bool IsItalic { get; set; }
     public bool EnableCharacterEllipsis { get; set; } = true;
     public CardTextLineBounds TextLineBounds { get; set; } = CardTextLineBounds.Tight;
@@ -707,6 +748,17 @@ public sealed class CardLabelElement : CardElementDefinition
         VerticalAlignment = CardVerticalAlignment.Center;
     }
 
+    public string ApplyCharacterLimit(string text)
+    {
+        if (EffectiveTruncation != CardLabelTruncation.CharacterLimit || text.Length <= EffectiveMaxCharacters)
+            return text;
+
+        int[] characterStarts = StringInfo.ParseCombiningCharacters(text);
+        return characterStarts.Length > EffectiveMaxCharacters
+            ? text[..characterStarts[EffectiveMaxCharacters - 1]] + "…"
+            : text;
+    }
+
     public override CardElementDefinition DeepClone(bool generateNewIds = true)
     {
         var copy = new CardLabelElement
@@ -717,6 +769,9 @@ public sealed class CardLabelElement : CardElementDefinition
             FontSize = FontSize,
             Foreground = Foreground.Clone(),
             IsBold = IsBold,
+            FontWeight = FontWeight,
+            Truncation = Truncation,
+            MaxCharacters = MaxCharacters,
             IsItalic = IsItalic,
             EnableCharacterEllipsis = EnableCharacterEllipsis,
             TextLineBounds = TextLineBounds

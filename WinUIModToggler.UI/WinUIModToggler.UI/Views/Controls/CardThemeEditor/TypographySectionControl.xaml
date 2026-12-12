@@ -26,15 +26,8 @@
             <ComboBox
                 Header="Content Source"
                 HorizontalAlignment="Stretch"
-                SelectedIndex="{x:Bind ViewModel.BindingSourceIndex, Mode=TwoWay}">
-                <ComboBoxItem Content="Literal Text" />
-                <ComboBoxItem Content="Mod Name" />
-                <ComboBoxItem Content="Mod Name (Truncated)" />
-                <ComboBoxItem Content="Target Display Name" />
-                <ComboBoxItem Content="Author" />
-                <ComboBoxItem Content="Namespace" />
-                <ComboBoxItem Content="Version" />
-            </ComboBox>
+                ItemsSource="{x:Bind ViewModel.BindingSourceLabels, Mode=OneWay}"
+                SelectedIndex="{x:Bind ViewModel.BindingSourceIndex, Mode=TwoWay}" />
 
             <TextBox
                 Header="Literal Text"
@@ -66,24 +59,16 @@
                     Maximum="96" />
             </Grid>
 
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <ComboBox
+                Header="Weight"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.FontWeightLabels, Mode=OneWay}"
+                SelectedIndex="{x:Bind ViewModel.FontWeightIndex, Mode=TwoWay}" />
 
-                <CheckBox
-                    Grid.Column="0"
-                    Content="Bold"
-                    IsChecked="{x:Bind ViewModel.IsBold, Mode=TwoWay}"
-                    MinWidth="0" />
-
-                <CheckBox
-                    Grid.Column="1"
-                    Content="Italic"
-                    IsChecked="{x:Bind ViewModel.IsItalic, Mode=TwoWay}"
-                    MinWidth="0" />
-            </Grid>
+            <CheckBox
+                Content="Italic"
+                IsChecked="{x:Bind ViewModel.IsItalic, Mode=TwoWay}"
+                MinWidth="0" />
 
             <ComboBox
                 Header="Line Height Trimming"
@@ -95,10 +80,29 @@
                 <ComboBoxItem Content="Tight (Trim Both)" />
             </ComboBox>
 
-            <CheckBox
-                Content="Ellipsis"
-                IsChecked="{x:Bind ViewModel.EnableCharacterEllipsis, Mode=TwoWay}"
-                MinWidth="0" />
+            <ComboBox
+                Header="Truncation"
+                HorizontalAlignment="Stretch"
+                SelectedIndex="{x:Bind ViewModel.TruncationIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="None" />
+                <ComboBoxItem Content="Fit width" />
+                <ComboBoxItem Content="Character limit" />
+            </ComboBox>
+
+            <editorControls:NumericDragField
+                Header="Max characters"
+                Value="{x:Bind ViewModel.MaxCharacters, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.ShowCharacterLimit, Mode=OneWay}"
+                Minimum="1"
+                Maximum="2147483647"
+                WholeNumbersOnly="True" />
+
+            <InfoBar
+                Severity="Warning"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.ShowFitWidthWarning, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.ShowFitWidthWarning, Mode=OneWay}"
+                Message="Scale to Fit measures the full label. Set a Fixed Width or choose Character limit." />
         </StackPanel>
     </StackPanel>
 </UserControl>

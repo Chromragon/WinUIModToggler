@@ -6,11 +6,15 @@ namespace WinUIModToggler.ViewModels.CardThemeEditor.Sections;
 
 public sealed partial class TypographySectionViewModel : ObservableObject
 {
+    private static readonly CardLabelFontWeight[] FontWeights = Enum.GetValues<CardLabelFontWeight>();
+    private readonly (CardLabelBindingSource Source, string Label)[] _bindingSources;
     private readonly CardLabelElement _label;
     private readonly Action _onChanged;
     private bool _suppressUpdates;
 
     public string Title { get; }
+    public IReadOnlyList<string> BindingSourceLabels { get; }
+    public IReadOnlyList<string> FontWeightLabels { get; } = FontWeights.Select(weight => weight.ToString()).ToArray();
 
     public ObservableCollection<string> AvailableFonts { get; } = [];
 
@@ -18,7 +22,7 @@ public sealed partial class TypographySectionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLiteralText))]
     public partial int BindingSourceIndex { get; set; }
 
-    public bool IsLiteralText => BindingSourceIndex == (int)CardLabelBindingSource.LiteralText;
+    public bool IsLiteralText => BindingSourceIndex == 0;
 
     [ObservableProperty]
     public partial string LiteralText { get; set; } = string.Empty;
@@ -30,13 +34,25 @@ public sealed partial class TypographySectionViewModel : ObservableObject
     public partial double FontSize { get; set; } = 14.0;
 
     [ObservableProperty]
-    public partial bool IsBold { get; set; }
+    public partial int FontWeightIndex { get; set; }
 
     [ObservableProperty]
     public partial bool IsItalic { get; set; }
 
     [ObservableProperty]
-    public partial bool EnableCharacterEllipsis { get; set; }
+    [NotifyPropertyChangedFor(nameof(ShowCharacterLimit))]
+    [NotifyPropertyChangedFor(nameof(ShowFitWidthWarning))]
+    public partial int TruncationIndex { get; set; }
+
+    [ObservableProperty]
+    public partial double MaxCharacters { get; set; } = CardLabelElement.DefaultMaxCharacters;
+
+    public bool IsInsideScaleToFitStack { get; init; }
+    public bool ShowCharacterLimit => TruncationIndex == (int)CardLabelTruncation.CharacterLimit;
+    public bool ShowFitWidthWarning => TruncationIndex == (int)CardLabelTruncation.FitWidth &&
+        IsInsideScaleToFitStack && !_label.Width.HasValue;
+
+    internal void RefreshWidthConstraint() => OnPropertyChanged(nameof(ShowFitWidthWarning));
 
     [ObservableProperty]
     public partial int TextLineBoundsIndex { get; set; }
@@ -50,6 +66,19 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         _label = label;
         _onChanged = onChanged;
         Title = title?.ToUpperInvariant() ?? string.Empty;
+
+        _bindingSources =
+        [
+            (CardLabelBindingSource.LiteralText, "Literal Text"),
+            (CardLabelBindingSource.ModName, "Mod Name"),
+            (CardLabelBindingSource.TargetDisplayName, "Target"),
+            (CardLabelBindingSource.Author, "Author"),
+            (CardLabelBindingSource.Namespace, "Namespace"),
+            (CardLabelBindingSource.Version, "Version")
+        ];
+        if (label.BindingSource == CardLabelBindingSource.ModNameTruncated)
+            _bindingSources = [.. _bindingSources, (CardLabelBindingSource.ModNameTruncated, "Mod Name (Truncated, legacy)")];
+        BindingSourceLabels = _bindingSources.Select(option => option.Label).ToArray();
 
         var fonts = new List<string> { "Segoe UI", "Segoe UI Variable", "Consolas", "Arial" };
         if (customFontKeys is not null)
@@ -72,7 +101,7 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         }
 
         _suppressUpdates = true;
-        BindingSourceIndex = (int)label.BindingSource;
+        BindingSourceIndex = Array.FindIndex(_bindingSources, option => option.Source == label.BindingSource);
         LiteralText = label.LiteralText;
 
         string initialFont = string.IsNullOrWhiteSpace(label.FontFamily) ? "Segoe UI" : label.FontFamily;
@@ -80,19 +109,20 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         FontFamily = matchedFont ?? initialFont;
 
         FontSize = label.FontSize;
-        IsBold = label.IsBold;
+        FontWeightIndex = Array.IndexOf(FontWeights, label.EffectiveFontWeight);
         IsItalic = label.IsItalic;
-        EnableCharacterEllipsis = label.EnableCharacterEllipsis;
+        TruncationIndex = (int)label.EffectiveTruncation;
+        MaxCharacters = label.EffectiveMaxCharacters;
         TextLineBoundsIndex = (int)label.TextLineBounds;
         _suppressUpdates = false;
     }
 
     partial void OnBindingSourceIndexChanged(int value)
     {
-        if (_suppressUpdates || value < 0 || value > 6)
+        if (_suppressUpdates || value < 0 || value >= _bindingSources.Length)
             return;
 
-        _label.BindingSource = (CardLabelBindingSource)value;
+        _label.BindingSource = _bindingSources[value].Source;
         _onChanged();
     }
 
@@ -123,10 +153,13 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         _onChanged();
     }
 
-    partial void OnIsBoldChanged(bool value)
+    partial void OnFontWeightIndexChanged(int value)
     {
-        if (_suppressUpdates) return;
-        _label.IsBold = value;
+        if (_suppressUpdates || value < 0 || value >= FontWeights.Length)
+            return;
+
+        _label.FontWeight = FontWeights[value];
+        _label.IsBold = FontWeights[value] >= CardLabelFontWeight.Bold;
         _onChanged();
     }
 
@@ -137,10 +170,22 @@ public sealed partial class TypographySectionViewModel : ObservableObject
         _onChanged();
     }
 
-    partial void OnEnableCharacterEllipsisChanged(bool value)
+    partial void OnTruncationIndexChanged(int value)
     {
-        if (_suppressUpdates) return;
-        _label.EnableCharacterEllipsis = value;
+        if (_suppressUpdates || !Enum.IsDefined((CardLabelTruncation)value))
+            return;
+
+        _label.Truncation = (CardLabelTruncation)value;
+        _label.EnableCharacterEllipsis = _label.Truncation == CardLabelTruncation.FitWidth;
+        _onChanged();
+    }
+
+    partial void OnMaxCharactersChanged(double value)
+    {
+        if (_suppressUpdates || !double.IsFinite(value) || value < 1 || value > int.MaxValue)
+            return;
+
+        _label.MaxCharacters = (int)Math.Round(value);
         _onChanged();
     }
 

@@ -659,7 +659,7 @@
                 "children": [
                   {
                     "$type": "label",
-                    "bindingSource": 2,
+                    "bindingSource": 1,
                     "literalText": "Sample Text",
                     "fontFamily": "Segoe UI",
                     "fontSize": 14,

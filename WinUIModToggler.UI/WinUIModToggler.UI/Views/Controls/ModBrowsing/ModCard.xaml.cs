@@ -875,9 +875,9 @@ public sealed partial class ModCard : UserControl
             Text = ResolveLabelText(labelDef, ViewModel),
             FontSize = labelDef.FontSize > 0 ? labelDef.FontSize : 14,
             Foreground = ResolveLabelForegroundBrush(labelDef.Foreground),
-            FontWeight = labelDef.IsBold ? FontWeights.Bold : FontWeights.Normal,
+            FontWeight = new FontWeight { Weight = (ushort)labelDef.EffectiveFontWeight },
             FontStyle = labelDef.IsItalic ? FontStyle.Italic : FontStyle.Normal,
-            TextTrimming = labelDef.EnableCharacterEllipsis ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            TextTrimming = labelDef.EffectiveTruncation == CardLabelTruncation.FitWidth ? TextTrimming.CharacterEllipsis : TextTrimming.None,
             TextWrapping = TextWrapping.NoWrap,
             TextLineBounds = labelDef.TextLineBounds switch
             {
@@ -901,6 +901,7 @@ public sealed partial class ModCard : UserControl
     private static Brush ResolveLabelForegroundBrush(CardBrushDefinition brushDef)
     {
         var brush = ResolveBrush(brushDef);
+        // A flat gradient avoids the text dimming previously seen over repeating gradient fills.
         if (brush is SolidColorBrush scb)
         {
             var grad = new LinearGradientBrush
@@ -985,7 +986,7 @@ public sealed partial class ModCard : UserControl
         string fallback(string placeholder) =>
             !string.IsNullOrWhiteSpace(labelDef.LiteralText) ? labelDef.LiteralText : placeholder;
 
-        return labelDef.BindingSource switch
+        string text = labelDef.BindingSource switch
         {
             CardLabelBindingSource.LiteralText => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label",
             CardLabelBindingSource.ModName => !string.IsNullOrWhiteSpace(vm?.ModName) ? vm.ModName : fallback("Mod Name"),
@@ -996,6 +997,7 @@ public sealed partial class ModCard : UserControl
             CardLabelBindingSource.Version => !string.IsNullOrWhiteSpace(vm?.Version) ? vm.Version : fallback("v1.0.0"),
             _ => !string.IsNullOrEmpty(labelDef.LiteralText) ? labelDef.LiteralText : "Label"
         };
+        return labelDef.ApplyCharacterLimit(text);
     }
 
     private void UpdateBindingValues(ModCardViewModel? vm, bool refreshPreviewImages = true)

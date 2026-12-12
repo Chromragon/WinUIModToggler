@@ -257,7 +257,7 @@ internal static class CardThemeStorage
         {
             Id = "lbl-modname",
             DisplayName = "Mod Name",
-            BindingSource = CardLabelBindingSource.ModNameTruncated,
+            BindingSource = CardLabelBindingSource.ModName,
             FontFamily = "Segoe UI",
             FontSize = 14,
             IsBold = false,
