@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 using Windows.Storage;
 using Windows.UI;
 using WinUIModToggler.AppRuntime.Models;
@@ -32,14 +33,21 @@ public sealed class CardThemeResourcesService : IDisposable
     private readonly ConcurrentDictionary<string, WriteableBitmap> _patternBitmapCache = new();
 
     private readonly IDisposable _themeSaveSubscription;
+    private readonly IDisposable _assetChangeSubscription;
 
     public CardThemeResourcesService(AppRuntimeContext runtime)
     {
         _themeSaveSubscription = runtime.CardThemeSaved
             .Subscribe(change => InvalidateThemeAssets(change.FolderPath));
+        _assetChangeSubscription = runtime.CardThemeAssetChanged
+            .Subscribe(change => InvalidateImageCache(change.AssetPath));
     }
 
-    public void Dispose() => _themeSaveSubscription.Dispose();
+    public void Dispose()
+    {
+        _themeSaveSubscription.Dispose();
+        _assetChangeSubscription.Dispose();
+    }
 
     public FontFamily GetOrLoadFont(string fontPath)
     {
@@ -116,7 +124,9 @@ public sealed class CardThemeResourcesService : IDisposable
             var uri = new Uri(path);
             if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
-                return new SvgImageSource(uri);
+                var svg = new SvgImageSource();
+                _ = LoadSvgAsync(svg, path);
+                return svg;
             }
 
             return new BitmapImage
@@ -125,6 +135,21 @@ public sealed class CardThemeResourcesService : IDisposable
                 UriSource = uri
             };
         });
+    }
+
+    private static async Task LoadSvgAsync(SvgImageSource image, string path)
+    {
+        try
+        {
+            // Load the current file contents even when an SVG has been replaced at the same path.
+            using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = file.AsRandomAccessStream();
+            await image.SetSourceAsync(stream);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not load theme SVG '{path}': {ex.Message}");
+        }
     }
 
     public void InvalidateImageCache(string? fullPath = null)

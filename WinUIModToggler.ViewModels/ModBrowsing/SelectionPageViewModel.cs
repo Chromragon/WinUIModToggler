@@ -185,9 +185,10 @@ public sealed partial class SelectionPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());
 
-        _runtime.CardThemeSaved
+        _runtime.CardThemeSaved.Select(change => change.ThemeId)
+            .Merge(_runtime.CardThemeAssetChanged.Select(change => change.ThemeId))
             .ObserveOnUI(_uiScheduler)
-            .Subscribe(change => RefreshActiveCardTheme(change.ThemeId));
+            .Subscribe(RefreshActiveCardTheme);
 
         _runtime.ModPreviewsChanged
             .ObserveOnUI(_uiScheduler)

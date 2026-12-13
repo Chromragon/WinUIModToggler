@@ -73,9 +73,11 @@ public sealed partial class AppRuntimeContext
     }
 
     private readonly Subject<(string ThemeId, string FolderPath)> _cardThemeSaved = new();
+    private readonly Subject<(string ThemeId, string AssetPath)> _cardThemeAssetChanged = new();
     private IReadOnlyDictionary<string, CardTheme>? _cardThemesCache;
 
     public IObservable<(string ThemeId, string FolderPath)> CardThemeSaved => _cardThemeSaved.AsObservable();
+    public IObservable<(string ThemeId, string AssetPath)> CardThemeAssetChanged => _cardThemeAssetChanged.AsObservable();
 
     public IReadOnlyDictionary<string, CardTheme> GetCardThemes() => _cardThemesCache ??= CardThemeStorage.LoadAll();
 
@@ -321,6 +323,7 @@ public sealed partial class AppRuntimeContext
         File.Copy(sourceFilePath, destPath, overwrite: true);
         CardThemeStorage.RefreshAssetsMetadata(theme);
         InvalidateCardThemesCache();
+        _cardThemeAssetChanged.OnNext((theme.Id, destPath));
     }
 
     public void DeleteCardThemeAsset(CardTheme theme, string fileName)
@@ -330,11 +333,11 @@ public sealed partial class AppRuntimeContext
 
         string filePath = Path.Combine(theme.FolderPath, "Assets", fileName);
         if (File.Exists(filePath))
-        {
             File.Delete(filePath);
-        }
+
         CardThemeStorage.RefreshAssetsMetadata(theme);
         InvalidateCardThemesCache();
+        _cardThemeAssetChanged.OnNext((theme.Id, filePath));
     }
 
     public GameProfile CreateGameProfile(string displayName)
