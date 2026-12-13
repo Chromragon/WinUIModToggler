@@ -90,6 +90,7 @@ public sealed partial class AppSettingsPage : Page
         }
 
         App.MainWindow.ApplyAppBackdrop(backdrop);
+        App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
     }
 
     private void BackgroundColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -106,6 +107,7 @@ public sealed partial class AppSettingsPage : Page
         }
 
         App.MainWindow.ApplyBackgroundColor(preset);
+        App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
     }
 
     private bool TrySaveAppearanceSetting(Action save)

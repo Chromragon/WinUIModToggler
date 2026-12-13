@@ -212,7 +212,11 @@ public sealed partial class ModCardViewModel : ObservableObject
     public static ModCardViewModel CreatePreviewSample(
         CardTheme? cardTheme = null,
         AppRuntimeContext? runtime = null,
-        bool usePrimaryNamespace = true)
+        bool usePrimaryNamespace = true,
+        bool isEnabled = true,
+        bool showTarget = true,
+        bool showAuthor = true,
+        bool showVersion = true)
     {
         runtime ??= new AppRuntimeContext();
         var primary = runtime.CurrentGameProfile?.Settings.PrimaryNamespaceRoutingKeyword;
@@ -225,11 +229,11 @@ public sealed partial class ModCardViewModel : ObservableObject
         {
             FolderName = "Mod Name",
             ModName = "Mod Name",
-            Author = "Author",
-            Version = "v1.0.0",
+            Author = showAuthor ? "Author" : null,
+            Version = showVersion ? "v1.0.0" : null,
             NamespaceRoutingKeyword = namespaceName,
-            Target = "Target",
-            IsDisabled = false
+            Target = showTarget ? "Target" : string.Empty,
+            IsDisabled = !isEnabled
         };
 
         var resolvedMod = new ResolvedMod(

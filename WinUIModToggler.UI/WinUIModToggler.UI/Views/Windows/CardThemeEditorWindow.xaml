@@ -67,22 +67,34 @@
                 </MenuBarItem>
                 <MenuBarItem Title="Preview">
                     <MenuFlyoutSubItem Text="Page">
-                        <RadioMenuFlyoutItem GroupName="PreviewPage" Text="Selection Page" IsChecked="True" Click="PreviewPage_Click" />
-                        <RadioMenuFlyoutItem x:Name="BrowsePreviewItem" GroupName="PreviewPage" Text="Browse Page" Click="PreviewPage_Click" />
-                        <RadioMenuFlyoutItem x:Name="PresetsPreviewItem" GroupName="PreviewPage" Text="Presets Page" Click="PreviewPage_Click" />
+                        <RadioMenuFlyoutItem GroupName="PreviewPage" Text="Selection" IsChecked="True" Click="PreviewPage_Click" />
+                        <RadioMenuFlyoutItem x:Name="BrowsePreviewItem" GroupName="PreviewPage" Text="Browse" Click="PreviewPage_Click" />
+                        <RadioMenuFlyoutItem x:Name="PresetsPreviewItem" GroupName="PreviewPage" Text="Presets" Click="PreviewPage_Click" />
                     </MenuFlyoutSubItem>
-                    <MenuFlyoutSubItem x:Name="PreviewBackgroundMenu" Text="Background color" />
+                    <MenuFlyoutSubItem Text="Mod state">
+                        <RadioMenuFlyoutItem x:Name="EnabledPreviewItem" GroupName="PreviewModState" Text="Enabled" IsChecked="True" Click="PreviewSample_Click" />
+                        <RadioMenuFlyoutItem GroupName="PreviewModState" Text="Disabled" Click="PreviewSample_Click" />
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSubItem Text="Metadata">
+                        <ToggleMenuFlyoutItem x:Name="PrimaryNamespaceItem" Text="Use primary namespace" IsChecked="True" Click="PreviewSample_Click" />
+                        <ToggleMenuFlyoutItem x:Name="ShowTargetItem" Text="Show target" IsChecked="True" Click="PreviewSample_Click" />
+                        <ToggleMenuFlyoutItem x:Name="ShowAuthorItem" Text="Show author" IsChecked="True" Click="PreviewSample_Click" />
+                        <ToggleMenuFlyoutItem x:Name="ShowVersionItem" Text="Show version" IsChecked="True" Click="PreviewSample_Click" />
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Choose preview image…" Click="ChoosePreviewImage_Click" />
+                    <ToggleMenuFlyoutItem x:Name="ShowPreviewImageItem" Text="Show preview image" IsEnabled="False" Click="ShowPreviewImage_Click" />
+                    <MenuFlyoutSeparator />
                     <MenuFlyoutSubItem Text="Backdrop">
+                        <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Use app setting" IsChecked="True" Click="PreviewBackdrop_Click" />
+                        <MenuFlyoutSeparator />
                         <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="None" Tag="None" Click="PreviewBackdrop_Click" />
                         <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Acrylic" Tag="Acrylic" Click="PreviewBackdrop_Click" />
                         <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Thin acrylic" Tag="ThinAcrylic" Click="PreviewBackdrop_Click" />
-                        <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Mica" Tag="Mica" IsChecked="True" Click="PreviewBackdrop_Click" />
+                        <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Mica" Tag="Mica" Click="PreviewBackdrop_Click" />
                         <RadioMenuFlyoutItem GroupName="PreviewBackdrop" Text="Mica Alt" Tag="MicaAlt" Click="PreviewBackdrop_Click" />
                     </MenuFlyoutSubItem>
-                    <MenuFlyoutSeparator />
-                    <ToggleMenuFlyoutItem x:Name="PrimaryNamespaceItem" Text="Use primary namespace" IsChecked="True" Click="PrimaryNamespace_Click" />
-                    <ToggleMenuFlyoutItem x:Name="ShowPreviewImageItem" Text="Show preview image" IsEnabled="False" Click="ShowPreviewImage_Click" />
-                    <MenuFlyoutItem Text="Choose preview image…" Click="ChoosePreviewImage_Click" />
+                    <MenuFlyoutSubItem x:Name="PreviewBackgroundMenu" Text="Background tint" />
                 </MenuBarItem>
             </MenuBar>
 

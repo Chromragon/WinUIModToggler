@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -38,6 +39,10 @@ public sealed partial class CardThemeEditorWindow : Window
     private readonly AppRuntimeContext _runtime;
     private readonly DispatcherQueueTimer _previewRefreshTimer;
     private readonly WindowMaterialBackdrop _previewBackdrop = new();
+    private readonly List<string> _recentPreviewTints = [];
+    private AppBackdrop? _previewBackdropOverride;
+    private string? _previewTintOverride;
+    private bool _isTintPickerOpen;
     private ElementTheme _appTheme;
     private ElementTheme _editorMode;
     private string? _previewImagePath;
@@ -58,8 +63,8 @@ public sealed partial class CardThemeEditorWindow : Window
         _previewRefreshTimer.IsRepeating = false;
         _previewRefreshTimer.Tick += OnPreviewRefreshTick;
         _modalService.AttachHost(EditorModalHost, EditorSurface);
-        InitializePreviewMenus();
-        ApplyPreviewBackdrop(AppBackdrop.Mica);
+        BuildPreviewTintMenu();
+        RefreshInheritedPreviewAppearance();
         SystemBackdrop = _previewBackdrop;
 
         ExtendsContentIntoTitleBar = true;
@@ -195,18 +200,96 @@ public sealed partial class CardThemeEditorWindow : Window
             RootGrid.RequestedTheme = theme;
     }
 
-    private void InitializePreviewMenus()
+    internal void RefreshInheritedPreviewAppearance()
     {
-        foreach (string name in BackgroundColorPresets.Names)
+        if (_previewBackdropOverride is null)
+            ApplyPreviewBackdrop(_runtime.AppBackdrop);
+        if (_previewTintOverride is null && !_isTintPickerOpen)
+            ApplyPreviewTint();
+    }
+
+    private void BuildPreviewTintMenu()
+    {
+        PreviewBackgroundMenu.Items.Clear();
+        AddPreviewTintOption("Use app setting", null);
+        AddPreviewTintOption("No tint", BackgroundColorPresets.DefaultName);
+        PreviewBackgroundMenu.Items.Add(new MenuFlyoutSeparator());
+
+        var names = _recentPreviewTints.Concat(BackgroundColorPresets.Names
+                .Where(name => name != BackgroundColorPresets.DefaultName)
+                .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
+            .Distinct(StringComparer.Ordinal)
+            .Take(10);
+        foreach (string name in names)
+            AddPreviewTintOption(name, name, includeSwatch: true);
+
+        PreviewBackgroundMenu.Items.Add(new MenuFlyoutSeparator());
+        var allPresets = new MenuFlyoutItem { Text = "All tint presets…" };
+        allPresets.Click += ShowTintPalette_Click;
+        PreviewBackgroundMenu.Items.Add(allPresets);
+    }
+
+    private void AddPreviewTintOption(string label, string? preset, bool includeSwatch = false)
+    {
+        var item = new RadioMenuFlyoutItem
         {
-            var item = new RadioMenuFlyoutItem
+            Text = label,
+            GroupName = "PreviewBackgroundTint",
+            IsChecked = preset == _previewTintOverride
+        };
+        if (includeSwatch)
+        {
+            item.Icon = new PathIcon
             {
-                Text = name,
-                GroupName = "PreviewBackgroundColor",
-                IsChecked = name == BackgroundColorPresets.DefaultName
+                Width = 12,
+                Height = 12,
+                Data = (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(Geometry), "M 0,0 H 12 V 12 H 0 Z"),
+                Foreground = BackgroundColorPresets.CreateBrush(preset, alpha: 255)
             };
-            item.Click += (_, _) => PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(name);
-            PreviewBackgroundMenu.Items.Add(item);
+        }
+        item.Click += (_, _) => SelectPreviewTint(preset);
+        PreviewBackgroundMenu.Items.Add(item);
+    }
+
+    private void SelectPreviewTint(string? preset)
+    {
+        _previewTintOverride = preset;
+        if (preset is not null && preset != BackgroundColorPresets.DefaultName)
+        {
+            _recentPreviewTints.Remove(preset);
+            _recentPreviewTints.Insert(0, preset);
+            if (_recentPreviewTints.Count > 10)
+                _recentPreviewTints.RemoveAt(10);
+        }
+
+        ApplyPreviewTint();
+        DispatcherQueue.TryEnqueue(BuildPreviewTintMenu);
+    }
+
+    private void ApplyPreviewTint() =>
+        PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(
+            _previewTintOverride ?? _runtime.BackgroundColorPreset);
+
+    private async void ShowTintPalette_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modalService.IsOpen)
+            return;
+
+        var palette = new PreviewTintPalette(
+            _previewTintOverride ?? _runtime.BackgroundColorPreset,
+            preset => PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(preset),
+            _modalService.Close);
+        _isTintPickerOpen = true;
+        try
+        {
+            await _modalService.ShowAsync(palette);
+            if (palette.AppliedPreset is { } preset)
+                SelectPreviewTint(preset);
+        }
+        finally
+        {
+            _isTintPickerOpen = false;
+            ApplyPreviewTint();
         }
     }
 
@@ -216,8 +299,13 @@ public sealed partial class CardThemeEditorWindow : Window
         RootGrid.RequestedTheme = _editorMode == ElementTheme.Default ? _appTheme : _editorMode;
     }
 
-    private void PreviewBackdrop_Click(object sender, RoutedEventArgs e) =>
-        ApplyPreviewBackdrop(Enum.Parse<AppBackdrop>((string)((MenuFlyoutItem)sender).Tag));
+    private void PreviewBackdrop_Click(object sender, RoutedEventArgs e)
+    {
+        _previewBackdropOverride = sender is MenuFlyoutItem { Tag: string tag }
+            ? Enum.Parse<AppBackdrop>(tag)
+            : null;
+        ApplyPreviewBackdrop(_previewBackdropOverride ?? _runtime.AppBackdrop);
+    }
 
     private void ApplyPreviewBackdrop(AppBackdrop backdrop) =>
         SolidBackdrop.Visibility = _previewBackdrop.SetMaterial(backdrop)
@@ -226,7 +314,14 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void RecreatePreviewCard()
     {
-        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(ViewModel.CurrentStyle, _runtime, PrimaryNamespaceItem.IsChecked);
+        _previewViewModel ??= ModCardViewModel.CreatePreviewSample(
+            ViewModel.CurrentStyle,
+            _runtime,
+            usePrimaryNamespace: PrimaryNamespaceItem.IsChecked,
+            isEnabled: EnabledPreviewItem.IsChecked,
+            showTarget: ShowTargetItem.IsChecked,
+            showAuthor: ShowAuthorItem.IsChecked,
+            showVersion: ShowVersionItem.IsChecked);
         _previewViewModel.CardTheme = ViewModel.CurrentStyle;
         _previewViewModel.CardPage = BrowsePreviewItem.IsChecked ? ModCardPage.Browse
             : PresetsPreviewItem.IsChecked ? ModCardPage.Presets : ModCardPage.Selection;
@@ -249,7 +344,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 : ReferenceEquals(sender, PresetsPreviewItem) ? ModCardPage.Presets : ModCardPage.Selection;
     }
 
-    private void PrimaryNamespace_Click(object sender, RoutedEventArgs e)
+    private void PreviewSample_Click(object sender, RoutedEventArgs e)
     {
         _previewViewModel = null;
         RecreatePreviewCard();

@@ -64,6 +64,12 @@ public sealed class CardThemeEditorService
             window.ApplyAppMode(theme);
     }
 
+    internal void RefreshInheritedPreviewAppearance()
+    {
+        foreach (var window in _openWindows.Values)
+            window.RefreshInheritedPreviewAppearance();
+    }
+
     private void SyncOpenWindowsWithThemes(List<AppRuntime.Models.CardTheme> themes)
     {
         if (_openWindows.Count == 0)

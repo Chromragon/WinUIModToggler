@@ -38,12 +38,11 @@ internal static class BackgroundColorPresets
     internal static string ResolveName(string? name) =>
         name is not null && Colors.ContainsKey(name) ? name : DefaultName;
 
-    internal static SolidColorBrush? CreateBrush(string? name)
+    internal static SolidColorBrush? CreateBrush(string? name, byte alpha = 0x32)
     {
         if (name is null || name == DefaultName || !Colors.TryGetValue(name, out uint rgb))
             return null;
 
-        const byte tintAlpha = 0x32;
-        return new SolidColorBrush(Color.FromArgb(tintAlpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        return new SolidColorBrush(Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
     }
 }
