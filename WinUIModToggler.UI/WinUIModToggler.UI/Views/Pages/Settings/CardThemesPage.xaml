@@ -124,12 +124,22 @@
                         </commonControls:SettingsExpander>
                     </ListView.Header>
 
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel>
+                                <ItemsStackPanel.Transitions>
+                                    <RepositionThemeTransition IsStaggeringEnabled="False" />
+                                </ItemsStackPanel.Transitions>
+                            </ItemsStackPanel>
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+
                     <ListView.ItemContainerTransitions>
                         <TransitionCollection>
                             <AddDeleteThemeTransition />
                             <ContentThemeTransition />
                             <ReorderThemeTransition />
-                            <RepositionThemeTransition />
+                            <RepositionThemeTransition IsStaggeringEnabled="False" />
                         </TransitionCollection>
                     </ListView.ItemContainerTransitions>
 

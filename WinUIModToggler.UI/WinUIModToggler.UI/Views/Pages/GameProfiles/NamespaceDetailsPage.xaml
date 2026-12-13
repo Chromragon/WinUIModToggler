@@ -105,7 +105,6 @@
 
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
-                            <Setter Property="MaxWidth" Value="1064"/>
                             <Setter Property="Padding" Value="0" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                             <Setter Property="Margin" Value="0,0,0,4"/>
@@ -115,6 +114,8 @@
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:SectionListItemViewModel">
                             <gameProfilesControls:SectionCard
+                                MaxWidth="1064"
+                                HorizontalAlignment="Stretch"
                                 ViewModel="{x:Bind}"
                                 Click="SectionCard_Click"/>
                         </DataTemplate>

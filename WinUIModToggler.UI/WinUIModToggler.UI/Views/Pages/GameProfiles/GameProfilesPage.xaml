@@ -14,112 +14,125 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <ScrollViewer x:Name="PageScrollViewer">
-            <Grid Padding="24,16,24,24">
-                <toolkitControls:SwitchPresenter
-                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
-                    TargetType="uiPrimitivesModels:LoadingState">
+        <toolkitControls:SwitchPresenter
+            Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
+            TargetType="uiPrimitivesModels:LoadingState">
 
-                    <toolkitControls:Case Value="Success">
-                        <StackPanel
+            <toolkitControls:Case Value="Success">
+                <ListView
+                    x:Name="GameProfilesList"
+                    Padding="24,16,24,24"
+                    ItemsSource="{x:Bind ViewModel.GameProfiles, Mode=OneWay}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    HorizontalAlignment="Stretch">
+
+                    <ListView.Header>
+                        <commonControls:SettingsExpander
                             MaxWidth="1064"
+                            Margin="0,0,0,4"
                             HorizontalAlignment="Stretch"
-                            Spacing="4">
+                            Header="Add Game Profile"
+                            Description="Create a new profile from scratch or import an existing profile"
+                            HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
+                            HeaderIconMaxSize="24"
+                            HeaderIconMargin="8,0,22,0">
 
-                            <StackPanel.ChildrenTransitions>
-                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                            </StackPanel.ChildrenTransitions>
+                            <StackPanel>
 
-                            <commonControls:SettingsExpander
-                                Header="Add Game Profile"
-                                Description="Create a new profile from scratch or import an existing profile"
-                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
-                                HeaderIconMaxSize="24"
-                                HeaderIconMargin="8,0,22,0">
+                                <!-- Import Existing Profile -->
+                                <commonControls:SettingsCard
+                                    Header="Import Existing Profile"
+                                    Description="Import a previously exported profile, including its namespace configuration and assets"
+                                    MinHeight="52" Padding="70,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
+                                    <Button
+                                        x:Name="ImportProfileButton"
+                                        Click="ImportProfileButton_Click"
+                                        Content="Import…"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" />
+                                </commonControls:SettingsCard>
 
-                                <StackPanel>
+                                <!-- Create New Profile -->
+                                <commonControls:SettingsCard
+                                    Header="Create New Profile"
+                                    Description="Start with a clean profile and configure its mod folder, namespaces, and card theme"
+                                    MinHeight="52" Padding="70,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
+                                    <Button
+                                        Content="Create…"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                        <Button.Flyout>
+                                            <Flyout x:Name="CreateProfileFlyout" Placement="BottomEdgeAlignedRight">
+                                                <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                                    <TextBlock
+                                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                        Text="New Game Profile" />
 
-                                    <!-- Import Existing Profile -->
-                                    <commonControls:SettingsCard
-                                        Header="Import Existing Profile"
-                                        Description="Import a previously exported profile, including its namespace configuration and assets"
-                                        MinHeight="52" Padding="70,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
-                                        <Button
-                                            x:Name="ImportProfileButton"
-                                            Click="ImportProfileButton_Click"
-                                            Content="Import…"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center" />
-                                    </commonControls:SettingsCard>
+                                                    <TextBox
+                                                        Header="Profile Display Name"
+                                                        Text="{x:Bind ViewModel.CreateGameProfileForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                    <!-- Create New Profile -->
-                                    <commonControls:SettingsCard
-                                        Header="Create New Profile"
-                                        Description="Start with a clean profile and configure its mod folder, namespaces, and card theme"
-                                        MinHeight="52" Padding="70,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0">
-                                        <Button
-                                            Content="Create…"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                            <Button.Flyout>
-                                                <Flyout x:Name="CreateProfileFlyout" Placement="BottomEdgeAlignedRight">
-                                                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                                                        <TextBlock
-                                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                            Text="New Game Profile" />
+                                                    <InfoBar
+                                                        behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateGameProfileForm, Mode=OneWay}"
+                                                        behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                        Style="{StaticResource SettingsFlyoutInfoBarStyle}"
+                                                        IsClosable="False" />
 
-                                                        <TextBox
-                                                            Header="Profile Display Name"
-                                                            Text="{x:Bind ViewModel.CreateGameProfileForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <Button
+                                                        Content="Create Profile"
+                                                        Style="{StaticResource AccentButtonStyle}"
+                                                        HorizontalAlignment="Right"
+                                                        IsEnabled="{x:Bind ViewModel.CreateGameProfileForm.IsValid, Mode=OneWay}"
+                                                        Click="CreateProfileConfirm_Click" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </commonControls:SettingsCard>
 
-                                                        <InfoBar
-                                                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateGameProfileForm, Mode=OneWay}"
-                                                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                                            Style="{StaticResource SettingsFlyoutInfoBarStyle}"
-                                                            IsClosable="False" />
+                            </StackPanel>
+                        </commonControls:SettingsExpander>
+                    </ListView.Header>
 
-                                                        <Button
-                                                            Content="Create Profile"
-                                                            Style="{StaticResource AccentButtonStyle}"
-                                                            HorizontalAlignment="Right"
-                                                            IsEnabled="{x:Bind ViewModel.CreateGameProfileForm.IsValid, Mode=OneWay}"
-                                                            Click="CreateProfileConfirm_Click" />
-                                                    </StackPanel>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </commonControls:SettingsCard>
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel>
+                                <ItemsStackPanel.Transitions>
+                                    <RepositionThemeTransition IsStaggeringEnabled="False" />
+                                </ItemsStackPanel.Transitions>
+                            </ItemsStackPanel>
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
 
-                                </StackPanel>
-                            </commonControls:SettingsExpander>
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition />
+                            <ContentThemeTransition />
+                            <ReorderThemeTransition />
+                            <RepositionThemeTransition IsStaggeringEnabled="False" />
+                        </TransitionCollection>
+                    </ListView.ItemContainerTransitions>
 
-                            <!-- Game Profiles List -->
-                            <ItemsControl
-                                x:Name="GameProfilesControl"
-                                ItemsSource="{x:Bind ViewModel.GameProfiles, Mode=OneWay}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="4">
-                                            <StackPanel.ChildrenTransitions>
-                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                                            </StackPanel.ChildrenTransitions>
-                                        </StackPanel>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
 
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="viewModels:GameProfileListItemViewModel">
-                                        <gameProfilesControls:GameProfileCard
-                                            ViewModel="{x:Bind}"
-                                            Click="GameProfileCard_Click" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                        </StackPanel>
-                    </toolkitControls:Case>
-                </toolkitControls:SwitchPresenter>
-            </Grid>
-        </ScrollViewer>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:GameProfileListItemViewModel">
+                            <gameProfilesControls:GameProfileCard
+                                MaxWidth="1064"
+                                HorizontalAlignment="Stretch"
+                                ViewModel="{x:Bind}"
+                                Click="GameProfileCard_Click" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </toolkitControls:Case>
+        </toolkitControls:SwitchPresenter>
     </Grid>
 </Page>
