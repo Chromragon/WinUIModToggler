@@ -133,6 +133,7 @@
             </Grid.ColumnDefinitions>
 
             <Button
+                x:Name="SaveButton"
                 Grid.Column="0"
                 HorizontalAlignment="Stretch"
                 Click="SaveButton_Click"

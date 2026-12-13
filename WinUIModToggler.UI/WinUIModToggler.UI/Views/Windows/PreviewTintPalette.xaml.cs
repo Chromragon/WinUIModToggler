@@ -26,6 +26,9 @@ public sealed partial class PreviewTintPalette : UserControl
         PresetsGrid.ItemsSource = swatches;
         PresetsGrid.SelectedItem = swatches.FirstOrDefault(swatch => swatch.Name == currentPreset);
         ApplyButton.IsEnabled = PresetsGrid.SelectedItem is not null;
+        if (!ApplyButton.IsEnabled)
+            ApplyButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
+
         PresetsGrid.SelectionChanged += (_, _) =>
         {
             ApplyButton.IsEnabled = PresetsGrid.SelectedItem is PreviewTintSwatch;

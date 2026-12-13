@@ -21,6 +21,8 @@ public sealed partial class ModTargetEditor : UserControl
         ViewModel = viewModel;
         _closeModal = closeModal;
         InitializeComponent();
+        if (!ViewModel.CanSave)
+            SaveButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
 
         ViewModel.PropertyChanged += OnDraftChanged;
     }
