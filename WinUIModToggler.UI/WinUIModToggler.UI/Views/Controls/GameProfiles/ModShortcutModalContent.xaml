@@ -101,6 +101,7 @@
 
         <Grid Grid.Row="1" Padding="24" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button
+                x:Name="SaveButton"
                 HorizontalAlignment="Stretch"
                 Content="Save"
                 Click="Save_Click"

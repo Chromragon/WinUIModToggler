@@ -27,6 +27,9 @@ public sealed partial class ModShortcutModalContent : UserControl
         ViewModel = viewModel;
         _closeModal = closeModal;
         InitializeComponent();
+        if (!ViewModel.Form.IsValid)
+            SaveButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
+
         AddModifierGroups();
     }
 
