@@ -15,7 +15,6 @@ public sealed partial class CardThemeListItemViewModel : ObservableObject
     public string FolderPath { get; }
     public bool IsBuiltIn { get; }
     public bool CanEdit => !IsBuiltIn;
-    public string? Description => IsBuiltIn ? "Built-in theme" : null;
 
     [ObservableProperty]
     public partial string DisplayName { get; set; }

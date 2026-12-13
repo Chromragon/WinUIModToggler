@@ -28,6 +28,7 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
 
     private readonly ObservableCollection<CardThemeListItemViewModel> _allCardThemes = [];
     public AdvancedCollectionView CardThemes { get; }
+    public AdvancedCollectionView BaseThemes { get; }
 
     public FormGroup<CreateCardThemeFields, CardThemeListItemViewModel> CreateCardThemeForm { get; }
 
@@ -38,11 +39,14 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
-        CardThemes = new AdvancedCollectionView(_allCardThemes);
-        CardThemes.SortDescriptions.Add(
-            new SortDescription(
-                nameof(CardThemeListItemViewModel.DisplayName),
-                SortDirection.Ascending));
+        CardThemes = new AdvancedCollectionView(_allCardThemes)
+        {
+            Filter = item => item is CardThemeListItemViewModel { IsBuiltIn: false }
+        };
+        BaseThemes = new AdvancedCollectionView(_allCardThemes);
+        var sortByName = new SortDescription(nameof(CardThemeListItemViewModel.DisplayName), SortDirection.Ascending);
+        CardThemes.SortDescriptions.Add(sortByName);
+        BaseThemes.SortDescriptions.Add(sortByName);
 
         var fields = new CreateCardThemeFields
         {

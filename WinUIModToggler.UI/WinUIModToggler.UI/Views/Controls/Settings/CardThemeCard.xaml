@@ -8,9 +8,11 @@
 
     <commonControls:SettingsCard
         Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
-        Description="{x:Bind ViewModel.Description, Mode=OneWay}"
         IsClickEnabled="True"
         Click="Card_Click">
+        <commonControls:SettingsCard.ActionIcon>
+            <FontIcon FontSize="13" Glyph="&#xE8A7;" />
+        </commonControls:SettingsCard.ActionIcon>
         <Button
             x:Name="OptionsButton"
             Height="32"
@@ -20,9 +22,6 @@
             <FontIcon FontSize="14" Glyph="&#xE712;" />
 
             <Button.Resources>
-                <Flyout x:Name="BuiltInPreviewFlyout" Closed="BuiltInPreviewFlyout_Closed">
-                    <ContentPresenter x:Name="BuiltInPreview" />
-                </Flyout>
 
                 <Flyout x:Name="EditDisplayNameFlyout" Placement="BottomEdgeAlignedRight">
                     <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">

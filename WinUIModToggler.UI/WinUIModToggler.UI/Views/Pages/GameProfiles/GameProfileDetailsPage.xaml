@@ -198,7 +198,7 @@
                     <commonControls:SettingsExpander
                         Header="Card themes"
                         Description="Choose a card theme for this profile in each app mode"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
                         <StackPanel>
                             <commonControls:SettingsCard
                                 MinHeight="52"

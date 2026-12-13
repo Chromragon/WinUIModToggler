@@ -27,126 +27,131 @@
             Style="{StaticResource TitleTextBlockStyle}"
             Text="Card Themes" />
 
-        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1">
-            <Grid Padding="24,16,24,24">
-                <toolkitControls:SwitchPresenter
-                    TargetType="uiPrimitivesModels:LoadingState"
-                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
+        <toolkitControls:SwitchPresenter
+            Grid.Row="1"
+            Margin="0,8,0,0"
+            TargetType="uiPrimitivesModels:LoadingState"
+            Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
 
-                    <toolkitControls:Case Value="Success">
-                        <StackPanel
+            <toolkitControls:Case Value="Success">
+                <ListView
+                    x:Name="CardThemesControl"
+                    Padding="24,16,24,24"
+                    ItemsSource="{x:Bind ViewModel.CardThemes, Mode=OneWay}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    HorizontalAlignment="Stretch">
+
+                    <ListView.Header>
+                        <commonControls:SettingsExpander
                             MaxWidth="1064"
+                            Margin="0,0,0,4"
                             HorizontalAlignment="Stretch"
-                            Spacing="{StaticResource SettingsCardSpacing}">
+                            Description="Create a card theme from an existing one or import a theme"
+                            Header="Add Card Theme"
+                            HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
+                            <StackPanel>
+                                <commonControls:SettingsCard
+                                    MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
+                                    Description="Import a previously exported card theme archive (.zip), including its layout and assets"
+                                    Header="Import Existing Card Theme">
+                                    <Button
+                                        x:Name="ImportThemeButton"
+                                        Click="ImportThemeButton_Click"
+                                        Content="Import…"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" />
+                                </commonControls:SettingsCard>
 
-                            <StackPanel.ChildrenTransitions>
-                                <RepositionThemeTransition IsStaggeringEnabled="False" />
-                            </StackPanel.ChildrenTransitions>
+                                <commonControls:SettingsCard
+                                    MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
+                                    Description="Choose a theme to copy and customize"
+                                    Header="Create New Card Theme">
+                                    <Button
+                                        Content="Create…"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                        <Button.Flyout>
+                                            <Flyout x:Name="CreateThemeFlyout" Placement="BottomEdgeAlignedRight" Opened="CreateThemeFlyout_Opened">
+                                                <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                                    <TextBlock
+                                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                        Text="New Card Theme" />
 
-                            <commonControls:SettingsExpander
-                                Description="Create a card theme from an existing one or import a theme"
-                                Header="Add Card Theme"
-                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}">
-                                <StackPanel>
-                                    <commonControls:SettingsCard
-                                        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
-                                        Description="Import a previously exported card theme archive (.zip), including its layout and assets"
-                                        Header="Import Existing Card Theme">
-                                        <Button
-                                            x:Name="ImportThemeButton"
-                                            Click="ImportThemeButton_Click"
-                                            Content="Import…"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center" />
-                                    </commonControls:SettingsCard>
+                                                    <TextBox
+                                                        Header="Theme Display Name"
+                                                        PlaceholderText="e.g., Compact, Minimal"
+                                                        Text="{x:Bind ViewModel.CreateCardThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                    <commonControls:SettingsCard
-                                        MinHeight="52" Padding="58,8,44,8" BorderThickness="0,1,0,0" CornerRadius="0"
-                                        Description="Start from an existing theme and edit your copy"
-                                        Header="Create New Card Theme">
-                                        <Button
-                                            Content="Create…"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                            <Button.Flyout>
-                                                <Flyout x:Name="CreateThemeFlyout" Placement="BottomEdgeAlignedRight" Opened="CreateThemeFlyout_Opened">
-                                                    <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                                                        <TextBlock
-                                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                            Text="New Card Theme" />
+                                                    <ComboBox
+                                                        x:Name="BaseThemeSelector"
+                                                        Header="Start from"
+                                                        HorizontalAlignment="Stretch"
+                                                        MaxDropDownHeight="256"
+                                                        ItemsSource="{x:Bind ViewModel.BaseThemes, Mode=OneWay}"
+                                                        SelectionChanged="BaseThemeSelector_SelectionChanged">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
+                                                                <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" />
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
 
-                                                        <TextBox
-                                                            Header="Theme Display Name"
-                                                            PlaceholderText="e.g., Compact, Minimal"
-                                                            Text="{x:Bind ViewModel.CreateCardThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <InfoBar
+                                                        behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateCardThemeForm, Mode=OneWay}"
+                                                        behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                        IsClosable="False"
+                                                        Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
 
-                                                        <ComboBox
-                                                            x:Name="BaseThemeSelector"
-                                                            Header="Start from"
-                                                            HorizontalAlignment="Stretch"
-                                                            MaxDropDownHeight="256"
-                                                            ItemsSource="{x:Bind ViewModel.CardThemes, Mode=OneWay}"
-                                                            SelectionChanged="BaseThemeSelector_SelectionChanged">
-                                                            <ComboBox.ItemTemplate>
-                                                                <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
-                                                                    <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" />
-                                                                </DataTemplate>
-                                                            </ComboBox.ItemTemplate>
-                                                        </ComboBox>
+                                                    <InfoBar
+                                                        x:Name="CreateThemeError"
+                                                        Severity="Error"
+                                                        Title="Couldn't create the card theme"
+                                                        Visibility="{x:Bind CreateThemeError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                                        <InfoBar
-                                                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.CreateCardThemeForm, Mode=OneWay}"
-                                                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                                            IsClosable="False"
-                                                            Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+                                                    <Button
+                                                        Click="CreateThemeConfirm_Click"
+                                                        Content="Create Theme"
+                                                        HorizontalAlignment="Right"
+                                                        IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.IsValid, Mode=OneWay}"
+                                                        Style="{StaticResource AccentButtonStyle}" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </commonControls:SettingsCard>
+                            </StackPanel>
+                        </commonControls:SettingsExpander>
+                    </ListView.Header>
 
-                                                        <InfoBar
-                                                            x:Name="CreateThemeError"
-                                                            Severity="Error"
-                                                            Title="Couldn't create the card theme"
-                                                            Visibility="{x:Bind CreateThemeError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition />
+                            <ContentThemeTransition />
+                            <ReorderThemeTransition />
+                            <RepositionThemeTransition />
+                        </TransitionCollection>
+                    </ListView.ItemContainerTransitions>
 
-                                                        <Button
-                                                            Click="CreateThemeConfirm_Click"
-                                                            Content="Create Theme"
-                                                            HorizontalAlignment="Right"
-                                                            IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.IsValid, Mode=OneWay}"
-                                                            Style="{StaticResource AccentButtonStyle}" />
-                                                    </StackPanel>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </commonControls:SettingsCard>
-                                </StackPanel>
-                            </commonControls:SettingsExpander>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
 
-                            <!-- Card Themes List -->
-                            <ItemsControl
-                                x:Name="CardThemesControl"
-                                ItemsSource="{x:Bind ViewModel.CardThemes, Mode=OneWay}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
-                                            <StackPanel.ChildrenTransitions>
-                                                <RepositionThemeTransition IsStaggeringEnabled="False" />
-                                            </StackPanel.ChildrenTransitions>
-                                        </StackPanel>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
-                                        <settingsControls:CardThemeCard
-                                            Click="CardThemeCard_Click"
-                                            ViewModel="{x:Bind}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                        </StackPanel>
-                    </toolkitControls:Case>
-                </toolkitControls:SwitchPresenter>
-            </Grid>
-        </ScrollViewer>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="cardThemesViewModels:CardThemeListItemViewModel">
+                            <settingsControls:CardThemeCard
+                                MaxWidth="1064"
+                                HorizontalAlignment="Stretch"
+                                Click="CardThemeCard_Click"
+                                ViewModel="{x:Bind}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </toolkitControls:Case>
+        </toolkitControls:SwitchPresenter>
     </Grid>
 </Page>
