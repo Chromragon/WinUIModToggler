@@ -1,4 +1,4 @@
-﻿using WinUIModToggler.AppRuntime.Models;
+using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.AppRuntime.Utilities;
 
@@ -12,7 +12,47 @@ public static class ModActivation
             return;
 
         bool isActuallyDisabled = ModFolderParser.IsDisabled(currentActualName, disabledPrefix);
-        SetModEnabled(mod, config, enabled: isActuallyDisabled);
+        ApplyChanges(config, isActuallyDisabled ? [] : [mod], isActuallyDisabled ? [mod] : []);
+    }
+
+    internal static HashSet<ParsedMod> ApplyChanges(
+        GameProfileSettings config,
+        IReadOnlyList<ParsedMod> outgoing,
+        IReadOnlyList<ParsedMod> incoming)
+    {
+        var changed = new HashSet<ParsedMod>();
+        if (outgoing.Count == 0 && incoming.Count == 0)
+            return changed;
+
+        var savedPaths = ModToggleSnapshots.Save(config, outgoing);
+        var enabled = new List<ParsedMod>();
+        try
+        {
+            foreach (var mod in outgoing)
+            {
+                if (SetModEnabled(mod, config, enabled: false))
+                    changed.Add(mod);
+            }
+
+            foreach (var mod in incoming)
+            {
+                if (SetModEnabled(mod, config, enabled: true))
+                {
+                    changed.Add(mod);
+                    enabled.Add(mod);
+                }
+            }
+        }
+        finally
+        {
+            var disabledPaths = savedPaths
+                .Where(pair => changed.Contains(pair.Key) && pair.Key.IsDisabled)
+                .Select(pair => pair.Value)
+                .ToArray();
+            ModToggleSnapshots.Restore(config, enabled, disabledPaths);
+        }
+
+        return changed;
     }
 
     public static bool SetModEnabled(ParsedMod mod, GameProfileSettings config, bool enabled)

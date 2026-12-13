@@ -238,6 +238,40 @@
                         </StackPanel>
                     </commonControls:SettingsExpander>
 
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Advanced" />
+
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.IsToggleRetentionUnavailable, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsToggleRetentionUnavailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        IsClosable="False"
+                        Severity="Informational"
+                        Message="Choose d3dx_user.ini to save and restore in-game toggles." />
+
+                    <InfoBar x:Name="ToggleError" IsClosable="True" Severity="Error"
+                             Visibility="{x:Bind ToggleError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                    <commonControls:SettingsExpander
+                        Header="Keep in-game mod toggles"
+                        Description="Save toggle values in each mod folder and restore them when enabling the mod"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE74E;}">
+                        <commonControls:SettingsExpander.HeaderContent>
+                            <ToggleSwitch MinWidth="0"
+                                          IsEnabled="{x:Bind ViewModel.CanRetainModToggles, Mode=OneWay}"
+                                          IsOn="{x:Bind ViewModel.RetainModToggles, Mode=OneWay}"
+                                          Toggled="ToggleRetention_Toggled" />
+                        </commonControls:SettingsExpander.HeaderContent>
+                        <commonControls:SettingsCard Header="Loader state file"
+                                                     Description="Choose the d3dx_user.ini file used by this profile"
+                                                     MinHeight="52" Padding="16,8" BorderThickness="0,1,0,0" CornerRadius="0">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock VerticalAlignment="Center" MaxWidth="270" TextTrimming="CharacterEllipsis"
+                                           Text="{x:Bind ViewModel.ToggleConfigLabel, Mode=OneWay}"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.ToggleConfigPath, Mode=OneWay}" />
+                                <Button Content="Choose file…" Click="ChooseToggleFile_Click" />
+                            </StackPanel>
+                        </commonControls:SettingsCard>
+                    </commonControls:SettingsExpander>
+
                 </StackPanel>
             </Grid>
         </ScrollViewer>

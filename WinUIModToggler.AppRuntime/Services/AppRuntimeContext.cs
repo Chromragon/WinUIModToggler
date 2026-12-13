@@ -942,13 +942,24 @@ public sealed partial class AppRuntimeContext
         }
     }
 
-    public Task ToggleModAsync(ParsedMod mod)
+    public async Task ToggleModAsync(ParsedMod mod)
     {
-        return ExecuteFileOperationAsync(() =>
+        await _modOperationLock.WaitAsync();
+        try
         {
-            ModActivation.ToggleMod(mod, _selectedGameProfile.Value!.Settings);
-            return Task.CompletedTask;
-        });
+            if (_selectedGameProfile.Value is not { } profile)
+                return;
+
+            await ExecuteFileOperationAsync(() =>
+            {
+                ModActivation.ToggleMod(mod, profile.Settings);
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
     }
 
     public async Task ToggleModWithConflictsAsync(ParsedMod targetMod)
@@ -976,36 +987,27 @@ public sealed partial class AppRuntimeContext
             {
                 bool turningOn = targetMod.IsDisabled;
 
-                if (turningOn)
+                var outgoing = new List<ParsedMod>();
+                var conflictKey = SelectionMixEngine.GetConflictKey(targetResolved);
+                if (turningOn && conflictKey is not null)
                 {
-                    var conflictKey = SelectionMixEngine.GetConflictKey(targetResolved);
-                    if (conflictKey is not null)
-                    {
-                        var siblings = resolvedMods
-                            .Where(x => x.Mod != targetMod
-                                        && !x.Mod.IsDisabled
-                                        && SelectionMixEngine.TargetConflictKeyComparer.Instance.Equals(SelectionMixEngine.GetConflictKey(x), conflictKey))
-                            .ToList();
-
-                        foreach (var sibling in siblings)
-                        {
-                            if (ModActivation.SetModEnabled(sibling.Mod, profile.Settings, enabled: false))
-                            {
-                                manualChanges.Add(sibling.Mod);
-                                removed.Add(SelectionMixEngine.GetNormalizedFolderName(sibling.Mod, disabledPrefix));
-                            }
-                        }
-                    }
+                    outgoing.AddRange(resolvedMods
+                        .Where(x => x.Mod != targetMod
+                                    && !x.Mod.IsDisabled
+                                    && SelectionMixEngine.TargetConflictKeyComparer.Instance.Equals(SelectionMixEngine.GetConflictKey(x), conflictKey))
+                        .Select(x => x.Mod));
+                }
+                else if (!turningOn)
+                {
+                    outgoing.Add(targetMod);
                 }
 
-                if (ModActivation.SetModEnabled(targetMod, profile.Settings, enabled: turningOn))
+                manualChanges.UnionWith(ModActivation.ApplyChanges(
+                    profile.Settings, outgoing, turningOn ? [targetMod] : []));
+                foreach (var mod in manualChanges)
                 {
-                    manualChanges.Add(targetMod);
-                    string norm = SelectionMixEngine.GetNormalizedFolderName(targetMod, disabledPrefix);
-                    if (turningOn)
-                        added.Add(norm);
-                    else
-                        removed.Add(norm);
+                    string norm = SelectionMixEngine.GetNormalizedFolderName(mod, disabledPrefix);
+                    (mod.IsDisabled ? removed : added).Add(norm);
                 }
 
                 return Task.CompletedTask;
@@ -1547,29 +1549,25 @@ public sealed partial class AppRuntimeContext
     {
         var settings = profile.Settings;
         string prefix = settings.DisabledFolderPrefix;
-        var mods = resolvedMods.Select(resolved => resolved.Mod);
         bool disabledAnyMod = false;
 
         await ExecuteFileOperationAsync(() =>
         {
-            foreach (var mod in mods.Where(m => !m.IsDisabled))
+            var outgoing = new List<ParsedMod>();
+            var incoming = new List<ParsedMod>();
+            foreach (var resolved in resolvedMods)
             {
+                var mod = resolved.Mod;
                 string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
-                if (!eval.ExpectedEnabledMods.Contains(norm))
-                {
-                    ModActivation.SetModEnabled(mod, settings, enabled: false);
-                    disabledAnyMod |= mod.IsDisabled;
-                }
+                bool shouldEnable = eval.ExpectedEnabledMods.Contains(norm);
+                if (shouldEnable == !mod.IsDisabled)
+                    continue;
+
+                (shouldEnable ? incoming : outgoing).Add(mod);
             }
 
-            foreach (var mod in mods.Where(m => m.IsDisabled))
-            {
-                string norm = SelectionMixEngine.GetNormalizedFolderName(mod, prefix);
-                if (eval.ExpectedEnabledMods.Contains(norm))
-                {
-                    ModActivation.SetModEnabled(mod, settings, enabled: true);
-                }
-            }
+            disabledAnyMod = ModActivation.ApplyChanges(settings, outgoing, incoming)
+                .Any(mod => mod.IsDisabled);
 
             return Task.CompletedTask;
         });

@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
@@ -40,6 +41,16 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     [ObservableProperty] public partial bool IsProfileEnabled { get; set; }
     [ObservableProperty] public partial string CurrentDisplayName { get; set; } = "Loading...";
     [ObservableProperty] public partial string CurrentModsFolderPath { get; set; } = "No folder selected";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsToggleRetentionUnavailable))]
+    public partial string? ToggleConfigPath { get; private set; }
+
+    [ObservableProperty] public partial string ToggleConfigLabel { get; private set; } = "No file found";
+    [ObservableProperty] public partial bool RetainModToggles { get; private set; }
+    [ObservableProperty] public partial bool CanRetainModToggles { get; private set; }
+    public bool IsToggleRetentionUnavailable => ToggleConfigPath is null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCardThemeError))]
     public partial string? CardThemeError { get; private set; }
@@ -130,6 +141,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         CurrentDisplayName = profile.Settings.DisplayName;
         CurrentModsFolderPath = profile.Settings.ModsFolderPath;
         _profile = profile;
+        RefreshToggleRetention();
         SyncCardThemeSelections();
         GameIcon = CreateIconSource(profile);
 
@@ -314,6 +326,42 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     {
         // if (_profileId == null || IsProfileEnabled == isEnabled) return;
         // _runtime.UpdateProfileSetting(_profileId, p => p.Settings.IsProfileEnabled = isEnabled);
+    }
+
+    public void ChooseToggleFile(string path) => _runtime.SetToggleLoaderFile(GameProfileId, path);
+
+    public void SetToggleRetention(bool enabled) =>
+        _runtime.SetModToggleSnapshotsEnabled(GameProfileId, enabled);
+
+    public void RefreshToggleRetention()
+    {
+        var settings = _profile?.Settings;
+        string? path = null;
+        try
+        {
+            if (settings is not null)
+                path = ModToggleSnapshots.FindStateFile(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The loader state file can be unavailable while the profile is open.
+        }
+
+        CanRetainModToggles = path is not null || settings?.KeepModToggleSnapshots == true;
+        ToggleConfigPath = path;
+        ToggleConfigLabel = path is null ? "No file found" : ShortenPath(path);
+        RetainModToggles = settings?.KeepModToggleSnapshots == true;
+    }
+
+    private static string ShortenPath(string path)
+    {
+        const int maxLength = 38;
+        if (path.Length <= maxLength)
+            return path;
+
+        string first = path[..14];
+        string last = path[^(maxLength - first.Length - 1)..];
+        return first + "…" + last;
     }
 }
 

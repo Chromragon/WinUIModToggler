@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using System;
+using Windows.Storage.Pickers;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
@@ -101,6 +103,40 @@ public sealed partial class GameProfileDetailsPage : Page
         if (sender is ToggleSwitch toggle)
         {
             ViewModel.ToggleProfileStatus(toggle.IsOn);
+        }
+    }
+
+    private async void ChooseToggleFile_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+        picker.FileTypeFilter.Add(".ini");
+        var file = await picker.PickSingleFileAsync();
+        if (file is not null && IsLoaded)
+            ApplySetting(ToggleError, () => ViewModel.ChooseToggleFile(file.Path));
+    }
+
+    private void ToggleRetention_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch toggle && ViewModel.CanRetainModToggles && toggle.IsOn != ViewModel.RetainModToggles)
+        {
+            ApplySetting(ToggleError, () => ViewModel.SetToggleRetention(toggle.IsOn));
+            if (ToggleError.IsOpen)
+                toggle.IsOn = ViewModel.RetainModToggles;
+        }
+    }
+
+    private static void ApplySetting(InfoBar feedback, Action update)
+    {
+        feedback.IsOpen = false;
+        try
+        {
+            update();
+        }
+        catch (Exception ex)
+        {
+            feedback.Message = ex.Message;
+            feedback.IsOpen = true;
         }
     }
 

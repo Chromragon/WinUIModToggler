@@ -19,6 +19,12 @@ public sealed class GameProfileSettings
     public string DisabledFolderPrefix { get; set; } = "DISABLED ";
     public string ModsFolderPath { get; set; } = string.Empty;
     public bool IsProfileEnabled { get; set; } = false;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ToggleLoaderConfigPath { get; set; }
+
+    public bool KeepModToggleSnapshots { get; set; }
+
     public string SelectedCardThemeId { get; set; } = string.Empty;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

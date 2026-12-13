@@ -26,6 +26,7 @@ public static class GameProfilePackage
         // 1. Read existing settings and sanitize machine-specific properties
         var settings = UserWorkspaceStorage.LoadJson<GameProfileSettings>(gameProfileJsonPath);
         settings.ModsFolderPath = string.Empty;
+        settings.ToggleLoaderConfigPath = null;
         settings.IsProfileEnabled = false;
 
         string sanitizedJson = UserWorkspaceStorage.SerializeJson(settings);
@@ -186,6 +187,7 @@ public static class GameProfilePackage
 
             settings.ProfileId = uniqueId;
             settings.ModsFolderPath = string.Empty;
+            settings.ToggleLoaderConfigPath = null;
             settings.IsProfileEnabled = false;
 
             string sanitizedJson = UserWorkspaceStorage.SerializeJson(settings);
