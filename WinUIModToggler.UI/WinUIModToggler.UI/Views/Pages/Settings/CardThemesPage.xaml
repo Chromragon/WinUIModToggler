@@ -40,6 +40,7 @@
                     ItemsSource="{x:Bind ViewModel.CardThemes, Mode=OneWay}"
                     SelectionMode="None"
                     IsItemClickEnabled="False"
+                    ShowsScrollingPlaceholders="False"
                     HorizontalAlignment="Stretch">
 
                     <ListView.Header>

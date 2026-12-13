@@ -9,7 +9,8 @@
     IsTabStop="False">
 
     <commonControls:SettingsExpander
-        Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}">
+        Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+        IsExpanded="{x:Bind ViewModel.IsExpanded, Mode=TwoWay}">
 
         <commonControls:SettingsExpander.HeaderContent>
             <StackPanel Orientation="Horizontal" Spacing="8">

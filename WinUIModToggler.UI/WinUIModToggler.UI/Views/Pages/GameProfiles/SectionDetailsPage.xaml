@@ -14,12 +14,24 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <ScrollViewer x:Name="PageScrollViewer">
-            <Grid Padding="24,0,24,24">
-                <toolkitControls:SwitchPresenter Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}" TargetType="uiPrimitivesModels:LoadingState">
-                    <toolkitControls:Case Value="Success">
+        <toolkitControls:SwitchPresenter
+            Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
+            TargetType="uiPrimitivesModels:LoadingState">
+
+            <toolkitControls:Case Value="Success">
+                <ListView
+                    x:Name="TargetsList"
+                    Padding="24,16,24,24"
+                    ItemsSource="{x:Bind ViewModel.Targets, Mode=OneWay}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    ShowsScrollingPlaceholders="False"
+                    HorizontalAlignment="Stretch">
+
+                    <ListView.Header>
                         <StackPanel
                             MaxWidth="1064"
+                            Margin="0,0,0,4"
                             HorizontalAlignment="Stretch"
                             Spacing="{StaticResource SettingsCardSpacing}">
 
@@ -179,28 +191,46 @@
                                     </Button.Flyout>
                                 </Button>
                             </commonControls:SettingsCard>
-
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Targets, Mode=OneWay}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
-                                            <StackPanel.ChildrenTransitions>
-                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                                            </StackPanel.ChildrenTransitions>
-                                        </StackPanel>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="viewModels:TargetListItemViewModel">
-                                        <gameProfilesControls:TargetCard ViewModel="{x:Bind}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
                         </StackPanel>
-                    </toolkitControls:Case>
-                </toolkitControls:SwitchPresenter>
-            </Grid>
-        </ScrollViewer>
+                    </ListView.Header>
+
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel>
+                                <ItemsStackPanel.Transitions>
+                                    <RepositionThemeTransition IsStaggeringEnabled="False" />
+                                </ItemsStackPanel.Transitions>
+                            </ItemsStackPanel>
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition />
+                            <ContentThemeTransition />
+                            <ReorderThemeTransition />
+                            <RepositionThemeTransition IsStaggeringEnabled="False" />
+                        </TransitionCollection>
+                    </ListView.ItemContainerTransitions>
+
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:TargetListItemViewModel">
+                            <gameProfilesControls:TargetCard
+                                MaxWidth="1064"
+                                HorizontalAlignment="Stretch"
+                                ViewModel="{x:Bind}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </toolkitControls:Case>
+        </toolkitControls:SwitchPresenter>
     </Grid>
 </Page>

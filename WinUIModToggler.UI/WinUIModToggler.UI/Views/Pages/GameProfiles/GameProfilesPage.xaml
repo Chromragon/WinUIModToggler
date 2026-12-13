@@ -25,6 +25,7 @@
                     ItemsSource="{x:Bind ViewModel.GameProfiles, Mode=OneWay}"
                     SelectionMode="None"
                     IsItemClickEnabled="False"
+                    ShowsScrollingPlaceholders="False"
                     HorizontalAlignment="Stretch">
 
                     <ListView.Header>

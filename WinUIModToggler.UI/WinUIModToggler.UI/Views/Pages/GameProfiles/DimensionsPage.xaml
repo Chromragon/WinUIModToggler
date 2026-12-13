@@ -14,84 +14,104 @@
     mc:Ignorable="d">
 
     <Grid Margin="0,8,0,0">
-        <ScrollViewer x:Name="PageScrollViewer">
-            <Grid Padding="24,16,24,24">
-                <toolkitControls:SwitchPresenter
-                    TargetType="uiPrimitivesModels:LoadingState"
-                    Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}">
-                    <toolkitControls:Case Value="Success">
-                        <StackPanel
+        <toolkitControls:SwitchPresenter
+            Value="{x:Bind ViewModel.LoadingState, Mode=OneWay}"
+            TargetType="uiPrimitivesModels:LoadingState">
+
+            <toolkitControls:Case Value="Success">
+                <ListView
+                    x:Name="DimensionsList"
+                    Padding="24,16,24,24"
+                    ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    ShowsScrollingPlaceholders="False"
+                    HorizontalAlignment="Stretch">
+
+                    <ListView.Header>
+                        <commonControls:SettingsCard
                             MaxWidth="1064"
+                            Margin="0,0,0,4"
                             HorizontalAlignment="Stretch"
-                            Spacing="{StaticResource SettingsCardSpacing}">
+                            Header="Add Dimension"
+                            Description="Create a new semantic dimension for section classification"
+                            HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
+                            Padding="14,12,16,12"
+                            HeaderIconMaxSize="24"
+                            HeaderIconMargin="8,0,22,0">
 
-                            <StackPanel.ChildrenTransitions>
-                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                            </StackPanel.ChildrenTransitions>
+                            <Button
+                                Content="Add Dimension"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddDimensionFlyout" Placement="BottomEdgeAlignedRight">
+                                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                            <TextBlock
+                                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                Text="New Dimension" />
 
-                            <commonControls:SettingsCard
-                                Header="Add Dimension"
-                                Description="Create a new semantic dimension for section classification"
-                                HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
-                                Padding="14,12,16,12"
-                                HeaderIconMaxSize="24"
-                                HeaderIconMargin="8,0,22,0">
+                                            <TextBox
+                                                Header="Dimension Name"
+                                                PlaceholderText="e.g., Element, Rarity"
+                                                Text="{x:Bind ViewModel.AddDimensionForm.Fields.DimensionName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                <Button
-                                    Content="Add Dimension"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center">
-                                    <Button.Flyout>
-                                        <Flyout x:Name="AddDimensionFlyout" Placement="BottomEdgeAlignedRight">
-                                            <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
-                                                <TextBlock
-                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                    Text="New Dimension" />
+                                            <InfoBar
+                                                behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddDimensionForm, Mode=OneWay}"
+                                                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                Style="{StaticResource SettingsFlyoutInfoBarStyle}"
+                                                IsClosable="False" />
 
-                                                <TextBox
-                                                    Header="Dimension Name"
-                                                    PlaceholderText="e.g., Element, Rarity"
-                                                    Text="{x:Bind ViewModel.AddDimensionForm.Fields.DimensionName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                                                <InfoBar
-                                                    behaviors:ValidationPresentation.Form="{x:Bind ViewModel.AddDimensionForm, Mode=OneWay}"
-                                                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                                                    Style="{StaticResource SettingsFlyoutInfoBarStyle}"
-                                                    IsClosable="False" />
-
-                                                <Button
-                                                    Content="Create Dimension"
-                                                    Style="{StaticResource AccentButtonStyle}"
-                                                    HorizontalAlignment="Right"
-                                                    IsEnabled="{x:Bind ViewModel.AddDimensionForm.IsValid, Mode=OneWay}"
-                                                    Click="AddDimensionConfirm_Click" />
-                                            </StackPanel>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
-                            </commonControls:SettingsCard>
-
-                            <ItemsControl x:Name="DimensionsControl" ItemsSource="{x:Bind ViewModel.Dimensions, Mode=OneWay}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
-                                            <StackPanel.ChildrenTransitions>
-                                                <RepositionThemeTransition IsStaggeringEnabled="False"/>
-                                            </StackPanel.ChildrenTransitions>
+                                            <Button
+                                                Content="Create Dimension"
+                                                Style="{StaticResource AccentButtonStyle}"
+                                                HorizontalAlignment="Right"
+                                                IsEnabled="{x:Bind ViewModel.AddDimensionForm.IsValid, Mode=OneWay}"
+                                                Click="AddDimensionConfirm_Click" />
                                         </StackPanel>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </commonControls:SettingsCard>
+                    </ListView.Header>
 
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="viewModels:DimensionViewModel">
-                                        <gameProfilesControls:DimensionCard ViewModel="{x:Bind}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </toolkitControls:Case>
-                </toolkitControls:SwitchPresenter>
-            </Grid>
-        </ScrollViewer>
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel>
+                                <ItemsStackPanel.Transitions>
+                                    <RepositionThemeTransition IsStaggeringEnabled="False" />
+                                </ItemsStackPanel.Transitions>
+                            </ItemsStackPanel>
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition />
+                            <ContentThemeTransition />
+                            <ReorderThemeTransition />
+                            <RepositionThemeTransition IsStaggeringEnabled="False" />
+                        </TransitionCollection>
+                    </ListView.ItemContainerTransitions>
+
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:DimensionViewModel">
+                            <gameProfilesControls:DimensionCard
+                                MaxWidth="1064"
+                                HorizontalAlignment="Stretch"
+                                ViewModel="{x:Bind}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </toolkitControls:Case>
+        </toolkitControls:SwitchPresenter>
     </Grid>
 </Page>

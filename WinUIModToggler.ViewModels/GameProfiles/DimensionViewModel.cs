@@ -18,6 +18,9 @@ public sealed partial class DimensionViewModel : ObservableObject
     [ObservableProperty]
     public partial string DisplayName { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
     public ObservableCollection<DimensionValueViewModel> Values { get; } = [];
 
     // ==========================================

@@ -27,7 +27,8 @@ public sealed partial class DimensionsPage : Page
     {
         base.OnNavigatedTo(e);
 
-        ScrollViewer.SetVerticalScrollBarVisibility(PageScrollViewer, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(DimensionsList, ScrollBarVisibility.Auto);
+        ScrollViewer.SetHorizontalScrollBarVisibility(DimensionsList, ScrollBarVisibility.Disabled);
 
         if (e.Parameter is NavigationContext context)
         {

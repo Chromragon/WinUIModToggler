@@ -25,6 +25,7 @@
                     ItemsSource="{x:Bind ViewModel.Sections, Mode=OneWay}"
                     SelectionMode="None"
                     IsItemClickEnabled="False"
+                    ShowsScrollingPlaceholders="False"
                     HorizontalAlignment="Stretch">
 
                     <ListView.Header>
@@ -100,6 +101,7 @@
                             <AddDeleteThemeTransition />
                             <ContentThemeTransition />
                             <ReorderThemeTransition />
+                            <RepositionThemeTransition IsStaggeringEnabled="False" />
                         </TransitionCollection>
                     </ListView.ItemContainerTransitions>
 

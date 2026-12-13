@@ -38,7 +38,8 @@
                     Padding="24,0,24,16"
                     ScrollViewer.HorizontalScrollMode="Disabled"
                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                    SelectionMode="None">
+                    SelectionMode="None"
+                    ShowsScrollingPlaceholders="False">
                     <ListView.ItemContainerTransitions>
                         <TransitionCollection />
                     </ListView.ItemContainerTransitions>
