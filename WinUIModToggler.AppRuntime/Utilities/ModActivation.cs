@@ -45,11 +45,11 @@ public static class ModActivation
         }
         finally
         {
-            var disabledPaths = savedPaths
+            var disabledMods = savedPaths
                 .Where(pair => changed.Contains(pair.Key) && pair.Key.IsDisabled)
                 .Select(pair => pair.Value)
                 .ToArray();
-            ModToggleSnapshots.Restore(config, enabled, disabledPaths);
+            ModToggleSnapshots.Restore(config, enabled, disabledMods);
         }
 
         return changed;

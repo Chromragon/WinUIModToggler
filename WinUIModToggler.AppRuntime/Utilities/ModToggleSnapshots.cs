@@ -45,9 +45,11 @@ public static partial class ModToggleSnapshots
         return null;
     }
 
-    internal static Dictionary<ParsedMod, string> Save(GameProfileSettings settings, IReadOnlyList<ParsedMod> outgoing)
+    internal sealed record SavedToggles(string FolderPath, IReadOnlyList<string> ExplicitKeys);
+
+    internal static Dictionary<ParsedMod, SavedToggles> Save(GameProfileSettings settings, IReadOnlyList<ParsedMod> outgoing)
     {
-        var savedPaths = new Dictionary<ParsedMod, string>();
+        var savedPaths = new Dictionary<ParsedMod, SavedToggles>();
         if (!settings.KeepModToggleSnapshots || outgoing.Count == 0)
             return savedPaths;
 
@@ -60,8 +62,8 @@ public static partial class ModToggleSnapshots
             var state = new StateIni(settings, path);
             foreach (var mod in outgoing)
             {
-                if (TryFileOperation(() => state.Save(mod)))
-                    savedPaths[mod] = mod.FolderPath;
+                if (TryFileOperation(() => state.Save(mod)) is { } saved)
+                    savedPaths[mod] = saved;
             }
 
             return true;
@@ -72,9 +74,9 @@ public static partial class ModToggleSnapshots
     internal static void Restore(
         GameProfileSettings settings,
         IReadOnlyList<ParsedMod> incoming,
-        IReadOnlyList<string> disabledFolderPaths)
+        IReadOnlyList<SavedToggles> disabledMods)
     {
-        if (!settings.KeepModToggleSnapshots || (incoming.Count == 0 && disabledFolderPaths.Count == 0))
+        if (!settings.KeepModToggleSnapshots || (incoming.Count == 0 && disabledMods.Count == 0))
             return;
 
         TryFileOperation(() =>
@@ -85,7 +87,7 @@ public static partial class ModToggleSnapshots
 
             // The loader may have written new values while the folders were being renamed.
             var state = new StateIni(settings, path);
-            state.Restore(incoming, disabledFolderPaths);
+            state.Restore(incoming, disabledMods);
             return true;
         });
     }
@@ -100,10 +102,12 @@ public static partial class ModToggleSnapshots
         private readonly string[] _lines;
         private readonly int _constantsStart;
         private readonly int _constantsEnd;
+        private readonly ExplicitToggleNamespaces _explicitNamespaces;
 
         public StateIni(GameProfileSettings settings, string path)
         {
             _settings = settings;
+            _explicitNamespaces = new ExplicitToggleNamespaces(settings);
             _path = path;
             _original = File.ReadAllBytes(path);
             _hasBom = _original.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF });
@@ -145,37 +149,58 @@ public static partial class ModToggleSnapshots
         private static bool IsOutside(string relative) =>
             relative == ".." || relative.StartsWith(@"..\", StringComparison.Ordinal) || Path.IsPathRooted(relative);
 
-        internal bool Save(ParsedMod mod)
+        internal SavedToggles? Save(ParsedMod mod)
         {
             string? prefix = GetPrefix(mod.FolderPath);
-            if (prefix is null)
-                return false;
-
+            var explicitKeys = GetUnsharedKeys(mod.FolderPath);
+            var capturedExplicitKeys = new List<string>();
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int index = _constantsStart; index < _constantsEnd; index++)
             {
                 string line = _lines[index].TrimStart();
-                if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                    TryReadValue(line[prefix.Length..], out var name, out var value))
-                    values[name] = value;
+                if (TryReadSnapshotValue(line, out var explicitKey, out var explicitValue)
+                    && explicitKeys.Contains(explicitKey))
+                {
+                    if (values.TryAdd(explicitKey, explicitValue))
+                        capturedExplicitKeys.Add(explicitKey);
+                }
+                else if (prefix is not null && line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && TryReadSnapshotValue(line[prefix.Length..], out var name, out var value))
+                {
+                    values.TryAdd(name, value);
+                }
             }
 
             if (values.Count == 0)
-                return false;
+                return null;
 
-            WriteAtomic(Path.Combine(mod.FolderPath, SnapshotFileName),
+            string snapshotPath = Path.Combine(mod.FolderPath, SnapshotFileName);
+            if (File.Exists(snapshotPath))
+            {
+                foreach (string line in File.ReadLines(snapshotPath, Utf8))
+                {
+                    // A shared key may become unambiguous again after a copy is disabled.
+                    if (TryReadSnapshotValue(line, out var key, out var value) && key.StartsWith(@"$\"))
+                        values.TryAdd(key, value);
+                }
+            }
+
+            WriteAtomic(snapshotPath,
                 Utf8.GetBytes(string.Join("\n", values.Select(pair => $"{pair.Key} = {pair.Value}")) + "\n"));
-            return true;
+            return new SavedToggles(mod.FolderPath, capturedExplicitKeys);
         }
 
-        internal void Restore(IReadOnlyList<ParsedMod> incoming, IReadOnlyList<string> disabledFolderPaths)
+        internal void Restore(IReadOnlyList<ParsedMod> incoming, IReadOnlyList<SavedToggles> disabledMods)
         {
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in incoming)
                 TryFileOperation(() => { ReadSnapshot(mod, values); return true; });
 
-            var disabledPrefixes = disabledFolderPaths.Select(GetPrefix).OfType<string>().ToArray();
-            if (values.Count == 0 && disabledPrefixes.Length == 0)
+            var disabledPrefixes = disabledMods.Select(mod => GetPrefix(mod.FolderPath)).OfType<string>().ToArray();
+            var disabledExplicitKeys = disabledMods.SelectMany(mod => mod.ExplicitKeys)
+                .Where(key => TryFileOperation(() => !_explicitNamespaces.HasEnabledOwner(key)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (values.Count == 0 && disabledPrefixes.Length == 0 && disabledExplicitKeys.Count == 0)
                 return;
 
             string ending = _lines.Any(line => line.EndsWith('\r')) ? "\r" : "";
@@ -195,7 +220,8 @@ public static partial class ModToggleSnapshots
                 string key = assignment.Success
                     ? assignment.Groups[1].Value.TrimEnd()
                     : trimmed[..equals].TrimEnd();
-                if (disabledPrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                if (disabledExplicitKeys.Contains(key) ||
+                    disabledPrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 {
                     conflicts.Add(index);
                     continue;
@@ -274,29 +300,43 @@ public static partial class ModToggleSnapshots
         private void ReadSnapshot(ParsedMod mod, Dictionary<string, string> values)
         {
             string? prefix = GetPrefix(mod.FolderPath);
-            if (prefix is null)
-                return;
-
             string path = Path.Combine(mod.FolderPath, SnapshotFileName);
             if (!File.Exists(path))
                 path = Path.Combine(mod.FolderPath, "_state.txt");
             if (!File.Exists(path))
                 return;
 
+            HashSet<string>? explicitKeys = null;
             foreach (string line in File.ReadAllLines(path, Utf8))
             {
-                if (TryReadValue(line, out var name, out var value))
+                if (!TryReadSnapshotValue(line, out var name, out var value))
+                    continue;
+
+                if (name.StartsWith(@"$\"))
+                {
+                    explicitKeys ??= GetUnsharedKeys(mod.FolderPath);
+                    if (explicitKeys.Contains(name))
+                        values[name.ToLowerInvariant()] = value;
+                }
+                else if (prefix is not null)
+                {
                     values[(prefix + name).ToLowerInvariant()] = value;
+                }
             }
         }
+
+        private HashSet<string> GetUnsharedKeys(string folderPath) =>
+            new(TryFileOperation(() => _explicitNamespaces.GetUnsharedPersistedKeys(folderPath)) ?? [],
+                StringComparer.OrdinalIgnoreCase);
     }
 
-    private static bool TryReadValue(string line, out string name, out string value)
+    private static bool TryReadSnapshotValue(string line, out string name, out string value)
     {
         int equals = line.IndexOf('=');
         name = equals < 0 ? "" : line[..equals].Trim();
         value = equals < 0 ? "" : line[(equals + 1)..].Split(';', 2)[0].Trim();
-        return VariableName().IsMatch(name) && NumericValue().IsMatch(value);
+        string variablePath = name.StartsWith(@"$\") ? name[2..] : name;
+        return VariableName().IsMatch(variablePath) && NumericValue().IsMatch(value);
     }
 
     private static T? TryFileOperation<T>(Func<T?> action)
