@@ -74,7 +74,7 @@
                                                         Content="Save Changes"
                                                         HorizontalAlignment="Right"
                                                         Style="{ThemeResource AccentButtonStyle}"
-                                                        IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.IsValid, Mode=OneWay}"
+                                                        IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.CanSubmit, Mode=OneWay}"
                                                         Click="EditDisplayNameConfirm_Click" />
                                                 </StackPanel>
                                             </Flyout>
@@ -184,7 +184,7 @@
                                                     Content="Create Target"
                                                     Style="{StaticResource AccentButtonStyle}"
                                                     HorizontalAlignment="Right"
-                                                    IsEnabled="{x:Bind ViewModel.AddTargetForm.IsValid, Mode=OneWay}"
+                                                    IsEnabled="{x:Bind ViewModel.AddTargetForm.CanSubmit, Mode=OneWay}"
                                                     Click="AddTargetConfirm_Click" />
                                             </StackPanel>
                                         </Flyout>

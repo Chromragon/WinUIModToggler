@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -19,6 +19,7 @@ public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFor
     private readonly bool _acceptChangesOnSubmit;
 
     private bool _isResetting;
+    private bool _isSubmitting;
 
     public TFields Fields => _typedFields;
     IReadOnlyDictionary<string, IFormField> IFormGroup.Fields => _fields;
@@ -28,6 +29,7 @@ public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFor
 
     public bool IsValid => _fields.Values.All(f => f.IsValid);
     public bool IsInvalid => !IsValid;
+    public bool CanSubmit => !_isSubmitting && IsValid;
     public bool IsDirty => _fields.Values.Any(f => f.IsDirty);
     public bool IsPristine => !IsDirty;
     public bool IsTouched => _fields.Values.Any(f => f.IsTouched);
@@ -51,20 +53,33 @@ public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFor
     /// </summary>
     public async Task<TResult?> SubmitAsync()
     {
-        MarkAsSubmitted();
-
-        if (!IsValid)
+        if (_isSubmitting)
             return default;
 
-        TResult result = await _submitAction(_typedFields);
+        _isSubmitting = true;
+        try
+        {
+            OnPropertyChanged(nameof(CanSubmit));
+            MarkAsSubmitted();
 
-        if (_acceptChangesOnSubmit)
-            AcceptChanges();
+            if (!IsValid)
+                return default;
 
-        if (_resetOnSubmit)
-            Reset();
+            TResult result = await _submitAction(_typedFields);
 
-        return result;
+            if (_acceptChangesOnSubmit)
+                AcceptChanges();
+
+            if (_resetOnSubmit)
+                Reset();
+
+            return result;
+        }
+        finally
+        {
+            _isSubmitting = false;
+            OnPropertyChanged(nameof(CanSubmit));
+        }
     }
 
     private void RegisterFields()
@@ -130,6 +145,7 @@ public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFor
     private void NotifyFormStateChanged()
     {
         OnPropertyChanged(nameof(IsValid));
+        OnPropertyChanged(nameof(CanSubmit));
         OnPropertyChanged(nameof(IsInvalid));
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(IsPristine));

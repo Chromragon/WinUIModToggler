@@ -107,6 +107,8 @@ public sealed partial class ModCardViewModel : ObservableObject
             _runtime.AddModToPreset(preset.Id, normalized);
     }
 
+    public string? GetPresetNameError(string name) => _runtime.GetPresetNameError(name);
+
     public void CreatePresetWithMod(string presetName)
     {
         _runtime.CreatePreset(presetName, [NormalizedFolderName]);

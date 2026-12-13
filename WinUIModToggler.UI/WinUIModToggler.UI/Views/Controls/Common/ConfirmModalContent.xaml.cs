@@ -41,7 +41,11 @@ public sealed partial class ConfirmModalContent : UserControl
 
     private void ConfirmButton_Click(object sender, RoutedEventArgs e)
     {
+        if (Confirmed)
+            return;
+
         Confirmed = true;
+        IsEnabled = false;
         _closeModal();
         _onConfirm?.Invoke();
     }

@@ -84,7 +84,7 @@
                                                         Content="Create Profile"
                                                         Style="{StaticResource AccentButtonStyle}"
                                                         HorizontalAlignment="Right"
-                                                        IsEnabled="{x:Bind ViewModel.CreateGameProfileForm.IsValid, Mode=OneWay}"
+                                                        IsEnabled="{x:Bind ViewModel.CreateGameProfileForm.CanSubmit, Mode=OneWay}"
                                                         Click="CreateProfileConfirm_Click" />
                                                 </StackPanel>
                                             </Flyout>

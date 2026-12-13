@@ -78,7 +78,7 @@
                 HorizontalAlignment="Stretch"
                 Click="CreateButton_Click"
                 Content="Create"
-                IsEnabled="{x:Bind Form.IsValid, Mode=OneWay}"
+                IsEnabled="{x:Bind Form.CanSubmit, Mode=OneWay}"
                 Style="{StaticResource InitiallyDisabledAccentButtonStyle}" />
 
             <Button

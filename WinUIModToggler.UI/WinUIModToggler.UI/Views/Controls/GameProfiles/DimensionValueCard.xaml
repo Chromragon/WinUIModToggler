@@ -36,7 +36,7 @@
                                 Click="RenameValueConfirm_Click"
                                 Content="Save Changes"
                                 HorizontalAlignment="Right"
-                                IsEnabled="{x:Bind ViewModel.EditForm.IsValid, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.EditForm.CanSubmit, Mode=OneWay}"
                                 Style="{StaticResource AccentButtonStyle}" />
                         </StackPanel>
                     </Flyout>

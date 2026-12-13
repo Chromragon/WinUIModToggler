@@ -71,7 +71,7 @@
                                                 Click="RenameModConfirm_Click"
                                                 Content="Save Changes"
                                                 HorizontalAlignment="Right"
-                                                IsEnabled="{x:Bind ViewModel.RenameModForm.IsValid, Mode=OneWay}"
+                                                IsEnabled="{x:Bind ViewModel.RenameModForm.CanSubmit, Mode=OneWay}"
                                                 Style="{StaticResource AccentButtonStyle}" />
                                         </StackPanel>
                                     </Flyout>
@@ -149,7 +149,7 @@
                                                 Click="EditAuthorConfirm_Click"
                                                 Content="Save Changes"
                                                 HorizontalAlignment="Right"
-                                                IsEnabled="{x:Bind ViewModel.EditAuthorForm.IsValid, Mode=OneWay}"
+                                                IsEnabled="{x:Bind ViewModel.EditAuthorForm.CanSubmit, Mode=OneWay}"
                                                 Style="{StaticResource AccentButtonStyle}" />
                                         </StackPanel>
                                     </Flyout>
@@ -269,7 +269,7 @@
                                                 Click="EditVersionConfirm_Click"
                                                 Content="Save Changes"
                                                 HorizontalAlignment="Right"
-                                                IsEnabled="{x:Bind ViewModel.EditVersionForm.IsValid, Mode=OneWay}"
+                                                IsEnabled="{x:Bind ViewModel.EditVersionForm.CanSubmit, Mode=OneWay}"
                                                 Style="{StaticResource AccentButtonStyle}" />
                                         </StackPanel>
                                     </Flyout>

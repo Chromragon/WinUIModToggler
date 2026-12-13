@@ -59,7 +59,7 @@
                                 Content="Save Changes"
                                 Style="{StaticResource AccentButtonStyle}"
                                 HorizontalAlignment="Right"
-                                IsEnabled="{x:Bind ViewModel.EditLinkForm.IsValid, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.EditLinkForm.CanSubmit, Mode=OneWay}"
                                 Click="EditLinkConfirm_Click" />
                         </StackPanel>
                     </Flyout>

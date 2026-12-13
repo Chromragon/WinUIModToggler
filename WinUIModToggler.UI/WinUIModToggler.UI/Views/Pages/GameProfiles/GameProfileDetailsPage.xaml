@@ -140,7 +140,7 @@
                                                 Content="Create Namespace"
                                                 Style="{StaticResource AccentButtonStyle}"
                                                 HorizontalAlignment="Right"
-                                                IsEnabled="{x:Bind ViewModel.AddNamespaceForm.IsValid, Mode=OneWay}"
+                                                IsEnabled="{x:Bind ViewModel.AddNamespaceForm.CanSubmit, Mode=OneWay}"
                                                 Click="CreateNamespaceConfirm_Click" />
                                         </StackPanel>
                                     </Flyout>

@@ -29,7 +29,7 @@
                                     Click="AddKeywordConfirm_Click"
                                     Content="Create Keyword"
                                     HorizontalAlignment="Right"
-                                    IsEnabled="{x:Bind ViewModel.AddKeywordForm.IsValid, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.AddKeywordForm.CanSubmit, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
                         </Flyout>
@@ -58,7 +58,7 @@
                                     Click="EditDisplayNameConfirm_Click"
                                     Content="Save Changes"
                                     HorizontalAlignment="Right"
-                                    IsEnabled="{x:Bind ViewModel.EditTargetNameForm.IsValid, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.EditTargetNameForm.CanSubmit, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
                         </Flyout>

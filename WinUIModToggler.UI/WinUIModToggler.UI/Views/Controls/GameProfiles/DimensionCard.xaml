@@ -35,7 +35,7 @@
                                     Click="AddValueConfirm_Click"
                                     Content="Create Value"
                                     HorizontalAlignment="Right"
-                                    IsEnabled="{x:Bind ViewModel.AddValueForm.IsValid, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.AddValueForm.CanSubmit, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
                         </Flyout>
@@ -69,7 +69,7 @@
                                     Click="EditDisplayNameConfirm_Click"
                                     Content="Save Changes"
                                     HorizontalAlignment="Right"
-                                    IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.IsValid, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.CanSubmit, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
                         </Flyout>

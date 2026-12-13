@@ -15,9 +15,8 @@ internal static class SettingsFormFlyout
         FormGroup<TFields, Unit> form, Flyout flyout, Button submitButton, InfoBar error)
         where TFields : class
     {
-        form.MarkAsSubmitted();
-        return form.IsValid
-            ? RunAsync(() => form.SubmitAsync(), flyout, submitButton, error, () => form.IsValid)
+        return form.CanSubmit
+            ? RunAsync(() => form.SubmitAsync(), flyout, submitButton, error, () => form.CanSubmit)
             : Task.FromResult(false);
     }
 
@@ -30,9 +29,8 @@ internal static class SettingsFormFlyout
         error.IsOpen = false;
         try
         {
-            var pendingAction = action();
             submitButton.IsEnabled = false;
-            await pendingAction;
+            await action();
             flyout.Hide();
             return true;
         }

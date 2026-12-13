@@ -33,7 +33,7 @@
                                 Content="Save Changes"
                                 Style="{StaticResource AccentButtonStyle}"
                                 HorizontalAlignment="Right"
-                                IsEnabled="{x:Bind ViewModel.EditKeywordForm.IsValid, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.EditKeywordForm.CanSubmit, Mode=OneWay}"
                                 Click="RenameKeywordConfirm_Click" />
                         </StackPanel>
                     </Flyout>

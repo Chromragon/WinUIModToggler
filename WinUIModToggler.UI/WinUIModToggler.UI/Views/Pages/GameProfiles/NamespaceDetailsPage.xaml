@@ -79,7 +79,7 @@
                                                     Content="Create Section"
                                                     Style="{StaticResource AccentButtonStyle}"
                                                     HorizontalAlignment="Right"
-                                                    IsEnabled="{x:Bind ViewModel.AddSectionForm.IsValid, Mode=OneWay}"
+                                                    IsEnabled="{x:Bind ViewModel.AddSectionForm.CanSubmit, Mode=OneWay}"
                                                     Click="CreateSectionConfirm_Click" />
                                             </StackPanel>
                                         </Flyout>

@@ -43,7 +43,7 @@
                                 Content="Add"
                                 Style="{StaticResource AccentButtonStyle}"
                                 HorizontalAlignment="Right"
-                                IsEnabled="{x:Bind ViewModel.AddLinkForm.IsValid, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.AddLinkForm.CanSubmit, Mode=OneWay}"
                                 Click="AddLinkConfirm_Click" />
                         </StackPanel>
                     </Flyout>

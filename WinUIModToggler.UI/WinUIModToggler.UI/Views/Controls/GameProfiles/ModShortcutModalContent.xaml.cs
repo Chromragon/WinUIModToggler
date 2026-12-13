@@ -27,7 +27,7 @@ public sealed partial class ModShortcutModalContent : UserControl
         ViewModel = viewModel;
         _closeModal = closeModal;
         InitializeComponent();
-        if (!ViewModel.Form.IsValid)
+        if (!ViewModel.Form.CanSubmit)
             SaveButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
 
         AddModifierGroups();
@@ -164,7 +164,7 @@ public sealed partial class ModShortcutModalContent : UserControl
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (!IsEnabled || !ViewModel.Form.IsValid)
+        if (!IsEnabled || !ViewModel.Form.CanSubmit)
             return;
 
         IsEnabled = false;

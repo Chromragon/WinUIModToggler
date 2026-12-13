@@ -114,7 +114,7 @@
                                                         Click="CreateThemeConfirm_Click"
                                                         Content="Create Theme"
                                                         HorizontalAlignment="Right"
-                                                        IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.IsValid, Mode=OneWay}"
+                                                        IsEnabled="{x:Bind ViewModel.CreateCardThemeForm.CanSubmit, Mode=OneWay}"
                                                         Style="{StaticResource AccentButtonStyle}" />
                                                 </StackPanel>
                                             </Flyout>

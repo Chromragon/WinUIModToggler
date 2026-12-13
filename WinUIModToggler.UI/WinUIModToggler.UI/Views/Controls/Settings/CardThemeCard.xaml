@@ -41,7 +41,7 @@
                             Click="EditDisplayNameConfirm_Click"
                             Content="Save Changes"
                             HorizontalAlignment="Right"
-                            IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.IsValid, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.CanSubmit, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </Flyout>
@@ -67,7 +67,7 @@
                             Click="DuplicateThemeConfirm_Click"
                             Content="Duplicate Theme"
                             HorizontalAlignment="Right"
-                            IsEnabled="{x:Bind ViewModel.DuplicateThemeForm.IsValid, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.DuplicateThemeForm.CanSubmit, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </Flyout>

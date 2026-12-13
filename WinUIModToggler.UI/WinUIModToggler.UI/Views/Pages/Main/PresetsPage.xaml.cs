@@ -232,8 +232,9 @@ public sealed partial class PresetsPage : Page
                 initialValue: string.Empty,
                 fieldLabel: "Preset name",
                 placeholder: "e.g. Cozy Pack",
-                onConfirm: name => ViewModel.CreatePreset(name),
-                closeModal: () => _modalService.Close()));
+                onConfirm: ViewModel.CreatePreset,
+                closeModal: _modalService.CloseAsync,
+                validateName: name => ViewModel.GetPresetNameError(name)));
     }
 
     private void RenamePresetButton_Click(object sender, RoutedEventArgs e)
@@ -249,7 +250,8 @@ public sealed partial class PresetsPage : Page
                 fieldLabel: "Preset name",
                 placeholder: "e.g. Cozy Pack",
                 onConfirm: name => ViewModel.RenamePreset(preset.Id, name),
-                closeModal: () => _modalService.Close()));
+                closeModal: _modalService.CloseAsync,
+                validateName: name => ViewModel.GetPresetNameError(name, preset.Id)));
     }
 
     private void DeletePresetButton_Click(object sender, RoutedEventArgs e)

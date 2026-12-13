@@ -106,7 +106,7 @@
                 Content="Save"
                 Click="Save_Click"
                 Style="{ThemeResource AccentButtonStyle}"
-                IsEnabled="{x:Bind ViewModel.Form.IsValid, Mode=OneWay}" />
+                IsEnabled="{x:Bind ViewModel.Form.CanSubmit, Mode=OneWay}" />
             <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="Cancel" Click="Cancel_Click" />
         </Grid>
     </Grid>

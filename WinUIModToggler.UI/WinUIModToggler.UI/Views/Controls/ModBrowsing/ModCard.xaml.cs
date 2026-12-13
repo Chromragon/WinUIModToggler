@@ -1791,8 +1791,9 @@ public sealed partial class ModCard : UserControl
                     initialValue: string.Empty,
                     fieldLabel: "Preset name",
                     placeholder: "e.g. Cozy Pack",
-                    onConfirm: name => vm.CreatePresetWithMod(name),
-                    closeModal: () => modalService.Close()));
+                    onConfirm: vm.CreatePresetWithMod,
+                    closeModal: modalService.CloseAsync,
+                    validateName: vm.GetPresetNameError));
         };
         presetsMenu.Items.Add(createNewItem);
 

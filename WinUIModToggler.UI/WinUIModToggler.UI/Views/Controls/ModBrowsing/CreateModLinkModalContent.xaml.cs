@@ -31,7 +31,7 @@ public sealed partial class CreateModLinkModalContent : UserControl
 
     private async void Input_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || !Form.IsValid)
+        if (e.Key != VirtualKey.Enter || !Form.CanSubmit)
             return;
 
         e.Handled = true;
@@ -40,7 +40,7 @@ public sealed partial class CreateModLinkModalContent : UserControl
 
     private async Task SubmitAsync()
     {
-        if (!IsEnabled || !Form.IsValid)
+        if (!IsEnabled || !Form.CanSubmit)
             return;
 
         IsEnabled = false;

@@ -2,26 +2,44 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System;
+using System.Reactive;
+using System.Threading.Tasks;
 using Windows.System;
+using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.UI.Views.Controls.Common;
 
 public sealed partial class NameModalContent : UserControl
 {
-    private readonly Action<string> _onConfirm;
-    private readonly Action _closeModal;
+    private readonly Func<Task> _closeModal;
+
+    public FormGroup<NameFields, Unit> Form { get; }
 
     public NameModalContent(
         string title,
         string confirmText,
         string initialValue,
         Action<string> onConfirm,
-        Action closeModal,
+        Func<Task> closeModal,
         string fieldLabel,
-        string placeholder = "")
+        string placeholder = "",
+        Func<string, string?>? validateName = null)
     {
-        _onConfirm = onConfirm ?? throw new ArgumentNullException(nameof(onConfirm));
+        ArgumentNullException.ThrowIfNull(onConfirm);
         _closeModal = closeModal ?? throw new ArgumentNullException(nameof(closeModal));
+        Form = FormGroup.Create(new NameFields
+        {
+            Name = new FormField<string>(
+                initialValue ?? string.Empty,
+                Validators.Required("Name cannot be empty."),
+                name => validateName?.Invoke(name.Trim()))
+        })
+        .OnSubmit(fields =>
+        {
+            onConfirm(fields.Name.Value.Trim());
+            return Task.CompletedTask;
+        })
+        .Build();
 
         InitializeComponent();
 
@@ -29,9 +47,7 @@ public sealed partial class NameModalContent : UserControl
         ConfirmButton.Content = confirmText;
         NameTextBox.Header = fieldLabel;
         NameTextBox.PlaceholderText = placeholder;
-        NameTextBox.Text = initialValue ?? string.Empty;
-        UpdateConfirmEnabled();
-        if (!ConfirmButton.IsEnabled)
+        if (!Form.CanSubmit)
             ConfirmButton.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
 
         Loaded += (_, _) =>
@@ -41,42 +57,57 @@ public sealed partial class NameModalContent : UserControl
         };
     }
 
-    private void NameTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    private async void NameTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        UpdateConfirmEnabled();
-    }
-
-    private void NameTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Enter && ConfirmButton.IsEnabled)
+        if (e.Key == VirtualKey.Enter)
         {
             e.Handled = true;
-            Submit();
+            await SubmitAsync();
         }
     }
 
-    private void ConfirmButton_Click(object sender, RoutedEventArgs e)
+    private async void ConfirmButton_Click(object sender, RoutedEventArgs e) => await SubmitAsync();
+
+    private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        Submit();
+        if (IsEnabled)
+            await _closeModal();
     }
 
-    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    private async Task SubmitAsync()
     {
-        _closeModal();
-    }
-
-    private void UpdateConfirmEnabled()
-    {
-        ConfirmButton.IsEnabled = !string.IsNullOrWhiteSpace(NameTextBox.Text);
-    }
-
-    private void Submit()
-    {
-        string trimmed = NameTextBox.Text.Trim();
-        if (trimmed.Length == 0)
+        if (!IsEnabled || !Form.CanSubmit)
             return;
 
-        _closeModal();
-        _onConfirm(trimmed);
+        IsEnabled = false;
+        var xamlRoot = XamlRoot;
+        var closing = _closeModal();
+        try
+        {
+            await Form.SubmitAsync();
+        }
+        catch (Exception ex)
+        {
+            await closing;
+            if (xamlRoot is null)
+                return;
+
+            var error = new ContentDialog
+            {
+                XamlRoot = xamlRoot,
+                Title = "Couldn't save the name",
+                Content = ex.Message,
+                CloseButtonText = "OK"
+            };
+            await error.ShowAsync();
+            return;
+        }
+
+        await closing;
+    }
+
+    public sealed class NameFields
+    {
+        public required FormField<string> Name { get; init; }
     }
 }

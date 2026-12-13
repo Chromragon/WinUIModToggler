@@ -1102,6 +1102,19 @@ public sealed partial class AppRuntimeContext
             .Take(5)
             .ToArray();
 
+    public string? GetPresetNameError(string name, string? existingPresetId = null)
+    {
+        string cleanedName = name.Trim();
+        if (string.IsNullOrWhiteSpace(cleanedName))
+            return "Preset name cannot be empty.";
+
+        return _presets.Value.Any(preset =>
+            !string.Equals(preset.Id, existingPresetId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(preset.Name.Trim(), cleanedName, StringComparison.OrdinalIgnoreCase))
+            ? "A preset with this name already exists."
+            : null;
+    }
+
     public ModPreset CreatePreset(string name, IEnumerable<string>? initialNormalizedFolderNames = null)
     {
         _modOperationLock.Wait();
@@ -1111,8 +1124,8 @@ public sealed partial class AppRuntimeContext
                 ?? throw new InvalidOperationException("No active game profile is selected.");
 
             string cleanedName = name.Trim();
-            if (string.IsNullOrWhiteSpace(cleanedName))
-                throw new ArgumentException("Preset name cannot be empty.", nameof(name));
+            if (GetPresetNameError(cleanedName) is { } error)
+                throw new ArgumentException(error, nameof(name));
 
             var presets = _presets.Value.ToList();
             var existingIds = presets.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1160,6 +1173,9 @@ public sealed partial class AppRuntimeContext
             var preset = presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
             if (preset is null)
                 return;
+
+            if (GetPresetNameError(cleanedName, presetId) is { } error)
+                throw new ArgumentException(error, nameof(newName));
 
             preset.Name = cleanedName;
             UserWorkspaceStorage.SavePresets(profile.Settings.ProfileId, presets);

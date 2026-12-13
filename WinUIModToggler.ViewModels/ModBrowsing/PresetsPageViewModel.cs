@@ -166,6 +166,9 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             });
     }
 
+    public string? GetPresetNameError(string name, string? existingPresetId = null) =>
+        _runtime.GetPresetNameError(name, existingPresetId);
+
     public void CreatePreset(string name)
     {
         var created = _runtime.CreatePreset(name);

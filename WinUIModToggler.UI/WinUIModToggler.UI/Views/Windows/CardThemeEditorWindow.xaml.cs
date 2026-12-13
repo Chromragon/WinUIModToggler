@@ -548,7 +548,7 @@ public sealed partial class CardThemeEditorWindow : Window
                 if (ReferenceEquals(_currentEditingElement, element))
                     NavigateToPropertiesPage(element, force: true);
             },
-            closeModal: _modalService.Close));
+            closeModal: _modalService.CloseAsync));
     }
 
     private MenuFlyout BuildTreeItemContextMenu(CardLayerTreeItemViewModel targetItem)
