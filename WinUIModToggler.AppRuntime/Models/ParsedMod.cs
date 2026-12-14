@@ -5,6 +5,8 @@ public sealed class UnresolvedMod
     public string FolderName { get; set; } = string.Empty;
     public string FolderPath { get; set; } = string.Empty;
     public bool IsDisabled { get; set; }
+    public ParsedMod? ParsedMod { get; init; }
+    public string Reason { get; init; } = "The folder name does not follow the mod naming convention.";
 }
 
 public sealed class ParsedMod

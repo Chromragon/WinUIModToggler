@@ -198,6 +198,7 @@ public sealed class AppNavigationService
         SetInitialPresentation(AppRoute.Characters, "Characters");
         SetInitialPresentation(AppRoute.CharacterDetails, "Character");
         SetInitialPresentation(AppRoute.Mods, "Mods");
+        SetInitialPresentation(AppRoute.UnresolvedMods, "Unresolved mod folders");
         SetInitialPresentation(AppRoute.ModDetails, "Mod");
     }
 
@@ -243,6 +244,7 @@ public sealed class AppNavigationService
         CharacterDetails,
         Mods,
         ModDetails,
+        UnresolvedMods,
     }
 
 /// <summary>
@@ -329,7 +331,8 @@ public sealed class NavigationGraph
                                             .WithChildren(
                                                 new NavigationNode(
                                                     AppRoute.ModDetails,
-                                                    typeof(ModDetailsPage)))
+                                                    typeof(ModDetailsPage))),
+                                        new NavigationNode(AppRoute.UnresolvedMods, typeof(UnresolvedModsPage))
                                     ))))
     ];
 

@@ -35,6 +35,7 @@ public sealed partial class GameProfilesCoordinatorPage : Page
         [AppRoute.Characters] = "Characters",
         [AppRoute.CharacterDetails] = "CharacterDetails",
         [AppRoute.Mods] = "Mods",
+        [AppRoute.UnresolvedMods] = "UnresolvedMods",
         [AppRoute.ModDetails] = "ModDetails"
     });
 

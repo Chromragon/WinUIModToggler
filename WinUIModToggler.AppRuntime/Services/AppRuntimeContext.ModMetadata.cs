@@ -22,7 +22,7 @@ public sealed partial class AppRuntimeContext
         Func<GameProfile, ModFolderParseResult,
             (string Name, string? Author, string? Version, string NamespaceTag, string Target)> edit,
         Func<GameProfile, ParsedMod, ParsedMod, TResult> validate,
-        string validationError)
+        string validationError, bool allowUnparsed = false)
     {
         await _modOperationLock.WaitAsync();
         try
@@ -40,7 +40,15 @@ public sealed partial class AppRuntimeContext
             string folderName = Path.GetFileName(folderPath);
             string disabledPrefix = settings.DisabledFolderPrefix;
             if (!ModFolderParser.TryParse(folderName, disabledPrefix, out var original))
-                throw new ArgumentException("This folder name could not be interpreted as a mod.");
+            {
+                if (!allowUnparsed)
+                    throw new ArgumentException("This folder name could not be interpreted as a mod.");
+
+                bool disabled = ModFolderParser.IsDisabled(folderName, disabledPrefix);
+                string normalizedName = disabled ? folderName[disabledPrefix.Length..] : folderName;
+                original = new ModFolderParseResult(
+                    folderName, normalizedName, disabled, string.Empty, string.Empty, null, normalizedName, null);
+            }
 
             var (name, author, version, namespaceTag, target) = edit(profile, original);
             string newName = ModFolderNameBuilder.Build(
@@ -98,6 +106,9 @@ public sealed partial class AppRuntimeContext
                     _mixState = mix;
                     _presets.OnNext(presets);
                     _parsedMods.OnNext(snapshot);
+                    if (_unresolvedMods.Value.Any(mod => renamedPaths.Contains(Path.GetFullPath(mod.FolderPath))))
+                        _unresolvedMods.OnNext(new ObservableCollection<UnresolvedMod>(_unresolvedMods.Value
+                            .Where(mod => !renamedPaths.Contains(Path.GetFullPath(mod.FolderPath)))));
                     var evaluation = EvaluateCurrentMix(active, ModResolver.Resolve(snapshot, active));
                     _mixSnapshot.OnNext(evaluation.Snapshot);
                 }

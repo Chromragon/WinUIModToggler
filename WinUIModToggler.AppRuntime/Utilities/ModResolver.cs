@@ -51,10 +51,48 @@ public static class ModResolver
         return null;
     }
 
+    internal static IEnumerable<(ParsedMod Mod, string Reason)> FindUnresolvedMods(
+        IEnumerable<ParsedMod> mods, GameProfile profile)
+    {
+        var namespaceIndex = BuildNamespaceIndex(profile);
+        foreach (var mod in mods)
+        {
+            if (Resolve(mod, namespaceIndex, out bool matchesMultipleSections) is null)
+                yield return (mod, DescribeUnresolvedMod(mod, namespaceIndex, matchesMultipleSections));
+        }
+    }
+
+    private static string DescribeUnresolvedMod(
+        ParsedMod mod,
+        IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex,
+        bool matchesMultipleSections)
+    {
+        if (string.IsNullOrWhiteSpace(mod.NamespaceRoutingKeyword))
+            return "The folder has no namespace and the profile has no primary namespace.";
+
+        if (!namespaceIndex.TryGetValue(mod.NamespaceRoutingKeyword, out var namespaceDefinition))
+            return $"Namespace “{mod.NamespaceRoutingKeyword}” is no longer available.";
+
+        string namespaceName = namespaceDefinition.RoutingKeyword;
+        if (string.IsNullOrWhiteSpace(mod.Target))
+            return $"The managed namespace {namespaceName} requires a target.";
+
+        return matchesMultipleSections
+            ? $"“{mod.Target}” matches multiple sections in {namespaceName}."
+            : $"No section in {namespaceName} matches “{mod.Target}”.";
+    }
+
     private static ResolvedMod? Resolve(
         ParsedMod mod,
-        IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex)
+        IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex) =>
+        Resolve(mod, namespaceIndex, out _);
+
+    private static ResolvedMod? Resolve(
+        ParsedMod mod,
+        IReadOnlyDictionary<string, NamespaceDefinition> namespaceIndex,
+        out bool matchesMultipleSections)
     {
+        matchesMultipleSections = false;
         if (string.IsNullOrWhiteSpace(mod.NamespaceRoutingKeyword))
             return null;
 
@@ -84,7 +122,10 @@ public static class ModResolver
 
             // The same target keyword resolves to multiple sections.
             if (resolved is not null)
+            {
+                matchesMultipleSections = true;
                 return null;
+            }
 
             resolved = new ResolvedMod(mod, namespaceDefinition, section, target);
         }

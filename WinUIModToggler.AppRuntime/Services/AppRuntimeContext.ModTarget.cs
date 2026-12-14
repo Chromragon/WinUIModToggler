@@ -14,6 +14,17 @@ public sealed partial class AppRuntimeContext
         }, ValidateNewRouting,
             "This target and mod name cannot be represented together in a mod folder name.");
 
+    public Task<ResolvedMod> ResolveModFolderAsync(
+        string profileId, string folderPath, ModTargetChange change, string name, string? author, string? version) =>
+        UpdateModFolderAsync(profileId, folderPath, (profile, original) =>
+        {
+            var (namespaceTag, target) = GetNewRouting(profile, original, change);
+            return (name.Trim(),
+                string.IsNullOrWhiteSpace(author) ? null : author.Trim(),
+                string.IsNullOrWhiteSpace(version) ? null : version.Trim(),
+                namespaceTag, target);
+        }, ValidateNewRouting, "Check the mod name, author, and version. Use a version such as 1.2.", allowUnparsed: true);
+
     private static (string NamespaceTag, string Target) GetNewRouting(
         GameProfile profile, ModFolderParseResult original, ModTargetChange change)
     {

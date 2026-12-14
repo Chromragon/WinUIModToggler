@@ -1,11 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
-using Windows.System;
 using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
@@ -37,15 +35,6 @@ public sealed partial class ModTargetEditor : UserControl
 
     private async void CancelButton_Click(object sender, RoutedEventArgs e) => await _closeModal();
 
-    private async void TargetTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter || !ViewModel.CanSave)
-            return;
-
-        e.Handled = true;
-        await SaveAsync();
-    }
-
     private async Task SaveAsync()
     {
         if (!IsEnabled || !ViewModel.CanSave)
@@ -69,16 +58,31 @@ public sealed partial class ModTargetEditor : UserControl
         }
     }
 
-    private void InferredNamespace_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    private void InferredValue_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
-            return;
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            UpdateSuggestions(sender);
+    }
 
-        string text = sender.Text.Trim();
-        sender.ItemsSource = ViewModel.InferredNamespaceNames
+    private void InferredValue_GotFocus(object sender, RoutedEventArgs args)
+    {
+        if (sender is AutoSuggestBox box)
+            UpdateSuggestions(box);
+    }
+
+    private void UpdateSuggestions(AutoSuggestBox box)
+    {
+        var candidates = box == InferredNamespaceBox
+            ? ViewModel.InferredNamespaceNames
+            : ViewModel.GetInferredTargetNames(InferredNamespaceBox.Text);
+        string text = box.Text.Trim();
+        var suggestions = candidates
             .Where(name => name.Contains(text, StringComparison.OrdinalIgnoreCase)
                 && !name.Equals(text, StringComparison.OrdinalIgnoreCase))
             .Take(8)
             .ToArray();
+
+        box.ItemsSource = suggestions;
+        box.IsSuggestionListOpen = suggestions.Length > 0;
     }
 }

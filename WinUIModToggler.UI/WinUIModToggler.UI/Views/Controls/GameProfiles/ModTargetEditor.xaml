@@ -13,23 +13,16 @@
 
         <Border
             Grid.Row="0"
-            Padding="24"
             Background="{ThemeResource ContentDialogTopOverlay}"
             BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}"
             BorderThickness="{ThemeResource ContentDialogSeparatorThickness}"
             CornerRadius="7,7,0,0">
-            <StackPanel Spacing="16">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
+            <Grid RowDefinitions="Auto,*">
+                <Grid Margin="24,24,24,16" ColumnDefinitions="*,Auto">
                     <TextBlock
-                        Grid.Column="0"
                         VerticalAlignment="Center"
                         Style="{ThemeResource SubtitleTextBlockStyle}"
-                        Text="Change mod target" />
+                        Text="{x:Bind ViewModel.Title}" />
 
                     <Button
                         Grid.Column="1"
@@ -44,108 +37,149 @@
                     </Button>
                 </Grid>
 
-                <toolkitControls:Segmented
-                    AutomationProperties.Name="Namespace type"
-                    HorizontalAlignment="Stretch"
-                    SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}">
-                    <toolkitControls:SegmentedItem Content="Managed" />
-                    <toolkitControls:SegmentedItem Content="Inferred" />
-                </toolkitControls:Segmented>
-
-                <StackPanel Spacing="12">
-                    <StackPanel
-                        Spacing="12"
-                        Visibility="{x:Bind ViewModel.IsManaged, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <ComboBox
-                            Header="Namespace"
-                            PlaceholderText="Select a namespace"
-                            HorizontalAlignment="Stretch"
-                            MaxDropDownHeight="240"
-                            IsEnabled="{x:Bind ViewModel.NamespaceSelection.HasOptions, Mode=OneWay}"
-                            ItemsSource="{x:Bind ViewModel.NamespaceSelection.Options}"
-                            SelectedItem="{x:Bind ViewModel.NamespaceSelection.SelectedOption, Mode=TwoWay}"
-                            DisplayMemberPath="Label" />
-                        <ComboBox
-                            Header="Section"
-                            PlaceholderText="Select a section"
-                            HorizontalAlignment="Stretch"
-                            MaxDropDownHeight="240"
-                            IsEnabled="{x:Bind ViewModel.SectionSelection.HasOptions, Mode=OneWay}"
-                            ItemsSource="{x:Bind ViewModel.SectionSelection.Options}"
-                            SelectedItem="{x:Bind ViewModel.SectionSelection.SelectedOption, Mode=TwoWay}"
-                            DisplayMemberPath="Label" />
-                        <ComboBox
-                            Header="Target"
-                            PlaceholderText="Select a target"
-                            HorizontalAlignment="Stretch"
-                            MaxDropDownHeight="240"
-                            IsEnabled="{x:Bind ViewModel.TargetSelection.HasOptions, Mode=OneWay}"
-                            ItemsSource="{x:Bind ViewModel.TargetSelection.Options}"
-                            SelectedItem="{x:Bind ViewModel.TargetSelection.SelectedOption, Mode=TwoWay}"
-                            DisplayMemberPath="Label" />
-                        <TextBlock
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="This profile has no managed namespaces."
-                            TextWrapping="Wrap"
-                            Visibility="{x:Bind ViewModel.HasNoManagedNamespaces, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </StackPanel>
-
-                    <StackPanel
-                        Spacing="12"
-                        Visibility="{x:Bind ViewModel.IsInferred, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <AutoSuggestBox
-                            Header="Namespace"
-                            PlaceholderText="Enter a namespace name"
-                            Text="{x:Bind ViewModel.InferredForm.Fields.NamespaceName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            TextChanged="InferredNamespace_TextChanged" />
-                        <CheckBox
-                            Content="Specify a target"
-                            IsChecked="{x:Bind ViewModel.SpecifyTarget, Mode=TwoWay}" />
-                        <TextBox
-                            Header="Target"
-                            KeyDown="TargetTextBox_KeyDown"
-                            PlaceholderText="Enter a target name"
-                            Text="{x:Bind ViewModel.InferredForm.Fields.TargetName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SpecifyTarget, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="24,0,24,24" Spacing="16">
                         <InfoBar
+                            IsOpen="True"
                             IsClosable="False"
-                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.InferredForm}"
-                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}" />
-                    </StackPanel>
+                            Visibility="{x:Bind ViewModel.IsResolving, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <InfoBar.IconSource>
+                                <FontIconSource
+                                    FontSize="16"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE8B7;" />
+                            </InfoBar.IconSource>
+                            <InfoBar.Content>
+                                <TextBlock
+                                    Margin="0,14,16,14"
+                                    Text="{x:Bind ViewModel.FolderName}"
+                                    TextWrapping="Wrap"
+                                    IsTextSelectionEnabled="True" />
+                            </InfoBar.Content>
+                        </InfoBar>
 
-                    <InfoBar
-                        IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.HasValidationMessage, Mode=OneWay}"
-                        Message="{x:Bind ViewModel.ValidationMessage, Mode=OneWay}"
-                        Severity="Warning" />
-                    <InfoBar x:Name="SaveError" IsClosable="False" Severity="Error" />
-                </StackPanel>
-            </StackPanel>
+                        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsResolving, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBox Header="Mod name" Text="{x:Bind ViewModel.Form.Fields.ModName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <TextBox Header="Author (optional)" Text="{x:Bind ViewModel.Form.Fields.Author.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Grid.Column="1" Header="Version (optional)" Text="{x:Bind ViewModel.Form.Fields.Version.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Namespace type" />
+                            <toolkitControls:Segmented
+                                AutomationProperties.Name="Namespace type"
+                                HorizontalAlignment="Stretch"
+                                SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}">
+                                <toolkitControls:SegmentedItem Content="Managed" />
+                                <toolkitControls:SegmentedItem Content="Inferred" />
+                            </toolkitControls:Segmented>
+                        </StackPanel>
+
+                        <StackPanel
+                            Spacing="12"
+                            Visibility="{x:Bind ViewModel.IsManaged, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ComboBox
+                                Header="Namespace"
+                                PlaceholderText="Select a namespace"
+                                HorizontalAlignment="Stretch"
+                                MaxDropDownHeight="240"
+                                IsEnabled="{x:Bind ViewModel.NamespaceSelection.HasOptions, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.NamespaceSelection.Options}"
+                                SelectedItem="{x:Bind ViewModel.NamespaceSelection.SelectedOption, Mode=TwoWay}"
+                                DisplayMemberPath="Label" />
+                            <ComboBox
+                                Header="Section"
+                                PlaceholderText="Select a section"
+                                HorizontalAlignment="Stretch"
+                                MaxDropDownHeight="240"
+                                IsEnabled="{x:Bind ViewModel.SectionSelection.HasOptions, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.SectionSelection.Options}"
+                                SelectedItem="{x:Bind ViewModel.SectionSelection.SelectedOption, Mode=TwoWay}"
+                                DisplayMemberPath="Label" />
+                            <ComboBox
+                                Header="Target"
+                                PlaceholderText="Select a target"
+                                HorizontalAlignment="Stretch"
+                                MaxDropDownHeight="240"
+                                IsEnabled="{x:Bind ViewModel.TargetSelection.HasOptions, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.TargetSelection.Options}"
+                                SelectedItem="{x:Bind ViewModel.TargetSelection.SelectedOption, Mode=TwoWay}"
+                                DisplayMemberPath="Label" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="This profile has no managed namespaces."
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.HasNoManagedNamespaces, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+
+                        <StackPanel
+                            Spacing="8"
+                            Visibility="{x:Bind ViewModel.IsInferred, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <AutoSuggestBox
+                                x:Name="InferredNamespaceBox"
+                                Header="Namespace"
+                                MaxSuggestionListHeight="240"
+                                Text="{x:Bind ViewModel.Form.Fields.NamespaceName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                GotFocus="InferredValue_GotFocus"
+                                TextChanged="InferredValue_TextChanged" />
+                            <CheckBox
+                                Content="Add a target"
+                                IsChecked="{x:Bind ViewModel.SpecifyTarget, Mode=TwoWay}" />
+                            <AutoSuggestBox
+                                Header="Target"
+                                MaxSuggestionListHeight="240"
+                                Text="{x:Bind ViewModel.Form.Fields.TargetName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SpecifyTarget, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                GotFocus="InferredValue_GotFocus"
+                                TextChanged="InferredValue_TextChanged" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
         </Border>
 
-        <Grid
-            Grid.Row="1"
-            Padding="24"
-            ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <StackPanel Grid.Row="1" Padding="24">
+            <InfoBar
+                x:Name="FormValidation"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Visibility="{x:Bind FormValidation.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                behaviors:ValidationPresentation.Form="{x:Bind ViewModel.Form}"
+                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}" />
 
-            <Button
-                x:Name="SaveButton"
-                Grid.Column="0"
-                HorizontalAlignment="Stretch"
-                Click="SaveButton_Click"
-                Content="Save"
-                IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}"
-                Style="{ThemeResource AccentButtonStyle}" />
+            <InfoBar
+                Margin="0,0,0,12"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasValidationMessage, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ValidationMessage, Mode=OneWay}"
+                Severity="Warning"
+                Visibility="{x:Bind ViewModel.HasValidationMessage, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-            <Button
-                Grid.Column="1"
-                HorizontalAlignment="Stretch"
-                Click="CancelButton_Click"
-                Content="Cancel" />
-        </Grid>
+            <InfoBar
+                x:Name="SaveError"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Severity="Error"
+                Visibility="{x:Bind SaveError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button
+                    x:Name="SaveButton"
+                    Grid.Column="0"
+                    HorizontalAlignment="Stretch"
+                    Click="SaveButton_Click"
+                    Content="{x:Bind ViewModel.ConfirmLabel}"
+                    IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}"
+                    Style="{ThemeResource AccentButtonStyle}" />
+
+                <Button
+                    Grid.Column="1"
+                    HorizontalAlignment="Stretch"
+                    Click="CancelButton_Click"
+                    Content="Cancel" />
+            </Grid>
+        </StackPanel>
     </Grid>
 </UserControl>

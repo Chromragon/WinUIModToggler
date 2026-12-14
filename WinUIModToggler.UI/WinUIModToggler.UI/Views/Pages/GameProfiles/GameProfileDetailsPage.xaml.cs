@@ -156,6 +156,9 @@ public sealed partial class GameProfileDetailsPage : Page
         }
     }
 
+    private void UnresolvedModsCard_Click(object sender, RoutedEventArgs e) =>
+        _navService.NavigateTo(AppRoute.UnresolvedMods, new NavigationContext { GameProfileId = ViewModel.GameProfileId });
+
     private void ModsCard_Click(object sender, RoutedEventArgs e)
     {
         _navService.NavigateTo(AppRoute.Mods, new NavigationContext

@@ -14,6 +14,23 @@ public static class Validators
         return val => string.IsNullOrWhiteSpace(val) ? errorMessage : null;
     }
 
+    public static Func<string, string?> Optional(params Func<string, string?>[] validators)
+    {
+        return value =>
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            foreach (var validate in validators)
+            {
+                if (validate(value) is { } error)
+                    return error;
+            }
+
+            return null;
+        };
+    }
+
     // Reusable collection uniqueness constraint
     public static Func<string, string?> Unique(Func<IEnumerable<string>> collectionSelector, string errorMessage = "Value must be unique.")
     {
