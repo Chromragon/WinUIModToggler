@@ -5,6 +5,69 @@ namespace WinUIModToggler.AppRuntime.Services;
 
 public sealed partial class AppRuntimeContext
 {
+    public string? GetGameProfileNameError(string profileId, string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0)
+            return "Profile name cannot be blank.";
+
+        return _gameProfiles.Value.Any(profile =>
+            profile.Settings.ProfileId != profileId &&
+            string.Equals(profile.Settings.DisplayName.Trim(), trimmed, StringComparison.OrdinalIgnoreCase))
+            ? "A game profile with this name already exists."
+            : null;
+    }
+
+    public void RenameGameProfile(string profileId, string name)
+    {
+        if (GetGameProfileNameError(profileId, name) is { } error)
+            throw new ArgumentException(error, nameof(name));
+
+        var profile = GetGameProfile(profileId);
+        var previous = profile.Settings.DisplayName;
+        profile.Settings.DisplayName = name.Trim();
+        SaveProfileSetting(profile, () => profile.Settings.DisplayName = previous);
+    }
+
+    public void SetModsFolder(string profileId, string path)
+    {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!Directory.Exists(path))
+            throw new DirectoryNotFoundException("The selected mods folder is unavailable.");
+
+        var profile = GetGameProfile(profileId);
+        var previous = profile.Settings.ModsFolderPath;
+        profile.Settings.ModsFolderPath = path;
+        SaveProfileSetting(profile, () => profile.Settings.ModsFolderPath = previous);
+
+        if (CurrentGameProfile?.Settings.ProfileId == profileId)
+            SelectGameProfile(profile);
+    }
+
+    public void SetProfileEnabled(string profileId, bool enabled)
+    {
+        var profile = GetGameProfile(profileId);
+        if (profile.Settings.IsProfileEnabled == enabled)
+            return;
+
+        if (enabled && !Directory.Exists(profile.Settings.ModsFolderPath))
+            throw new DirectoryNotFoundException("Choose an available mods folder before enabling this profile.");
+
+        profile.Settings.IsProfileEnabled = enabled;
+        SaveProfileSetting(profile, () => profile.Settings.IsProfileEnabled = !enabled);
+
+        if (enabled && CurrentGameProfile is null)
+            SelectGameProfile(profile);
+        else if (!enabled && CurrentGameProfile?.Settings.ProfileId == profileId)
+        {
+            var next = _gameProfiles.Value.FirstOrDefault(item => item.Settings.IsProfileEnabled);
+            if (next is null)
+                ClearSelectedGame();
+            else
+                SelectGameProfile(next);
+        }
+    }
+
     public void SetToggleLoaderFile(string profileId, string path)
     {
         var statePath = ModToggleSnapshots.GetStatePath(path);

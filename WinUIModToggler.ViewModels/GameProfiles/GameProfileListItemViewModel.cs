@@ -1,19 +1,27 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace WinUIModToggler.ViewModels;
 
-public sealed class GameProfileListItemViewModel
+public sealed partial class GameProfileListItemViewModel : ObservableObject
 {
     // ==========================================
     // 🎨 UI Presentation & Bindable Properties
     // ==========================================
     public string ProfileId { get; }
-    public string DisplayName { get; }
+    [ObservableProperty] public partial string DisplayName { get; private set; }
     public string? IconPath { get; }
-    public bool IsEnabled { get; }
+    [ObservableProperty] public partial bool IsEnabled { get; private set; }
     public string? ProfileFolderPath { get; }
 
     // ==========================================
     // ⚡ Actions
     // ==========================================
+    public void SyncSettings(string displayName, bool isEnabled)
+    {
+        DisplayName = displayName;
+        IsEnabled = isEnabled;
+    }
+
     public Action DeleteProfile { get; }
     public Func<string, Task> ExportProfileAsync { get; }
 

@@ -51,7 +51,7 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
-        GameProfiles = new AdvancedCollectionView(_allGameProfiles);
+        GameProfiles = new AdvancedCollectionView(_allGameProfiles, true);
 
         GameProfiles.SortDescriptions.Add(
             new SortDescription(
@@ -98,8 +98,9 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
 
         foreach (var profile in profiles)
         {
-            if (_allGameProfiles.Any(p => p.ProfileId == profile.Settings.ProfileId))
+            if (_allGameProfiles.FirstOrDefault(p => p.ProfileId == profile.Settings.ProfileId) is { } existing)
             {
+                existing.SyncSettings(profile.Settings.DisplayName, profile.Settings.IsProfileEnabled);
                 continue;
             }
 

@@ -35,12 +35,35 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.IsModsFolderUnavailable, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsModsFolderUnavailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        IsClosable="False"
+                        Severity="Informational"
+                        Message="Choose an available mods folder to enable this profile." />
+
+                    <InfoBar x:Name="ProfileError" IsClosable="True" Severity="Error"
+                             Visibility="{x:Bind ProfileError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                     <commonControls:SettingsCard
                         Header="Profile Status"
-                        Description="Enable or disable mod management injections for this specific profile"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE71A;}">
+                        Description="Include this profile in the game selector">
+                        <commonControls:SettingsCard.HeaderIcon>
+                            <PathIcon
+                                behaviors:PathIconTheme.DarkData="F0 M 4,0 H 16 A 4,4 0 0 1 20,4 V 16 A 4,4 0 0 1 16,20 H 4 A 4,4 0 0 1 0,16 V 4 A 4,4 0 0 1 4,0 Z
+                                    M 4,1.5 A 2.5,2.5 0 0 0 1.5,4 V 16 A 2.5,2.5 0 0 0 4,18.5 H 16 A 2.5,2.5 0 0 0 18.5,16 V 4 A 2.5,2.5 0 0 0 16,1.5 Z
+                                    M 10.919,9.25 H 15.25 A .75,.75 0 0 1 15.25,10.75 H 10.919 A 3.5,3.5 0 1 1 10.919,9.25 Z
+                                    M 7.5,8 A 2,2 0 1 0 7.5,12 A 2,2 0 1 0 7.5,8 Z"
+                                behaviors:PathIconTheme.LightData="F0 M 4,0 H 16 A 4,4 0 0 1 20,4 V 16 A 4,4 0 0 1 16,20 H 4 A 4,4 0 0 1 0,16 V 4 A 4,4 0 0 1 4,0 Z
+                                    M 4,1.25 A 2.75,2.75 0 0 0 1.25,4 V 16 A 2.75,2.75 0 0 0 4,18.75 H 16 A 2.75,2.75 0 0 0 18.75,16 V 4 A 2.75,2.75 0 0 0 16,1.25 Z
+                                    M 10.944,9.375 H 15.375 A .625,.625 0 0 1 15.375,10.625 H 10.944 A 3.5,3.5 0 1 1 10.944,9.375 Z
+                                    M 7.5,7.75 A 2.25,2.25 0 1 0 7.5,12.25 A 2.25,2.25 0 1 0 7.5,7.75 Z" />
+                        </commonControls:SettingsCard.HeaderIcon>
                         <ToggleSwitch
                             IsOn="{x:Bind ViewModel.IsProfileEnabled, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.CanToggleProfileStatus, Mode=OneWay}"
+                            MinWidth="0"
+                            Toggled="ProfileStatusToggle_Toggled"
                             OnContent="Active"
                             OffContent="Disabled"/>
                     </commonControls:SettingsCard>
@@ -52,30 +75,46 @@
                         <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                             <TextBlock
                                 Text="{x:Bind ViewModel.CurrentDisplayName, Mode=OneWay}"
-                                VerticalAlignment="Center"
-                                Foreground="{ThemeResource SystemControlPageTextBaseMediumBrush}"/>
+                                VerticalAlignment="Center" />
 
-                            <Button
-                                x:Name="EditDisplayNameButton"
-                                Content="Edit"
-                                Click="EditDisplayNameButton_Click"
-                                Style="{ThemeResource DefaultButtonStyle}"/>
+                            <Button Content="Edit">
+                                <Button.Flyout>
+                                    <Flyout x:Name="EditProfileNameFlyout" Placement="BottomEdgeAlignedRight" Opening="EditProfileNameFlyout_Opening">
+                                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit Display Name" />
+                                            <TextBox Header="Display name"
+                                                     Text="{x:Bind ViewModel.EditDisplayNameForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <InfoBar IsClosable="False"
+                                                     behaviors:ValidationPresentation.Form="{x:Bind ViewModel.EditDisplayNameForm}"
+                                                     behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
+                                                     Style="{StaticResource SettingsFlyoutInfoBarStyle}" />
+                                            <InfoBar x:Name="NameSaveError" IsClosable="False" Severity="Error" />
+                                            <Button Content="Save" HorizontalAlignment="Right"
+                                                    IsEnabled="{x:Bind ViewModel.EditDisplayNameForm.CanSubmit, Mode=OneWay}"
+                                                    Style="{StaticResource AccentButtonStyle}" Click="SaveProfileName_Click" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                         </StackPanel>
                     </commonControls:SettingsCard>
 
                     <commonControls:SettingsCard
                         Header="Mods Folder"
-                        Description="The direct deployment target folder where this game's active modifications reside"
+                        Description="Folder containing this profile's mods"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8B7;}">
                         <StackPanel Orientation="Horizontal" Spacing="16">
                             <TextBlock
-                                Text="{x:Bind ViewModel.CurrentModsFolderPath, Mode=OneWay}"
+                                Text="{x:Bind ViewModel.ModsFolderLabel, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.CurrentModsFolderPath, Mode=OneWay}"
                                 VerticalAlignment="Center"
                                 MaxWidth="300"
-                                TextTrimming="CharacterEllipsis"
-                                Foreground="{ThemeResource SystemControlPageTextBaseMediumBrush}"/>
+                                TextTrimming="CharacterEllipsis" />
 
-                            <DropDownButton Content="Manage">
+                            <Button Content="Choose folder…" Click="ChooseFolder_Click"
+                                    Visibility="{x:Bind ViewModel.HasNoModsFolder, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <DropDownButton Content="Manage"
+                                            Visibility="{x:Bind ViewModel.HasModsFolder, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <DropDownButton.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                                         <MenuFlyoutItem Text="Open Folder" Click="OpenFolder_Click">
@@ -100,21 +139,32 @@
                     <commonControls:SettingsCard
                         Header="Primary Namespace"
                         Description="Determines the default category used for mod browsing and direct routing"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8D2;}">
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE734;}">
                         <ComboBox
                             behaviors:CursorFix.Enabled="True"
                             Width="200"
                             ItemsSource="{x:Bind ViewModel.PrimaryNamespaceSelection.Options, Mode=OneWay}"
                             SelectedItem="{x:Bind ViewModel.PrimaryNamespaceSelection.SelectedOption, Mode=TwoWay}"
                             DisplayMemberPath="Label"
-                            PlaceholderText="No namespaces" />
+                            IsEnabled="{x:Bind ViewModel.PrimaryNamespaceSelection.HasOptions, Mode=OneWay}"
+                            PlaceholderText="No namespaces available" />
                     </commonControls:SettingsCard>
 
                     <commonControls:SettingsExpander
                         Header="Namespaces"
                         Description="Define categorization namespaces for routing game modifications"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8EC;}"
                         IsExpanded="False">
+                        <commonControls:SettingsExpander.HeaderIcon>
+                            <PathIcon
+                                behaviors:PathIconTheme.DarkData="F0 M 5.75,1 H 16 A 3,3 0 0 1 19,4 V 14.25 A .75,.75 0 0 1 17.5,14.25 V 4 A 1.5,1.5 0 0 0 16,2.5 H 5.75 A .75,.75 0 0 1 5.75,1 Z
+                                    M 3.5,5 H 12.5 A 2.5,2.5 0 0 1 15,7.5 V 16.5 A 2.5,2.5 0 0 1 12.5,19 H 3.5 A 2.5,2.5 0 0 1 1,16.5 V 7.5 A 2.5,2.5 0 0 1 3.5,5 Z
+                                    M 3.5,6.5 H 12.5 A 1,1 0 0 1 13.5,7.5 V 16.5 A 1,1 0 0 1 12.5,17.5 H 3.5 A 1,1 0 0 1 2.5,16.5 V 7.5 A 1,1 0 0 1 3.5,6.5 Z
+                                    M 5,9 H 7 V 11 H 5 Z M 9,9 H 11 V 11 H 9 Z M 5,13 H 7 V 15 H 5 Z M 9,13 H 11 V 15 H 9 Z"
+                                behaviors:PathIconTheme.LightData="F0 M 5.625,1 H 16 A 3,3 0 0 1 19,4 V 14.375 A .625,.625 0 0 1 17.75,14.375 V 4 A 1.75,1.75 0 0 0 16,2.25 H 5.625 A .625,.625 0 0 1 5.625,1 Z
+                                    M 3.5,5 H 12.5 A 2.5,2.5 0 0 1 15,7.5 V 16.5 A 2.5,2.5 0 0 1 12.5,19 H 3.5 A 2.5,2.5 0 0 1 1,16.5 V 7.5 A 2.5,2.5 0 0 1 3.5,5 Z
+                                    M 3.5,6.25 H 12.5 A 1.25,1.25 0 0 1 13.75,7.5 V 16.5 A 1.25,1.25 0 0 1 12.5,17.75 H 3.5 A 1.25,1.25 0 0 1 2.25,16.5 V 7.5 A 1.25,1.25 0 0 1 3.5,6.25 Z
+                                    M 5.1,9.1 H 6.9 V 10.9 H 5.1 Z M 9.1,9.1 H 10.9 V 10.9 H 9.1 Z M 5.1,13.1 H 6.9 V 14.9 H 5.1 Z M 9.1,13.1 H 10.9 V 14.9 H 9.1 Z" />
+                        </commonControls:SettingsExpander.HeaderIcon>
 
                         <commonControls:SettingsExpander.HeaderContent>
                             <Button

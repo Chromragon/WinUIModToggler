@@ -6,7 +6,7 @@
     IsTabStop="False">
 
     <commonControls:SettingsCard
-        x:Name="Card"
+        Header="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
         IsClickEnabled="True"
         Click="Card_Click"
         Padding="14,12,16,12">
@@ -20,7 +20,7 @@
                         Width="40" />
                 </Grid>
                 <TextBlock
-                    x:Name="DisplayName"
+                    Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
                     Style="{ThemeResource BodyTextBlockStyle}"
                     VerticalAlignment="Center" />
             </StackPanel>

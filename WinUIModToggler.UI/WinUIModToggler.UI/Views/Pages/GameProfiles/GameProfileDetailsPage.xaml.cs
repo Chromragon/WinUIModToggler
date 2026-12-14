@@ -82,27 +82,43 @@ public sealed partial class GameProfileDetailsPage : Page
         });
     }
 
-    private void EditDisplayNameButton_Click(object sender, RoutedEventArgs e)
+    private void EditProfileNameFlyout_Opening(object sender, object e)
     {
-        // TODO: Launch your ContentDialog container to update input text safely
+        NameSaveError.IsOpen = false;
+        ViewModel.EditDisplayNameForm.Fields.DisplayName.Value = ViewModel.CurrentDisplayName;
+        ViewModel.EditDisplayNameForm.AcceptChanges();
     }
 
-    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    private async void SaveProfileName_Click(object sender, RoutedEventArgs e)
     {
+        if (await SettingsFormFlyout.SubmitAsync(
+            ViewModel.EditDisplayNameForm, EditProfileNameFlyout, (Button)sender, NameSaveError))
+        {
+            _navService.UpdatePresentation(AppRoute.GameProfileDetails,
+                presentation => presentation.Label = ViewModel.EditDisplayNameForm.Fields.DisplayName.Value.Trim());
+        }
+    }
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
         ExplorerLauncher.OpenFolder(ViewModel.CurrentModsFolderPath);
-    }
 
-    private void ChooseFolder_Click(object sender, RoutedEventArgs e)
+    private async void ChooseFolder_Click(object sender, RoutedEventArgs e)
     {
-        // Pick folder logic can trigger safely via view model command wrappers
-        // ViewModel.SelectNewModsFolderAsync();
+        var picker = new FolderPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+        picker.FileTypeFilter.Add("*");
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder is not null && IsLoaded)
+            ApplySetting(ProfileError, () => ViewModel.ChooseModsFolder(folder.Path));
     }
 
     private void ProfileStatusToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleSwitch toggle)
+        if (sender is ToggleSwitch toggle && (!toggle.IsOn || ViewModel.CanEnableProfile) && toggle.IsOn != ViewModel.IsProfileEnabled)
         {
-            ViewModel.ToggleProfileStatus(toggle.IsOn);
+            ApplySetting(ProfileError, () => ViewModel.ToggleProfileStatus(toggle.IsOn));
+            if (ProfileError.IsOpen)
+                toggle.IsOn = ViewModel.IsProfileEnabled;
         }
     }
 

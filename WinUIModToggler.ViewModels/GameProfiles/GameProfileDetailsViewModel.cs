@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Reactive;
 using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
@@ -38,9 +39,23 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     // ==========================================
     // 🎨 Observable UI State Properties
     // ==========================================
-    [ObservableProperty] public partial bool IsProfileEnabled { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleProfileStatus))]
+    public partial bool IsProfileEnabled { get; set; }
     [ObservableProperty] public partial string CurrentDisplayName { get; set; } = "Loading...";
-    [ObservableProperty] public partial string CurrentModsFolderPath { get; set; } = "No folder selected";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasModsFolder), nameof(HasNoModsFolder), nameof(ModsFolderLabel))]
+    public partial string CurrentModsFolderPath { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsModsFolderUnavailable), nameof(CanToggleProfileStatus))]
+    public partial bool CanEnableProfile { get; private set; }
+
+    public bool IsModsFolderUnavailable => !CanEnableProfile;
+    public bool CanToggleProfileStatus => IsProfileEnabled || CanEnableProfile;
+    public bool HasModsFolder => !string.IsNullOrWhiteSpace(CurrentModsFolderPath);
+    public bool HasNoModsFolder => !HasModsFolder;
+    public string ModsFolderLabel => HasModsFolder ? ShortenPath(CurrentModsFolderPath) : "No folder selected";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsToggleRetentionUnavailable))]
@@ -51,6 +66,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     [ObservableProperty] public partial bool CanRetainModToggles { get; private set; }
     public bool IsToggleRetentionUnavailable => ToggleConfigPath is null;
 
+    public FormGroup<EditProfileNameFields, Unit> EditDisplayNameForm { get; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCardThemeError))]
     public partial string? CardThemeError { get; private set; }
@@ -91,6 +107,19 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         PrimaryNamespaceSelection = new Selection<StringSelectionOption>(OnPrimaryNamespaceSelectionChanged);
         LightCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: true, option));
         DarkCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: false, option));
+
+        var nameFields = new EditProfileNameFields
+        {
+            DisplayName = new FormField<string>(
+                string.Empty, value => _runtime.GetGameProfileNameError(GameProfileId, value))
+        };
+        EditDisplayNameForm = FormGroup.Create(nameFields)
+            .OnSubmit(form =>
+            {
+                _runtime.RenameGameProfile(GameProfileId, form.DisplayName.Value);
+                return Task.CompletedTask;
+            })
+            .Build();
 
         var fields = new AddNamespaceFields
         {
@@ -137,6 +166,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     // ==========================================
     private void ApplyRuntimeState(GameProfile profile)
     {
+        CanEnableProfile = Directory.Exists(profile.Settings.ModsFolderPath);
         IsProfileEnabled = profile.Settings.IsProfileEnabled;
         CurrentDisplayName = profile.Settings.DisplayName;
         CurrentModsFolderPath = profile.Settings.ModsFolderPath;
@@ -322,11 +352,9 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     // ==========================================
     // ⚡ Actions
     // ==========================================
-    public void ToggleProfileStatus(bool isEnabled)
-    {
-        // if (_profileId == null || IsProfileEnabled == isEnabled) return;
-        // _runtime.UpdateProfileSetting(_profileId, p => p.Settings.IsProfileEnabled = isEnabled);
-    }
+    public void ToggleProfileStatus(bool isEnabled) => _runtime.SetProfileEnabled(GameProfileId, isEnabled);
+
+    public void ChooseModsFolder(string path) => _runtime.SetModsFolder(GameProfileId, path);
 
     public void ChooseToggleFile(string path) => _runtime.SetToggleLoaderFile(GameProfileId, path);
 
@@ -363,6 +391,11 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         string last = path[^(maxLength - first.Length - 1)..];
         return first + "…" + last;
     }
+}
+
+public sealed class EditProfileNameFields
+{
+    public required FormField<string> DisplayName { get; init; }
 }
 
 public sealed class AddNamespaceFields

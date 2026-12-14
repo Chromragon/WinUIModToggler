@@ -49,38 +49,12 @@ public sealed partial class GameProfileCard : UserControl
         {
             if (e.NewValue is GameProfileListItemViewModel vm)
             {
-                BindViewModel(vm);
+                ViewModel ??= vm;
             }
         };
     }
 
-    private void BindViewModel(GameProfileListItemViewModel viewModel)
-    {
-        Card.Header = viewModel.DisplayName;
-        DisplayName.Text = viewModel.DisplayName;
-        SetGameIcon(viewModel.IconPath);
-    }
-
-    public void UpdateProperties(GameProfileListItemViewModel viewModel, uint phase)
-    {
-        switch (phase)
-        {
-            case 0:
-                Card.Header = string.Empty;
-                DisplayName.Text = string.Empty;
-                SetGameIcon(null);
-                break;
-
-            case 1:
-                Card.Header = viewModel.DisplayName;
-                DisplayName.Text = viewModel.DisplayName;
-                break;
-
-            case 2:
-                SetGameIcon(viewModel.IconPath);
-                break;
-        }
-    }
+    private void BindViewModel(GameProfileListItemViewModel viewModel) => SetGameIcon(viewModel.IconPath);
 
     private void SetGameIcon(string? iconPath)
     {
@@ -155,7 +129,7 @@ public sealed partial class GameProfileCard : UserControl
 
         description.Inlines.Add(new Run
         {
-            Text = ViewModel?.DisplayName ?? DisplayName.Text,
+            Text = ViewModel?.DisplayName ?? string.Empty,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
         });
 
