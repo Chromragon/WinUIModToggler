@@ -43,7 +43,8 @@ public sealed partial class MainCoordinatorPage : Page
     private IDisposable? _navigationSubscription;
     private IDisposable? _previewWarmupSubscription;
     private Action? _pendingGameProfileChange;
-    private bool _foregroundHeaderOverridden;
+
+    internal FrameworkElement TitleBarDragRegion => TitleBarDragArea;
 
     public MainCoordinatorPage()
     {
@@ -58,31 +59,13 @@ public sealed partial class MainCoordinatorPage : Page
         GameProfileSelector.ProfileRequested += GameProfileSelector_ProfileRequested;
     }
 
-    internal void RestoreForegroundHeader()
+    internal void SetTitleBarInsets(double left, double right)
     {
-        if (VisualTreeHelper.GetChildrenCount(titleBar) == 0 ||
-            VisualTreeHelper.GetChild(titleBar, 0) is not FrameworkElement templateRoot)
-        {
-            return;
-        }
-
-        var headerGroup = VisualStateManager.GetVisualStateGroups(templateRoot)
-            .FirstOrDefault(group => group.Name == "LeftHeaderGroup");
-        if (headerGroup?.CurrentState?.Name != "LeftHeaderDeactivated")
-            return;
-
-        _foregroundHeaderOverridden = VisualStateManager.GoToState(titleBar, "LeftHeaderVisible", useTransitions: false);
+        TitleBarLeftInset.Width = new GridLength(left);
+        TitleBarRightInset.Width = new GridLength(right);
     }
 
-    internal void EndForegroundHeaderOverride()
-    {
-        if (!_foregroundHeaderOverridden)
-            return;
-
-        _foregroundHeaderOverridden = false;
-        if (titleBar.LeftHeader is not null)
-            VisualStateManager.GoToState(titleBar, "LeftHeaderDeactivated", useTransitions: false);
-    }
+    internal void SetTitleBarActive(bool active) => GameProfileSelector.SetWindowActive(active);
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {

@@ -1,12 +1,17 @@
 using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.UI.Views.Controls.Common;
 
 public sealed partial class GameProfileSelector : DropDownButton
 {
+    private const double OpenFlyoutContentOpacity = 0.65;
+    private bool _windowActive = true;
+    private bool _flyoutOpen;
+
     [GeneratedDependencyProperty]
     public partial Selection<StringSelectionOption>? Selection { get; set; }
 
@@ -30,13 +35,28 @@ public sealed partial class GameProfileSelector : DropDownButton
         }
     }
 
+    internal void SetWindowActive(bool active)
+    {
+        _windowActive = active;
+        UpdateContentOpacity();
+    }
+
     private void GameFlyout_Opened(object? sender, object e)
     {
-        SelectedGameContent.Opacity = 0.65;
+        _flyoutOpen = true;
+        UpdateContentOpacity();
     }
 
     private void GameFlyout_Closed(object? sender, object e)
     {
-        SelectedGameContent.Opacity = 1;
+        _flyoutOpen = false;
+        UpdateContentOpacity();
+    }
+
+    private void UpdateContentOpacity()
+    {
+        SelectedGameContent.Opacity = !_windowActive
+            ? WindowCaptionAppearance.InactiveContentOpacity
+            : _flyoutOpen ? OpenFlyoutContentOpacity : 1;
     }
 }

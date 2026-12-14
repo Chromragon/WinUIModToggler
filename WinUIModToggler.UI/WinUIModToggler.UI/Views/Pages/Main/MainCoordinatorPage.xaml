@@ -15,20 +15,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar
-            Grid.Row="0"
-            x:Name="titleBar"
-            IsBackButtonVisible="False"
-            IsPaneToggleButtonVisible="False">
-            <TitleBar.LeftHeader>
-                <StackPanel Margin="12,4,0,0" Orientation="Horizontal">
-                    <commonControls:GameProfileSelector
-                        x:Name="GameProfileSelector"
-                        Selection="{x:Bind ViewModel.GameProfileSelection, Mode=OneWay}"
-                        Visibility="Collapsed"/>
-                </StackPanel>
-            </TitleBar.LeftHeader>
-        </TitleBar>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TitleBarLeftInset" Width="0" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="TitleBarRightInset" Width="0" />
+            </Grid.ColumnDefinitions>
+            <commonControls:GameProfileSelector
+                x:Name="GameProfileSelector"
+                Grid.Column="1"
+                Margin="12,4,0,0"
+                Selection="{x:Bind ViewModel.GameProfileSelection, Mode=OneWay}"
+                Visibility="Collapsed" />
+            <Grid x:Name="TitleBarDragArea" Grid.Column="2" Background="Transparent" />
+        </Grid>
 
         <Grid Grid.Row="1">
             <NavigationView

@@ -8,6 +8,8 @@ namespace WinUIModToggler.UI.Utilities;
 
 internal static class WindowCaptionAppearance
 {
+    internal const double InactiveContentOpacity = 0.55;
+
     internal static void Attach(Window window, FrameworkElement root)
     {
         if (!AppWindowTitleBar.IsCustomizationSupported())

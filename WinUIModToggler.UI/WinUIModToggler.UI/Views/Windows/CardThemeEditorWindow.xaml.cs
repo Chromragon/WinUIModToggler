@@ -99,7 +99,9 @@ public sealed partial class CardThemeEditorWindow : Window
 
     private void OnEditorActivationChanged(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
     {
-        double opacity = e.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated ? 0.55 : 1;
+        double opacity = e.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated
+            ? WindowCaptionAppearance.InactiveContentOpacity
+            : 1;
         EditorTitleText.Opacity = opacity;
         EditorSubtitleText.Opacity = opacity;
     }

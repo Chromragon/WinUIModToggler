@@ -5,7 +5,6 @@ using System;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
@@ -21,10 +20,7 @@ public sealed partial class MainWindow : Window
     private readonly ModalService _modalService;
     private readonly WindowMaterialBackdrop _materialBackdrop = new();
     private bool _isClosed;
-    private int _windowActivationVersion;
-
-    [LibraryImport("user32.dll")]
-    private static partial nint GetForegroundWindow();
+    private XamlRoot? _titleBarXamlRoot;
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -41,7 +37,6 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         WindowCaptionAppearance.Attach(this, WindowRoot);
         WindowPlacementHelper.Center(window: AppWindow, width: 1346, height: 952);
 
@@ -53,7 +48,11 @@ public sealed partial class MainWindow : Window
         ContentPresenter.ActualThemeChanged += (element, _) =>
             runtime.SetCardThemeMode(element.ActualTheme == ElementTheme.Light);
 
-        ContentPresenter.Content = new MainCoordinatorPage();
+        var page = new MainCoordinatorPage();
+        ContentPresenter.Content = page;
+        SetTitleBar(page.TitleBarDragRegion);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        WindowRoot.Loaded += WindowRoot_Loaded;
     }
 
     internal ElementTheme AppearanceTheme => WindowRoot.RequestedTheme;
@@ -99,41 +98,33 @@ public sealed partial class MainWindow : Window
         object sender,
         WindowActivatedEventArgs e)
     {
-        int activationVersion = ++_windowActivationVersion;
         bool active = e.WindowActivationState != WindowActivationState.Deactivated;
         _isActive.OnNext(active);
 
-        if (ContentPresenter.Content is not MainCoordinatorPage page)
-            return;
-
-        if (!active)
-        {
-            page.EndForegroundHeaderOverride();
-            return;
-        }
-
-        nint windowHandle = WindowNative.GetWindowHandle(this);
-        if (GetForegroundWindow() != windowHandle)
-            _ = RestoreHeaderAfterForegroundAsync(page, windowHandle, activationVersion);
+        if (ContentPresenter.Content is MainCoordinatorPage page)
+            page.SetTitleBarActive(active);
     }
 
-    private async Task RestoreHeaderAfterForegroundAsync(
-        MainCoordinatorPage page,
-        nint windowHandle,
-        int activationVersion)
+    private void WindowRoot_Loaded(object sender, RoutedEventArgs e)
     {
-        // WinUI #12359 can leave the title bar dim when activation precedes foreground ownership.
-        for (int attempt = 0; attempt < 40; attempt++)
-        {
-            await Task.Delay(50);
-            if (_isClosed || activationVersion != _windowActivationVersion)
-                return;
+        if (WindowRoot.XamlRoot is not { } root)
+            return;
 
-            if (GetForegroundWindow() == windowHandle)
-            {
-                page.RestoreForegroundHeader();
-                return;
-            }
+        WindowRoot.Loaded -= WindowRoot_Loaded;
+        _titleBarXamlRoot = root;
+        root.Changed += TitleBarXamlRoot_Changed;
+        UpdateTitleBarInsets(root);
+    }
+
+    private void TitleBarXamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) =>
+        UpdateTitleBarInsets(sender);
+
+    private void UpdateTitleBarInsets(XamlRoot root)
+    {
+        if (ContentPresenter.Content is MainCoordinatorPage page)
+        {
+            var caption = AppWindow.TitleBar;
+            page.SetTitleBarInsets(caption.LeftInset / root.RasterizationScale, caption.RightInset / root.RasterizationScale);
         }
     }
 
@@ -141,6 +132,9 @@ public sealed partial class MainWindow : Window
     {
         _isClosed = true;
         Activated -= OnWindowActivated;
+        WindowRoot.Loaded -= WindowRoot_Loaded;
+        if (_titleBarXamlRoot is { } root)
+            root.Changed -= TitleBarXamlRoot_Changed;
         _modalService.DetachHost();
 
         _isActive.OnCompleted();
