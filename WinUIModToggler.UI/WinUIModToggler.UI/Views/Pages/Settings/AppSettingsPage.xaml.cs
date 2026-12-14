@@ -19,7 +19,7 @@ namespace WinUIModToggler.UI.Views.Pages.Settings;
 
 public sealed partial class AppSettingsPage : Page
 {
-    private readonly PreviewDiskCacheService _diskCache = App.Services.GetRequiredService<PreviewDiskCacheService>();
+    private readonly ImageDiskCacheService _diskCache = App.Services.GetRequiredService<ImageDiskCacheService>();
     private readonly AppRuntimeContext _runtime = App.Services.GetRequiredService<AppRuntimeContext>();
     private readonly ModalService _modal = App.Services.GetRequiredService<ModalService>();
 
@@ -39,7 +39,7 @@ public sealed partial class AppSettingsPage : Page
         BackgroundColorSelector.ItemsSource = BackgroundColorPresets.Names;
         BackgroundColorSelector.SelectedItem = BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset);
         BackgroundColorSelector.SelectionChanged += BackgroundColor_SelectionChanged;
-        CachePreviewsToggle.IsOn = _diskCache.IsEnabled;
+        CachePreviewsToggle.IsOn = _diskCache.PreviewsEnabled;
         CachePreviewsToggle.Toggled += CachePreviewsToggle_Toggled;
         Loaded += async (_, _) =>
         {
@@ -282,7 +282,7 @@ public sealed partial class AppSettingsPage : Page
     private async void CachePreviewsToggle_Toggled(object sender, RoutedEventArgs e)
     {
         bool enabled = CachePreviewsToggle.IsOn;
-        if (enabled == _diskCache.IsEnabled)
+        if (enabled == _diskCache.PreviewsEnabled)
             return;
 
         CachePreviewsToggle.IsEnabled = false;
@@ -290,11 +290,11 @@ public sealed partial class AppSettingsPage : Page
 
         try
         {
-            await _diskCache.SetEnabledAsync(enabled);
+            await _diskCache.SetPreviewsEnabledAsync(enabled);
         }
         catch (Exception ex)
         {
-            CachePreviewsToggle.IsOn = _diskCache.IsEnabled;
+            CachePreviewsToggle.IsOn = _diskCache.PreviewsEnabled;
             CacheSettingError.Message = ex.Message;
             CacheSettingError.IsOpen = true;
         }
@@ -306,7 +306,7 @@ public sealed partial class AppSettingsPage : Page
 
     private void ChooseProfiles_Click(object sender, RoutedEventArgs e)
     {
-        _ = _modal.ShowAsync(new ClearPreviewCacheModal(_runtime.GetGameProfiles(), _diskCache, _modal.CloseAsync),
+        _ = _modal.ShowAsync(new ClearImageCacheModal(_runtime.GetGameProfiles(), _diskCache, _modal.CloseAsync),
             closeOnBackdropClick: false, closeOnEscape: false);
     }
 }

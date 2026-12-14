@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="WinUIModToggler.UI.Views.Controls.Settings.ClearPreviewCacheModal"
+    x:Class="WinUIModToggler.UI.Views.Controls.Settings.ClearImageCacheModal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:WinUIModToggler.UI.Views.Controls.Settings"
@@ -17,7 +17,7 @@
                     <TextBlock
                         VerticalAlignment="Center"
                         Style="{ThemeResource SubtitleTextBlockStyle}"
-                        Text="Clear preview cache" />
+                        Text="Clear cached images" />
                     <Button
                         Grid.Column="1"
                         Width="32"
@@ -44,7 +44,7 @@
                         <TransitionCollection />
                     </ListView.ItemContainerTransitions>
                     <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:PreviewCacheProfileOption">
+                        <DataTemplate x:DataType="local:ImageCacheProfileOption">
                             <CheckBox
                                 AutomationProperties.HelpText="{x:Bind CacheDescription}"
                                 AutomationProperties.Name="{x:Bind Name}"
@@ -74,7 +74,7 @@
                     Grid.Row="2"
                     Margin="24,0,24,16"
                     Severity="Error"
-                    Title="Couldn't clear some preview caches"
+                    Title="Couldn't clear some cached images"
                     Visibility="{x:Bind ClearFeedback.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
             </Grid>
         </Border>

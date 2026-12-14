@@ -19,14 +19,14 @@ public sealed class PreviewImageCacheService
 {
     private readonly AppRuntimeContext _runtime;
     private readonly ImageResizeService _imageResizeService;
-    private readonly PreviewDiskCacheService _diskCache;
+    private readonly ImageDiskCacheService _diskCache;
     private readonly Dictionary<PreviewCacheKey, (BitmapImage Image, Task<PreviewLoadResult> Load)> _cache = [];
     private GameProfile? _cachedProfile;
     private int _activeLoads;
     private TaskCompletionSource? _loadsFinished;
 
     public PreviewImageCacheService(
-        AppRuntimeContext runtime, ImageResizeService imageResizeService, PreviewDiskCacheService diskCache)
+        AppRuntimeContext runtime, ImageResizeService imageResizeService, ImageDiskCacheService diskCache)
     {
         _runtime = runtime;
         _imageResizeService = imageResizeService;
@@ -202,7 +202,7 @@ public sealed class PreviewImageCacheService
                 using var file = File.Open(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 var diskEntry = profileFolder is null
                     ? null
-                    : _diskCache.ResolveEntry(profileFolder, file, key.Path, key.TargetWidth, key.TargetHeight);
+                    : _diskCache.ResolvePreviewEntry(profileFolder, file, key.Path, key.TargetWidth, key.TargetHeight);
 
                 if (diskEntry is { } entry && await TryLoadDiskPreviewAsync(image, dispatcher, entry.FilePath))
                     return PreviewLoadResult.DiskCache;

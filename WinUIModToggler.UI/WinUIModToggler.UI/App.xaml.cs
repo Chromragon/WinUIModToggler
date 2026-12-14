@@ -72,7 +72,7 @@ namespace WinUIModToggler.UI
             services.AddSingleton<CardThemesPageViewModel>();
             services.AddSingleton<ImageResizeService>();
             services.AddSingleton<SectionIconCacheService>();
-            services.AddSingleton<PreviewDiskCacheService>();
+            services.AddSingleton<ImageDiskCacheService>();
             services.AddSingleton<PreviewImageCacheService>();
             services.AddSingleton<GameIconCacheService>();
             services.AddSingleton<CardThemeResourcesService>();

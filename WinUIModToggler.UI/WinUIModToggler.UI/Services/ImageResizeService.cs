@@ -4,12 +4,14 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Services;
 
-public sealed class ImageResizeService
+public sealed class ImageResizeService(AppRuntimeContext runtime, ImageDiskCacheService diskCache)
 {
     private readonly SemaphoreSlim _resizeSlots = new(2);
 
@@ -28,17 +30,28 @@ public sealed class ImageResizeService
         var dispatcher = image.DispatcherQueue;
         try
         {
-            using var resized = await Task.Run(async () =>
+            var loaded = await Task.Run(async () =>
             {
                 using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-                return await ResizeAsync(file, pixelSize, pixelSize, cropToFill: false);
+                var profileFolder = GetProfileFolder(path);
+                var diskEntry = profileFolder is null ? null : diskCache.ResolveIconEntry(profileFolder, file, pixelSize);
+                if (diskEntry is { } entry && await TryLoadCachedIconAsync(image, dispatcher, entry.FilePath))
+                    return true;
+
+                using var resized = await ResizeAsync(file, pixelSize, pixelSize, cropToFill: false);
+                if (resized is null)
+                    return false;
+
+                // SetBitmapSourceAsync disposes its stream adapter, which also closes the source.
+                var png = resized.GetBuffer().AsMemory(0, (int)resized.Length);
+                await SetBitmapSourceAsync(image, dispatcher, resized);
+                if (diskEntry is { } target)
+                    diskCache.TryWrite(target, png.Span);
+                return true;
             }).ConfigureAwait(false);
 
-            if (resized is not null)
-            {
-                await SetBitmapSourceAsync(image, dispatcher, resized).ConfigureAwait(false);
+            if (loaded)
                 return;
-            }
         }
         catch (Exception ex)
         {
@@ -54,6 +67,31 @@ public sealed class ImageResizeService
 
             image.UriSource = new Uri(path);
         });
+    }
+
+    private string? GetProfileFolder(string iconPath) =>
+        runtime.GetGameProfiles()
+            .Select(profile => profile.ProfileFolderPath)
+            .FirstOrDefault(folder => iconPath.StartsWith(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase));
+
+    private static async Task<bool> TryLoadCachedIconAsync(BitmapImage image, DispatcherQueue dispatcher, string cachePath)
+    {
+        if (!File.Exists(cachePath))
+            return false;
+
+        try
+        {
+            using var cached = File.Open(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            await SetBitmapSourceAsync(image, dispatcher, cached);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Couldn't read cached icon '{cachePath}': {ex.Message}");
+            return false;
+        }
     }
 
     internal static Task SetBitmapSourceAsync(BitmapImage image, DispatcherQueue dispatcher, Stream source) =>

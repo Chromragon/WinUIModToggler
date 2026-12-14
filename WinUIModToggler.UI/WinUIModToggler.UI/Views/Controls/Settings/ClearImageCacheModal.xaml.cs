@@ -12,16 +12,16 @@ using WinUIModToggler.UI.Services;
 
 namespace WinUIModToggler.UI.Views.Controls.Settings;
 
-public sealed partial class ClearPreviewCacheModal : UserControl
+public sealed partial class ClearImageCacheModal : UserControl
 {
     private readonly GameProfile[] _profiles;
-    private readonly PreviewDiskCacheService _diskCache;
+    private readonly ImageDiskCacheService _diskCache;
     private readonly Func<Task> _close;
-    private PreviewCacheProfileOption[] _options = [];
+    private ImageCacheProfileOption[] _options = [];
     private bool _isClearing;
 
-    internal ClearPreviewCacheModal(
-        IReadOnlyList<GameProfile> profiles, PreviewDiskCacheService diskCache, Func<Task> close)
+    internal ClearImageCacheModal(
+        IReadOnlyList<GameProfile> profiles, ImageDiskCacheService diskCache, Func<Task> close)
     {
         _profiles = profiles.OrderBy(profile => profile.Settings.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToArray();
         _diskCache = diskCache;
@@ -41,7 +41,7 @@ public sealed partial class ClearPreviewCacheModal : UserControl
         foreach (var option in _options)
             option.PropertyChanged -= Option_PropertyChanged;
 
-        _options = usage.Select(entry => new PreviewCacheProfileOption(entry)).ToArray();
+        _options = usage.Select(entry => new ImageCacheProfileOption(entry)).ToArray();
         foreach (var option in _options)
             option.PropertyChanged += Option_PropertyChanged;
 
@@ -61,8 +61,8 @@ public sealed partial class ClearPreviewCacheModal : UserControl
         ClearButton.Content = selected.Length switch
         {
             0 => "Clear",
-            1 => $"Clear 1 profile · {PreviewCacheProfileOption.FormatBytes(selected[0].Bytes)}",
-            _ => $"Clear {selected.Length} profiles · {PreviewCacheProfileOption.FormatBytes(selected.Sum(option => option.Bytes))}"
+            1 => $"Clear 1 profile · {ImageCacheProfileOption.FormatBytes(selected[0].Bytes)}",
+            _ => $"Clear {selected.Length} profiles · {ImageCacheProfileOption.FormatBytes(selected.Sum(option => option.Bytes))}"
         };
     }
 
@@ -114,17 +114,17 @@ public sealed partial class ClearPreviewCacheModal : UserControl
     }
 }
 
-public sealed class PreviewCacheProfileOption : ObservableObject
+public sealed class ImageCacheProfileOption : ObservableObject
 {
     private bool _isSelected;
 
-    internal PreviewCacheProfileOption(PreviewDiskCacheService.ProfileUsage usage)
+    internal ImageCacheProfileOption(ImageDiskCacheService.ProfileUsage usage)
     {
         Profile = usage.Profile;
         HasFiles = usage.HasFiles;
         Bytes = usage.Bytes ?? 0;
         CacheDescription = usage.Bytes is null ? "Size unavailable"
-            : HasFiles ? $"{FormatBytes(Bytes)} cached" : "No cached previews";
+            : HasFiles ? $"{FormatBytes(Bytes)} cached" : "No cached images";
     }
 
     internal GameProfile Profile { get; }
