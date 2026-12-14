@@ -114,6 +114,21 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 }
             });
 
+        _runtime.SectionIconChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change =>
+            {
+                if (!string.Equals(_gameProfile?.Settings.ProfileId, change.ProfileId, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(_currentNamespaceKeyword, change.NamespaceKeyword, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _allSections.FirstOrDefault(section =>
+                    string.Equals(section.Key, change.SectionKey, StringComparison.OrdinalIgnoreCase))
+                    ?.UpdateIcon(change.IconPath);
+            });
+
         _runtime.CardThemeSelectionChanged
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => RefreshActiveCardTheme());

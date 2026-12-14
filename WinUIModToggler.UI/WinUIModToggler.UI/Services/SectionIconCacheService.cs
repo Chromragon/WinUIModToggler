@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -14,13 +15,15 @@ public enum SectionIconSize
 
 public sealed class SectionIconCacheService
 {
-    private readonly Dictionary<(string Path, SectionIconSize Size), BitmapImage> _cache = [];
+    private readonly Dictionary<(string Path, SectionIconSize Size), (long Revision, BitmapImage Image)> _cache = [];
+    private readonly AppRuntimeContext _runtime;
 
     private readonly ImageResizeService _imageResizeService;
 
-    public SectionIconCacheService(ImageResizeService imageResizeService)
+    public SectionIconCacheService(ImageResizeService imageResizeService, AppRuntimeContext runtime)
     {
         _imageResizeService = imageResizeService;
+        _runtime = runtime;
     }
 
     public BitmapImage? Get(string? imagePath, SectionIconSize size = SectionIconSize.Settings)
@@ -30,13 +33,12 @@ public sealed class SectionIconCacheService
 
         var key = (Path: NormalizeKey(imagePath), Size: size);
 
-        if (_cache.TryGetValue(key, out var image))
-            return image;
+        long revision = _runtime.GetSectionIconRevision(key.Path);
+        if (_cache.TryGetValue(key, out var entry) && entry.Revision == revision)
+            return entry.Image;
 
-        image = _imageResizeService.CreateIcon(key.Path, (int)size, decodeByHeight: true);
-
-        _cache[key] = image;
-
+        var image = _imageResizeService.CreateIcon(key.Path, (int)size, decodeByHeight: true);
+        _cache[key] = (revision, image);
         return image;
     }
 

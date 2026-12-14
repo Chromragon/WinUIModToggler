@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reactive;
@@ -34,6 +35,8 @@ public sealed partial class AppRuntimeContext
     private readonly BehaviorSubject<SelectionMixSnapshot> _mixSnapshot = new(SelectionMixSnapshot.Empty);
     private readonly Subject<IReadOnlySet<ParsedMod>> _modStatesChanged = new();
     private readonly Subject<ModPreviewChange> _modPreviewsChanged = new();
+    private readonly Subject<(string ProfileId, string NamespaceKeyword, string SectionKey, string? IconPath)> _sectionIconChanged = new();
+    private readonly ConcurrentDictionary<string, long> _sectionIconRevisions = new(StringComparer.OrdinalIgnoreCase);
     private GameProfileMixState _mixState = new();
 
     private static readonly TimeSpan FileWatcherGracePeriod = TimeSpan.FromMilliseconds(250);
@@ -63,6 +66,8 @@ public sealed partial class AppRuntimeContext
     // Only successful manual changes (including displaced mods) animate on loaded cards.
     public IObservable<IReadOnlySet<ParsedMod>> ModStatesChanged => _modStatesChanged;
     public IObservable<ModPreviewChange> ModPreviewsChanged => _modPreviewsChanged.AsObservable();
+    public IObservable<(string ProfileId, string NamespaceKeyword, string SectionKey, string? IconPath)> SectionIconChanged =>
+        _sectionIconChanged.AsObservable();
 
     // ===========================================================================
     // 
@@ -757,14 +762,14 @@ public sealed partial class AppRuntimeContext
         string sectionKey,
         string sourceFilePath)
     {
-        var profile = GetGameProfile(profileId);
         var namespaceDef = GetNamespace(profileId, routingKeyword);
+        if (!File.Exists(sourceFilePath))
+            return;
 
-        GameProfileAssets.SaveSectionIcon(
-            namespaceDef.NamespaceFolderPath,
-            sectionKey,
-            sourceFilePath);
-
+        string? previousPath = GameProfileAssets.GetSectionIconPath(namespaceDef.NamespaceFolderPath, sectionKey);
+        GameProfileAssets.SaveSectionIcon(namespaceDef.NamespaceFolderPath, sectionKey, sourceFilePath);
+        string? iconPath = GameProfileAssets.GetSectionIconPath(namespaceDef.NamespaceFolderPath, sectionKey);
+        PublishSectionIconChange(profileId, routingKeyword, sectionKey, previousPath, iconPath);
         _gameProfiles.OnNext(_gameProfiles.Value.ToList());
     }
 
@@ -773,15 +778,33 @@ public sealed partial class AppRuntimeContext
         string routingKeyword,
         string sectionKey)
     {
-        var profile = GetGameProfile(profileId);
         var namespaceDef = GetNamespace(profileId, routingKeyword);
+        string? previousPath = GameProfileAssets.GetSectionIconPath(namespaceDef.NamespaceFolderPath, sectionKey);
+        if (previousPath is null)
+            return;
 
-        GameProfileAssets.DeleteSectionIcon(
-            namespaceDef.NamespaceFolderPath,
-            sectionKey);
-
+        GameProfileAssets.DeleteSectionIcon(namespaceDef.NamespaceFolderPath, sectionKey);
+        PublishSectionIconChange(profileId, routingKeyword, sectionKey, previousPath, iconPath: null);
         _gameProfiles.OnNext(_gameProfiles.Value.ToList());
     }
+
+    public long GetSectionIconRevision(string iconPath) =>
+        _sectionIconRevisions.GetValueOrDefault(Path.GetFullPath(iconPath));
+
+    private void PublishSectionIconChange(
+        string profileId, string routingKeyword, string sectionKey, string? previousPath, string? iconPath)
+    {
+        // Advance the revision before listeners can request either size from the bitmap cache.
+        if (previousPath is not null)
+            AdvanceSectionIconRevision(previousPath);
+        if (iconPath is not null && !string.Equals(iconPath, previousPath, StringComparison.OrdinalIgnoreCase))
+            AdvanceSectionIconRevision(iconPath);
+
+        _sectionIconChanged.OnNext((profileId, routingKeyword, sectionKey, iconPath));
+    }
+
+    private void AdvanceSectionIconRevision(string iconPath) =>
+        _sectionIconRevisions.AddOrUpdate(Path.GetFullPath(iconPath), 1, static (_, revision) => revision + 1);
 
     // ===========================================================================
     // 🚀 INITIALIZATION & LIFECYCLE
