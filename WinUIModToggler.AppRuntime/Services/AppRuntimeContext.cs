@@ -36,7 +36,8 @@ public sealed partial class AppRuntimeContext
     private readonly Subject<IReadOnlySet<ParsedMod>> _modStatesChanged = new();
     private readonly Subject<ModPreviewChange> _modPreviewsChanged = new();
     private readonly Subject<(string ProfileId, string NamespaceKeyword, string SectionKey, string? IconPath)> _sectionIconChanged = new();
-    private readonly ConcurrentDictionary<string, long> _sectionIconRevisions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Subject<(string ProfileId, string? IconPath)> _gameProfileIconChanged = new();
+    private readonly ConcurrentDictionary<string, long> _iconRevisions = new(StringComparer.OrdinalIgnoreCase);
     private GameProfileMixState _mixState = new();
 
     private static readonly TimeSpan FileWatcherGracePeriod = TimeSpan.FromMilliseconds(250);
@@ -68,6 +69,8 @@ public sealed partial class AppRuntimeContext
     public IObservable<ModPreviewChange> ModPreviewsChanged => _modPreviewsChanged.AsObservable();
     public IObservable<(string ProfileId, string NamespaceKeyword, string SectionKey, string? IconPath)> SectionIconChanged =>
         _sectionIconChanged.AsObservable();
+    public IObservable<(string ProfileId, string? IconPath)> GameProfileIconChanged =>
+        _gameProfileIconChanged.AsObservable();
 
     // ===========================================================================
     // 
@@ -788,23 +791,26 @@ public sealed partial class AppRuntimeContext
         _gameProfiles.OnNext(_gameProfiles.Value.ToList());
     }
 
-    public long GetSectionIconRevision(string iconPath) =>
-        _sectionIconRevisions.GetValueOrDefault(Path.GetFullPath(iconPath));
+    public long GetIconRevision(string iconPath) =>
+        _iconRevisions.GetValueOrDefault(Path.GetFullPath(iconPath));
 
     private void PublishSectionIconChange(
         string profileId, string routingKeyword, string sectionKey, string? previousPath, string? iconPath)
     {
-        // Advance the revision before listeners can request either size from the bitmap cache.
-        if (previousPath is not null)
-            AdvanceSectionIconRevision(previousPath);
-        if (iconPath is not null && !string.Equals(iconPath, previousPath, StringComparison.OrdinalIgnoreCase))
-            AdvanceSectionIconRevision(iconPath);
-
+        AdvanceIconRevisions(previousPath, iconPath);
         _sectionIconChanged.OnNext((profileId, routingKeyword, sectionKey, iconPath));
     }
 
-    private void AdvanceSectionIconRevision(string iconPath) =>
-        _sectionIconRevisions.AddOrUpdate(Path.GetFullPath(iconPath), 1, static (_, revision) => revision + 1);
+    private void AdvanceIconRevisions(string? previousPath, string? iconPath)
+    {
+        if (previousPath is not null)
+            AdvanceIconRevision(previousPath);
+        if (iconPath is not null && !string.Equals(iconPath, previousPath, StringComparison.OrdinalIgnoreCase))
+            AdvanceIconRevision(iconPath);
+    }
+
+    private void AdvanceIconRevision(string iconPath) =>
+        _iconRevisions.AddOrUpdate(Path.GetFullPath(iconPath), 1, static (_, revision) => revision + 1);
 
     // ===========================================================================
     // 🚀 INITIALIZATION & LIFECYCLE
@@ -2101,6 +2107,25 @@ public sealed partial class AppRuntimeContext
         var profile = GetGameProfile(profileId);
 
         return GameProfileAssets.GetGameProfileIconPath(profile.ProfileFolderPath);
+    }
+
+    public void SaveGameProfileIcon(string profileId, string sourceFilePath)
+    {
+        var profile = GetGameProfile(profileId);
+        var previousPath = GameProfileAssets.GetGameProfileIconPath(profile.ProfileFolderPath);
+        GameProfileAssets.SaveGameProfileIcon(profile.ProfileFolderPath, sourceFilePath);
+        var iconPath = GameProfileAssets.GetGameProfileIconPath(profile.ProfileFolderPath);
+        AdvanceIconRevisions(previousPath, iconPath);
+        _gameProfileIconChanged.OnNext((profileId, iconPath));
+    }
+
+    public void DeleteGameProfileIcon(string profileId)
+    {
+        var profile = GetGameProfile(profileId);
+        var previousPath = GameProfileAssets.GetGameProfileIconPath(profile.ProfileFolderPath);
+        GameProfileAssets.DeleteGameProfileIcon(profile.ProfileFolderPath);
+        AdvanceIconRevisions(previousPath, iconPath: null);
+        _gameProfileIconChanged.OnNext((profileId, null));
     }
 
     // ===========================================================================

@@ -26,6 +26,12 @@ public static class GameProfileAssets
             "GameIcon");
     }
 
+    public static void SaveGameProfileIcon(string profileFolderPath, string sourceFilePath) =>
+        SaveIcon(Path.Combine(profileFolderPath, "Assets"), "GameIcon", sourceFilePath);
+
+    public static void DeleteGameProfileIcon(string profileFolderPath) =>
+        DeleteIcons(Path.Combine(profileFolderPath, "Assets"), "GameIcon");
+
     public static string? GetSectionIconPath(
         string namespaceFolderPath,
         string sectionKey)
@@ -57,21 +63,7 @@ public static class GameProfileAssets
             return;
         }
 
-        var assetsFolder = Path.Combine(
-            namespaceFolderPath,
-            "Assets");
-
-        var extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
-        var destinationPath = Path.Combine(
-            assetsFolder,
-            sectionKey.ToLowerInvariant() + extension);
-
-        if (string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase))
-            return;
-
-        Directory.CreateDirectory(assetsFolder);
-        DeleteSectionIcon(namespaceFolderPath, sectionKey);
-        File.Copy(sourceFilePath, destinationPath, overwrite: true);
+        SaveIcon(Path.Combine(namespaceFolderPath, "Assets"), sectionKey.ToLowerInvariant(), sourceFilePath);
     }
 
     public static void DeleteSectionIcon(
@@ -84,23 +76,41 @@ public static class GameProfileAssets
             return;
         }
 
-        var assetsFolder = Path.Combine(
-            namespaceFolderPath,
-            "Assets");
+        DeleteIcons(Path.Combine(namespaceFolderPath, "Assets"), sectionKey.ToLowerInvariant());
+    }
 
-        if (!Directory.Exists(assetsFolder))
+    private static void SaveIcon(string assetsFolder, string name, string sourceFilePath)
+    {
+        sourceFilePath = Path.GetFullPath(sourceFilePath);
+        var extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+        var destinationPath = Path.GetFullPath(Path.Combine(assetsFolder, name + extension));
+        if (string.Equals(sourceFilePath, destinationPath, StringComparison.OrdinalIgnoreCase))
             return;
 
+        if (Array.IndexOf(SupportedImageExtensions, extension) < 0)
+            throw new IOException("Choose a supported image file.");
+
+        Directory.CreateDirectory(assetsFolder);
+        var stagedPath = Path.Combine(assetsFolder, $".{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.Copy(sourceFilePath, stagedPath);
+            File.Move(stagedPath, destinationPath, overwrite: true);
+            DeleteIcons(assetsFolder, name, extension);
+        }
+        finally
+        {
+            File.Delete(stagedPath);
+        }
+    }
+
+    private static void DeleteIcons(string assetsFolder, string name, string? keepExtension = null)
+    {
         foreach (var extension in SupportedImageExtensions)
         {
-            var path = Path.Combine(
-                assetsFolder,
-                sectionKey.ToLowerInvariant() + extension);
-
-            if (File.Exists(path))
-            {
+            var path = Path.Combine(assetsFolder, name + extension);
+            if (extension != keepExtension && File.Exists(path))
                 File.Delete(path);
-            }
         }
     }
 

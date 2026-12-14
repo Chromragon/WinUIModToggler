@@ -16,14 +16,13 @@ public sealed partial class GameProfileCard : UserControl
     public event RoutedEventHandler? Click;
 
     private void Card_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
-    private readonly GameIconCacheService _gameIconCacheService;
 
     public static readonly DependencyProperty ViewModelProperty =
         DependencyProperty.Register(
             nameof(ViewModel),
             typeof(GameProfileListItemViewModel),
             typeof(GameProfileCard),
-            new PropertyMetadata(null, OnViewModelChanged));
+            new PropertyMetadata(null));
 
     public GameProfileListItemViewModel? ViewModel
     {
@@ -31,18 +30,8 @@ public sealed partial class GameProfileCard : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
-    private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        if (d is GameProfileCard card && e.NewValue is GameProfileListItemViewModel vm)
-        {
-            card.BindViewModel(vm);
-        }
-    }
-
     public GameProfileCard()
     {
-        _gameIconCacheService = App.Services.GetRequiredService<GameIconCacheService>();
-
         InitializeComponent();
 
         DataContextChanged += (s, e) =>
@@ -52,15 +41,6 @@ public sealed partial class GameProfileCard : UserControl
                 ViewModel ??= vm;
             }
         };
-    }
-
-    private void BindViewModel(GameProfileListItemViewModel viewModel) => SetGameIcon(viewModel.IconPath);
-
-    private void SetGameIcon(string? iconPath)
-    {
-        var icon = _gameIconCacheService.Get(iconPath, GameIconSize.ProfileCard);
-        GameIcon.Source = icon;
-        GameIcon.Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ExportProfile_Click(object sender, RoutedEventArgs e)
@@ -153,7 +133,7 @@ public sealed partial class GameProfileCard : UserControl
             var vm = ViewModel ?? DataContext as GameProfileListItemViewModel;
             if (vm is not null)
             {
-                _gameIconCacheService.InvalidateGameProfile(vm.ProfileFolderPath);
+                App.Services.GetRequiredService<GameIconCacheService>().InvalidateGameProfile(vm.ProfileFolderPath);
                 vm.DeleteProfile();
             }
         };

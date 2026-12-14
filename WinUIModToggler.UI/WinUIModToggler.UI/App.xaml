@@ -35,12 +35,14 @@
             </DataTemplate>
 
             <converters:GameIconConverter x:Key="GameIconConverter" />
+            <converters:GameIconConverter x:Key="ProfileCardIconConverter" Size="ProfileCard" />
             <converters:BoolToEnabledTextConverter x:Key="BoolToEnabledTextConverter" />
             <converters:EmptyCountToVisibilityConverter x:Key="EmptyCountToVisibilityConverter" />
             <converters:BoolToSeverityConverter x:Key="BoolToSeverityConverter" />
             <converters:GreaterThanZeroToBoolConverter x:Key="GreaterThanZeroToBoolConverter" />
             <converters:GreaterThanZeroToVisibilityConverter x:Key="GreaterThanZeroToVisibilityConverter" />
             <converters:NotNullToVisibilityConverter x:Key="NotNullToVisibilityConverter" />
+            <converters:NotNullToVisibilityConverter x:Key="NullToVisibilityConverter" Invert="True" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <converters:ModShortcutKeycapsConverter x:Key="ModShortcutKeycapsConverter" />
             <converters:BoolToListViewSelectionModeConverter x:Key="BoolToSelectionModeConverter"/>

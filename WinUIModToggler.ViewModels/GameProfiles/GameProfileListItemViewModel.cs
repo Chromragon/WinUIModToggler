@@ -9,7 +9,7 @@ public sealed partial class GameProfileListItemViewModel : ObservableObject
     // ==========================================
     public string ProfileId { get; }
     [ObservableProperty] public partial string DisplayName { get; private set; }
-    public string? IconPath { get; }
+    [ObservableProperty] public partial string? IconPath { get; private set; }
     [ObservableProperty] public partial bool IsEnabled { get; private set; }
     public string? ProfileFolderPath { get; }
 
@@ -20,6 +20,14 @@ public sealed partial class GameProfileListItemViewModel : ObservableObject
     {
         DisplayName = displayName;
         IsEnabled = isEnabled;
+    }
+
+    public void UpdateIcon(string? iconPath)
+    {
+        if (IconPath == iconPath)
+            OnPropertyChanged(nameof(IconPath));
+        else
+            IconPath = iconPath;
     }
 
     public Action DeleteProfile { get; }

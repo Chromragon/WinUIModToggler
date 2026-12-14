@@ -11,7 +11,16 @@ public partial class SelectionOption<T> : ObservableObject
     [ObservableProperty]
     public partial string Label { get; set; }
 
-    public string? IconPath { get; }
+    [ObservableProperty]
+    public partial string? IconPath { get; private set; }
+
+    public void UpdateIcon(string? iconPath)
+    {
+        if (IconPath == iconPath)
+            OnPropertyChanged(nameof(IconPath));
+        else
+            IconPath = iconPath;
+    }
 
     public SelectionOption(
         T value,

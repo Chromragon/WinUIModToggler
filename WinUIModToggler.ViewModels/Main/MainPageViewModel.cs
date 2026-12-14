@@ -38,6 +38,12 @@ public sealed partial class MainPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(SyncGameProfiles);
 
+        _runtime.GameProfileIconChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change => GameProfileSelection.Options
+                .FirstOrDefault(option => option.Value == change.ProfileId)
+                ?.UpdateIcon(change.IconPath));
+
         _runtime.SelectedGameProfile
             .ObserveOnUI(_uiScheduler)
             .Subscribe(current =>

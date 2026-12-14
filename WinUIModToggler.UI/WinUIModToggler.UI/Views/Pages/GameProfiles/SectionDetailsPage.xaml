@@ -106,6 +106,7 @@
                                         <Button
                                             Content="Select Image"
                                             Style="{ThemeResource DefaultButtonStyle}"
+                                            Visibility="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
                                             Click="SelectIcon_Click" />
 
                                         <Button
@@ -113,12 +114,18 @@
                                             Width="36"
                                             Height="32"
                                             Padding="0"
+                                            AutomationProperties.Name="Section icon options"
                                             Visibility="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource NotNullToVisibilityConverter}}"
                                             Style="{ThemeResource DefaultButtonStyle}">
                                             <FontIcon FontSize="14" Glyph="&#xE712;" />
 
                                             <Button.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuFlyoutItem Text="Replace Image" Click="SelectIcon_Click">
+                                                        <MenuFlyoutItem.Icon>
+                                                            <FontIcon Glyph="&#xE91B;" />
+                                                        </MenuFlyoutItem.Icon>
+                                                    </MenuFlyoutItem>
                                                     <MenuFlyoutItem
                                                         Text="Remove Icon"
                                                         Click="RemoveIcon_Click">

@@ -7,6 +7,8 @@ namespace WinUIModToggler.UI.Converters;
 
 public sealed partial class GameIconConverter : IValueConverter
 {
+    public GameIconSize Size { get; set; } = GameIconSize.Selector;
+
     public object? Convert(
         object value,
         Type targetType,
@@ -16,7 +18,7 @@ public sealed partial class GameIconConverter : IValueConverter
         var iconService =
             App.Services.GetRequiredService<GameIconCacheService>();
 
-        return iconService.Get(value as string, GameIconSize.Selector);
+        return iconService.Get(value as string, Size);
     }
 
     public object ConvertBack(

@@ -1,7 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -78,7 +76,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
 
     private GameProfile? _profile;
     private bool _syncingCardThemes;
-    [ObservableProperty] public partial IconElement? GameIcon { get; set; }
+    [ObservableProperty] public partial string? IconPath { get; private set; }
 
     // ==========================================
     // 🏷️ Namespace Interpretation State
@@ -146,6 +144,18 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     {
         GameProfileId = gameProfileId;
 
+        _runtime.GameProfileIconChanged
+            .Where(change => change.ProfileId == GameProfileId)
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change =>
+            {
+                if (IconPath == change.IconPath)
+                    OnPropertyChanged(nameof(IconPath));
+                else
+                    IconPath = change.IconPath;
+            })
+            .DisposeWith(_disposables);
+
         // Stream pipeline intercepts updates from the central runtime context
         _runtime.GameProfiles
             .Select(profiles => profiles.FirstOrDefault(p => p.Settings.ProfileId == GameProfileId))
@@ -166,6 +176,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
     // ==========================================
     private void ApplyRuntimeState(GameProfile profile)
     {
+        IconPath = GameProfileAssets.GetGameProfileIconPath(profile.ProfileFolderPath);
         CanEnableProfile = Directory.Exists(profile.Settings.ModsFolderPath);
         IsProfileEnabled = profile.Settings.IsProfileEnabled;
         CurrentDisplayName = profile.Settings.DisplayName;
@@ -173,7 +184,6 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         _profile = profile;
         RefreshToggleRetention();
         SyncCardThemeSelections();
-        GameIcon = CreateIconSource(profile);
 
         SyncNamespaces(profile);
     }
@@ -341,18 +351,15 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         }
     }
 
-    private static IconElement? CreateIconSource(GameProfile profile)
-    {
-        string iconPath = Path.Combine(profile.ProfileFolderPath, "Assets", "GameIcon.png");
-        if (!File.Exists(iconPath)) return null;
-
-        return new ImageIcon { Source = new BitmapImage(new Uri(iconPath)) };
-    }
-
     // ==========================================
     // ⚡ Actions
     // ==========================================
     public void ToggleProfileStatus(bool isEnabled) => _runtime.SetProfileEnabled(GameProfileId, isEnabled);
+
+    public Task UpdateIconAsync(string sourceFilePath) =>
+        Task.Run(() => _runtime.SaveGameProfileIcon(GameProfileId, sourceFilePath));
+
+    public void RemoveIcon() => _runtime.DeleteGameProfileIcon(GameProfileId);
 
     public void ChooseModsFolder(string path) => _runtime.SetModsFolder(GameProfileId, path);
 

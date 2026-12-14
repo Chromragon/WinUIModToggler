@@ -81,6 +81,13 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
             .ObserveOnUI(_uiScheduler)
             .Subscribe(ProjectGameProfiles)
             .DisposeWith(_disposables);
+
+        _runtime.GameProfileIconChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change => _allGameProfiles
+                .FirstOrDefault(profile => profile.ProfileId == change.ProfileId)
+                ?.UpdateIcon(change.IconPath))
+            .DisposeWith(_disposables);
     }
 
     // ==========================================

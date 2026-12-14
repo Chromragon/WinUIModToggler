@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using WinUIModToggler.AppRuntime.Services;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -14,13 +15,15 @@ public enum GameIconSize
 
 public sealed class GameIconCacheService
 {
-    private readonly Dictionary<(string Path, GameIconSize Size), BitmapImage> _cache = [];
+    private readonly Dictionary<(string Path, GameIconSize Size), (long Revision, BitmapImage Image)> _cache = [];
 
+    private readonly AppRuntimeContext _runtime;
     private readonly ImageResizeService _imageResizeService;
 
-    public GameIconCacheService(ImageResizeService imageResizeService)
+    public GameIconCacheService(ImageResizeService imageResizeService, AppRuntimeContext runtime)
     {
         _imageResizeService = imageResizeService;
+        _runtime = runtime;
     }
 
     public BitmapImage? Get(
@@ -34,12 +37,13 @@ public sealed class GameIconCacheService
             Path: NormalizeKey(imagePath),
             Size: size);
 
-        if (_cache.TryGetValue(cacheKey, out var image))
-            return image;
+        var revision = _runtime.GetIconRevision(cacheKey.Path);
+        if (_cache.TryGetValue(cacheKey, out var entry) && entry.Revision == revision)
+            return entry.Image;
 
-        image = _imageResizeService.CreateIcon(cacheKey.Path, (int)size);
+        var image = _imageResizeService.CreateIcon(cacheKey.Path, (int)size);
 
-        _cache[cacheKey] = image;
+        _cache[cacheKey] = (revision, image);
 
         return image;
     }

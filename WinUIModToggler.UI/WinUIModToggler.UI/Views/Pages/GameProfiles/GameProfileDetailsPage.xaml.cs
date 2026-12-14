@@ -102,6 +102,40 @@ public sealed partial class GameProfileDetailsPage : Page
     private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
         ExplorerLauncher.OpenFolder(ViewModel.CurrentModsFolderPath);
 
+    private async void SelectProfileIcon_Click(object sender, RoutedEventArgs e)
+    {
+        ProfileIconCard.IsEnabled = false;
+        ProfileIconError.IsOpen = false;
+
+        try
+        {
+            var picker = new FileOpenPicker
+            {
+                ViewMode = PickerViewMode.Thumbnail,
+                SuggestedStartLocation = PickerLocationId.PicturesLibrary
+            };
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+            foreach (var extension in new[] { ".png", ".jpg", ".jpeg", ".webp", ".bmp" })
+                picker.FileTypeFilter.Add(extension);
+
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null && IsLoaded)
+                await ViewModel.UpdateIconAsync(file.Path);
+        }
+        catch (Exception ex)
+        {
+            ProfileIconError.Message = ex.Message;
+            ProfileIconError.IsOpen = true;
+        }
+        finally
+        {
+            ProfileIconCard.IsEnabled = true;
+        }
+    }
+
+    private void RemoveProfileIcon_Click(object sender, RoutedEventArgs e) =>
+        ApplySetting(ProfileIconError, ViewModel.RemoveIcon);
+
     private async void ChooseFolder_Click(object sender, RoutedEventArgs e)
     {
         var picker = new FolderPicker();

@@ -12,13 +12,11 @@
         Padding="14,12,16,12">
         <commonControls:SettingsCard.HeaderContent>
             <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                <Grid Height="40" Width="40">
+                <Border Height="40" Width="40" CornerRadius="4">
                     <Image
-                        x:Name="GameIcon"
-                        Height="40"
-                        Stretch="UniformToFill"
-                        Width="40" />
-                </Grid>
+                        Source="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource ProfileCardIconConverter}}"
+                        Stretch="UniformToFill" />
+                </Border>
                 <TextBlock
                     Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
                     Style="{ThemeResource BodyTextBlockStyle}"

@@ -33,7 +33,7 @@ public sealed class SectionIconCacheService
 
         var key = (Path: NormalizeKey(imagePath), Size: size);
 
-        long revision = _runtime.GetSectionIconRevision(key.Path);
+        long revision = _runtime.GetIconRevision(key.Path);
         if (_cache.TryGetValue(key, out var entry) && entry.Revision == revision)
             return entry.Image;
 
