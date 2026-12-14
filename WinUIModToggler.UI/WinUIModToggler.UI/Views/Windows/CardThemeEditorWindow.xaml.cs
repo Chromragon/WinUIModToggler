@@ -79,6 +79,7 @@ public sealed partial class CardThemeEditorWindow : Window
         ViewModel.StyleChanged += OnStyleChanged;
         RootGrid.Loaded += RootGrid_Loaded;
         AppWindow.Closing += OnAppWindowClosing;
+        Activated += OnEditorActivationChanged;
         Closed += OnWindowClosed;
     }
 
@@ -96,8 +97,28 @@ public sealed partial class CardThemeEditorWindow : Window
         }
     }
 
+    private void OnEditorActivationChanged(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
+    {
+        double opacity = e.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated ? 0.55 : 1;
+        EditorTitleText.Opacity = opacity;
+        EditorSubtitleText.Opacity = opacity;
+    }
+
+    private void EditorTitleBar_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarInsets();
+
+    private void UpdateTitleBarInsets()
+    {
+        if (EditorTitleBar.XamlRoot is not { } root)
+            return;
+
+        var titleBar = AppWindow.TitleBar;
+        TitleBarLeftInset.Width = new GridLength(titleBar.LeftInset / root.RasterizationScale);
+        TitleBarRightInset.Width = new GridLength(titleBar.RightInset / root.RasterizationScale);
+    }
+
     private void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateTitleBarInsets();
         RecreatePreviewCard();
 
         if (ViewModel.RootNodes.Count > 0)
@@ -128,6 +149,7 @@ public sealed partial class CardThemeEditorWindow : Window
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.StyleChanged -= OnStyleChanged;
         RootGrid.Loaded -= RootGrid_Loaded;
+        Activated -= OnEditorActivationChanged;
         AppWindow.Closing -= OnAppWindowClosing;
     }
 

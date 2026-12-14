@@ -25,22 +25,41 @@
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 
-        <Border
-            Grid.Row="0"
-            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-            IsHitTestVisible="False" />
-
-        <TitleBar
+        <Grid
             x:Name="EditorTitleBar"
             Grid.Row="0"
-            Title="{x:Bind ViewModel.TitleBarTitle, Mode=OneWay}"
-            Subtitle="Card Theme Editor"
-            IsBackButtonVisible="False"
-            IsPaneToggleButtonVisible="False">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
-            </TitleBar.IconSource>
-        </TitleBar>
+            Height="32"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            SizeChanged="EditorTitleBar_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TitleBarLeftInset" Width="0" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="TitleBarRightInset" Width="0" />
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="1" Padding="12,0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                <Image
+                    Width="16"
+                    Height="16"
+                    Source="ms-appx:///Assets/AppIcon.png"
+                    AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock
+                    x:Name="EditorTitleText"
+                    Grid.Column="1"
+                    MaxWidth="320"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind ViewModel.TitleBarTitle, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis"
+                    Style="{ThemeResource CaptionTextBlockStyle}" />
+                <TextBlock
+                    x:Name="EditorSubtitleText"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Text="Card Theme Editor"
+                    TextTrimming="CharacterEllipsis"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}" />
+            </Grid>
+        </Grid>
 
         <Grid x:Name="EditorSurface" Grid.Row="1">
             <Grid.RowDefinitions>
