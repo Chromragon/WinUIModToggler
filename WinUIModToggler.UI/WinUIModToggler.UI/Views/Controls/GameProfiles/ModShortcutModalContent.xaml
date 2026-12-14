@@ -88,26 +88,35 @@
                             x:Name="ModifierGroups"
                             Spacing="16"
                             Visibility="{x:Bind ViewModel.Binding.IsCustom, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                        <InfoBar
-                            behaviors:ValidationPresentation.Form="{x:Bind ViewModel.Form}"
-                            behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}"
-                            IsClosable="False" />
-                        <InfoBar x:Name="SaveError" IsClosable="False" Severity="Error" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Padding="24" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button
-                x:Name="SaveButton"
-                HorizontalAlignment="Stretch"
-                Content="Save"
-                Click="Save_Click"
-                Style="{ThemeResource AccentButtonStyle}"
-                IsEnabled="{x:Bind ViewModel.Form.CanSubmit, Mode=OneWay}" />
-            <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="Cancel" Click="Cancel_Click" />
-        </Grid>
+        <StackPanel Grid.Row="1" Padding="24">
+            <InfoBar
+                x:Name="FormValidation"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Visibility="{x:Bind FormValidation.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                behaviors:ValidationPresentation.Form="{x:Bind ViewModel.Form}"
+                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}" />
+            <InfoBar
+                x:Name="SaveError"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Severity="Error"
+                Visibility="{x:Bind SaveError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button
+                    x:Name="SaveButton"
+                    HorizontalAlignment="Stretch"
+                    Content="Save"
+                    Click="Save_Click"
+                    Style="{ThemeResource AccentButtonStyle}"
+                    IsEnabled="{x:Bind ViewModel.Form.CanSubmit, Mode=OneWay}" />
+                <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="Cancel" Click="Cancel_Click" />
+            </Grid>
+        </StackPanel>
     </Grid>
 </UserControl>

@@ -53,39 +53,38 @@
                     KeyDown="Input_KeyDown"
                     PlaceholderText="https://"
                     Text="{x:Bind Form.Fields.Url.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <InfoBar
-                    IsClosable="False"
-                    behaviors:ValidationPresentation.Form="{x:Bind Form}"
-                    behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}" />
-                <InfoBar
-                    x:Name="SaveError"
-                    IsClosable="False"
-                    Severity="Error" />
             </StackPanel>
         </Border>
 
-        <Grid
-            Grid.Row="1"
-            Padding="24"
-            ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <StackPanel Grid.Row="1" Padding="24">
+            <InfoBar
+                x:Name="FormValidation"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Visibility="{x:Bind FormValidation.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                behaviors:ValidationPresentation.Form="{x:Bind Form}"
+                behaviors:ValidationPresentation.Policy="{StaticResource SettingsFlyoutInfoBarPolicy}" />
+            <InfoBar
+                x:Name="SaveError"
+                Margin="0,0,0,12"
+                IsClosable="False"
+                Severity="Error"
+                Visibility="{x:Bind SaveError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button
+                    Grid.Column="0"
+                    HorizontalAlignment="Stretch"
+                    Click="CreateButton_Click"
+                    Content="Create"
+                    IsEnabled="{x:Bind Form.CanSubmit, Mode=OneWay}"
+                    Style="{StaticResource InitiallyDisabledAccentButtonStyle}" />
 
-            <Button
-                Grid.Column="0"
-                HorizontalAlignment="Stretch"
-                Click="CreateButton_Click"
-                Content="Create"
-                IsEnabled="{x:Bind Form.CanSubmit, Mode=OneWay}"
-                Style="{StaticResource InitiallyDisabledAccentButtonStyle}" />
-
-            <Button
-                Grid.Column="1"
-                HorizontalAlignment="Stretch"
-                Click="CancelButton_Click"
-                Content="Cancel" />
-        </Grid>
+                <Button
+                    Grid.Column="1"
+                    HorizontalAlignment="Stretch"
+                    Click="CancelButton_Click"
+                    Content="Cancel" />
+            </Grid>
+        </StackPanel>
     </Grid>
 </UserControl>
