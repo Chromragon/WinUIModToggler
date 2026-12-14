@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -23,7 +24,26 @@ public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposa
     private string _profileId = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModFolderLabel))]
     public partial ModListItemViewModel? Mod { get; private set; }
+
+    public string ModFolderLabel
+    {
+        get
+        {
+            const int maxLength = 38;
+            const int prefixLength = 14;
+            const int suffixLength = maxLength - prefixLength - 1;
+            string name = Mod?.FolderName ?? string.Empty;
+            if (name.Length <= maxLength)
+                return name;
+
+            int[] characters = StringInfo.ParseCombiningCharacters(name);
+            return characters.Length <= maxLength
+                ? name
+                : name[..characters[prefixLength]] + "…" + name[characters[^suffixLength]..];
+        }
+    }
 
     [ObservableProperty]
     public partial bool ShowKeybinds { get; private set; }

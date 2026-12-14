@@ -79,7 +79,7 @@
 
                     <commonControls:SettingsCard
                         Header="App mode"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE793;}">
                         <ComboBox
                             x:Name="AppModeSelector"
                             MinWidth="180"
@@ -92,7 +92,7 @@
 
                     <commonControls:SettingsCard
                         Header="Backdrop"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE8A7;}">
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xEF1F;}">
                         <ComboBox
                             x:Name="BackdropSelector"
                             MinWidth="180"
@@ -106,13 +106,13 @@
                     </commonControls:SettingsCard>
 
                     <commonControls:SettingsCard
-                        Header="Background color"
-                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE771;}">
+                        Header="Background tint"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
                         <ComboBox
                             x:Name="BackgroundColorSelector"
                             MinWidth="180"
                             MaxDropDownHeight="320"
-                            AutomationProperties.Name="Background color" />
+                            AutomationProperties.Name="Background tint" />
                     </commonControls:SettingsCard>
                     <InfoBar
                         x:Name="WindowAppearanceSettingError"

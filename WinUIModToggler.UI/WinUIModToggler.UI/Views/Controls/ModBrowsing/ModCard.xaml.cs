@@ -1574,7 +1574,7 @@ public sealed partial class ModCard : UserControl
             var openFolderItem = new MenuFlyoutItem
             {
                 Text = "Open folder",
-                Icon = new FontIcon { Glyph = "\uE8B7" }
+                Icon = new FontIcon { Glyph = "\uE838" }
             };
             openFolderItem.Click += async (_, _) => await OpenModFolderAsync(vm.FolderPath);
             menu.Items.Add(openFolderItem);

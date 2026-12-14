@@ -302,7 +302,8 @@
                                 MaxWidth="300"
                                 VerticalAlignment="Center"
                                 TextTrimming="CharacterEllipsis"
-                                Text="{x:Bind ViewModel.Mod.FolderName, Mode=OneWay}" />
+                                Text="{x:Bind ViewModel.ModFolderLabel, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.Mod.FolderName, Mode=OneWay}" />
                             <Button Content="Open folder" Click="OpenFolder_Click" />
                         </StackPanel>
                     </commonControls:SettingsCard>
