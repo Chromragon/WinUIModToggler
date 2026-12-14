@@ -61,15 +61,16 @@ public static class GameProfileAssets
             namespaceFolderPath,
             "Assets");
 
-        Directory.CreateDirectory(assetsFolder);
-
-        DeleteSectionIcon(namespaceFolderPath, sectionKey);
-
         var extension = Path.GetExtension(sourceFilePath).ToLowerInvariant();
         var destinationPath = Path.Combine(
             assetsFolder,
             sectionKey.ToLowerInvariant() + extension);
 
+        if (string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        Directory.CreateDirectory(assetsFolder);
+        DeleteSectionIcon(namespaceFolderPath, sectionKey);
         File.Copy(sourceFilePath, destinationPath, overwrite: true);
     }
 

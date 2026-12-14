@@ -117,6 +117,21 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
         NamespaceRoutingKeyword = routingKeyword;
         SectionKey = sectionKey;
 
+        _runtime.SectionIconChanged
+            .Where(change =>
+                string.Equals(GameProfileId, change.ProfileId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(NamespaceRoutingKeyword, change.NamespaceKeyword, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(SectionKey, change.SectionKey, StringComparison.OrdinalIgnoreCase))
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(change =>
+            {
+                if (IconPath == change.IconPath)
+                    OnPropertyChanged(nameof(IconPath));
+                else
+                    IconPath = change.IconPath;
+            })
+            .DisposeWith(_disposables);
+
         _runtime.GameProfiles
             .ObserveOnUI(_uiScheduler)
             .Subscribe(profiles =>
@@ -327,13 +342,11 @@ public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDis
     public async void UpdateSectionIconAsync(string sourceFilePath)
     {
         await Task.Run(() => _runtime.SaveSectionIcon(GameProfileId, NamespaceRoutingKeyword, SectionKey, sourceFilePath));
-        IconPath = _runtime.GetSectionIconPath(GameProfileId, NamespaceRoutingKeyword, SectionKey);
     }
 
     public void RemoveSectionIcon()
     {
         _runtime.DeleteSectionIcon(GameProfileId, NamespaceRoutingKeyword, SectionKey);
-        IconPath = null;
     }
 
     public void AddTarget(string targetName)
