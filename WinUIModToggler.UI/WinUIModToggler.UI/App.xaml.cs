@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
 using System;
+
 using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
@@ -15,6 +17,8 @@ namespace WinUIModToggler.UI
 {
     public partial class App : Application
     {
+
+        internal static string? WorkspaceFeedback { get; set; }
         public static MainWindow MainWindow { get; private set; }
         public static IServiceProvider Services { get; private set; }
 
@@ -29,11 +33,19 @@ namespace WinUIModToggler.UI
 
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
+            WorkspaceFeedback = await Task.Run(WorkspaceLocation.Initialize);
             MainWindow = new MainWindow();
-
             await InitializeApplicationAsync();
-
             MainWindow.Activate();
+
+            if (WorkspaceFeedback is not null)
+                Services.GetRequiredService<AppNavigationService>().NavigateTo(AppRoute.AppSettings);
+        }
+
+        internal static void ReloadForWorkspace()
+        {
+            var failure = AppInstance.Restart(string.Empty);
+            throw new InvalidOperationException($"Couldn't reload the app automatically ({failure}). Close it and open it again to use the new workspace.");
         }
 
         private async Task InitializeApplicationAsync()

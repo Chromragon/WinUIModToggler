@@ -5,10 +5,14 @@ using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Threading.Tasks;
+using Windows.Storage.Pickers;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Utilities;
+using WinRT.Interop;
 using WinUIModToggler.UI.Views.Controls.Settings;
 
 namespace WinUIModToggler.UI.Views.Pages.Settings;
@@ -25,6 +29,7 @@ public sealed partial class AppSettingsPage : Page
     public AppSettingsPage()
     {
         InitializeComponent();
+
         SelectOption(AppModeSelector, _runtime.AppMode.ToString());
         SelectOption(BackdropSelector, _runtime.AppBackdrop.ToString());
         AppModeSelector.SelectionChanged += (_, _) => QueueAppModeChange();
@@ -36,14 +41,125 @@ public sealed partial class AppSettingsPage : Page
         BackgroundColorSelector.SelectionChanged += BackgroundColor_SelectionChanged;
         CachePreviewsToggle.IsOn = _diskCache.IsEnabled;
         CachePreviewsToggle.Toggled += CachePreviewsToggle_Toggled;
-        Loaded += (_, _) => _themeSubscription ??= _runtime.CardThemes
-            .ObserveOnWinUI()
-            .Subscribe(_ => SyncCardThemeSelectors());
+        Loaded += async (_, _) =>
+        {
+            _themeSubscription ??= _runtime.CardThemes.ObserveOnWinUI().Subscribe(_ => SyncCardThemeSelectors());
+            if (App.WorkspaceFeedback is { } notice)
+            {
+                App.WorkspaceFeedback = null;
+                await ShowWorkspaceProblemAsync("Couldn't open the saved workspace", notice);
+            }
+        };
         Unloaded += (_, _) =>
         {
             _themeSubscription?.Dispose();
             _themeSubscription = null;
         };
+    }
+
+    private async void OpenWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ExplorerLauncher.OpenFolder(WorkspaceLocation.CurrentPath);
+        }
+        catch (Exception ex)
+        {
+            await ShowWorkspaceProblemAsync("Couldn't open the workspace folder", ex.Message);
+        }
+    }
+
+    private async void MoveWorkspace_Click(object sender, RoutedEventArgs e) => await PickWorkspaceAsync(move: true);
+
+    private async void ChooseWorkspace_Click(object sender, RoutedEventArgs e) => await PickWorkspaceAsync(move: false);
+
+    private async Task PickWorkspaceAsync(bool move)
+    {
+
+        WorkspaceMenu.IsEnabled = false;
+        try
+        {
+            var picker = new FolderPicker
+            {
+                CommitButtonText = move ? "Move workspace into this folder" : "Use this workspace"
+            };
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainWindow));
+            picker.FileTypeFilter.Add("*");
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null || !IsLoaded)
+                return;
+
+            if (string.Equals(folder.Path, WorkspaceLocation.CurrentPath, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string destination = await Task.Run(() => WorkspaceLocation.ResolveDestination(folder.Path, move));
+            if (!IsLoaded || string.Equals(destination, WorkspaceLocation.CurrentPath, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var editors = App.Services.GetRequiredService<CardThemeEditorService>();
+            if (editors.HasUnsavedChanges)
+            {
+                await ShowWorkspaceProblemAsync("Unsaved card theme edits", "Save or discard your card theme edits before changing workspaces.");
+                return;
+            }
+
+            await ChangeWorkspaceAsync(destination, move, editors);
+        }
+        catch (Exception ex)
+        {
+            await ShowWorkspaceProblemAsync(move ? "Couldn't move the workspace" : "Couldn't use the selected workspace", ex.Message);
+        }
+        finally
+        {
+            WorkspaceMenu.IsEnabled = true;
+        }
+    }
+
+    private async Task ChangeWorkspaceAsync(string destination, bool move, CardThemeEditorService editors)
+    {
+        var dialog = new WorkspaceReloadModal(destination, move);
+        var window = App.MainWindow.AppWindow;
+        window.Closing += PreventCloseDuringWorkspaceChange;
+        Task dismissed = _modal.ShowAsync(dialog, closeOnBackdropClick: false, closeOnEscape: false);
+
+        string? warning;
+        try
+        {
+            editors.CloseOpenEditors();
+            warning = await _runtime.PrepareWorkspaceChangeAsync(destination, move);
+        }
+        catch
+        {
+            await _modal.CloseAsync();
+            throw;
+        }
+        finally
+        {
+            window.Closing -= PreventCloseDuringWorkspaceChange;
+        }
+
+        dialog.Complete(warning);
+        await dismissed;
+    }
+
+    private static void PreventCloseDuringWorkspaceChange(
+        Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args) => args.Cancel = true;
+
+    private async Task ShowWorkspaceProblemAsync(string title, string message)
+    {
+        if (!IsLoaded || XamlRoot is not { } root)
+            return;
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            RequestedTheme = ActualTheme,
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+            CloseButtonText = "OK",
+            DefaultButton = ContentDialogButton.Close
+        };
+        await dialog.ShowAsync();
     }
 
     private static void SelectOption(ComboBox selector, string tag)

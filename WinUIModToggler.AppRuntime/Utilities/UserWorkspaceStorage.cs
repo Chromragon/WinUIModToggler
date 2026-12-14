@@ -11,6 +11,7 @@ namespace WinUIModToggler.AppRuntime.Utilities;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(AppPreferences))]
+[JsonSerializable(typeof(WorkspaceLocationSettings))]
 [JsonSerializable(typeof(GameProfileSettings))]
 [JsonSerializable(typeof(List<NamespaceDefinition>))]
 [JsonSerializable(typeof(List<DimensionDefinition>))]
@@ -43,21 +44,27 @@ internal static class UserWorkspaceStorage
     public static string GamesFolderPath => 
         Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Game Profiles");
 
-    private static string AppPreferencesPath => Path.Combine(AppEnvironmentService.ModTogglerDataPath, "AppSettings.json");
+    private static string AppPreferencesPath(string? workspacePath = null) =>
+        Path.Combine(workspacePath ?? AppEnvironmentService.ModTogglerDataPath, "AppSettings.json");
 
-    public static AppPreferences LoadAppPreferences() =>
-        File.Exists(AppPreferencesPath) ? LoadJson<AppPreferences>(AppPreferencesPath) : new AppPreferences();
+    public static AppPreferences LoadAppPreferences(string? workspacePath = null)
+    {
+        string path = AppPreferencesPath(workspacePath);
+        return File.Exists(path) ? LoadJson<AppPreferences>(path) : new AppPreferences();
+    }
 
     public static void SaveAppPreferences(AppPreferences preferences) =>
-        SaveJsonAtomically(AppPreferencesPath, preferences);
+        SaveJsonAtomically(AppPreferencesPath(), preferences);
 
-    public static List<GameProfile> LoadGameProfiles()
+    public static List<GameProfile> LoadGameProfiles(string? workspacePath = null)
     {
-        EnsureGamesFolderExists();
+        string gamesPath = workspacePath is null ? GamesFolderPath : Path.Combine(workspacePath, "Game Profiles");
+        if (!Directory.Exists(gamesPath))
+            throw new WorkspaceDataException("Games folder was not found.", gamesPath);
 
         List<GameProfile> profiles = [];
 
-        foreach (string gameFolderPath in Directory.GetDirectories(GamesFolderPath))
+        foreach (string gameFolderPath in Directory.GetDirectories(gamesPath))
         {
             profiles.Add(
                 LoadGameConfigWorkspace(gameFolderPath));
@@ -208,7 +215,7 @@ internal static class UserWorkspaceStorage
         File.WriteAllText(path, json);
     }
 
-    private static void SaveJsonAtomically<T>(string path, T data)
+    internal static void SaveJsonAtomically<T>(string path, T data)
     {
         string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
         try
@@ -222,15 +229,15 @@ internal static class UserWorkspaceStorage
         }
     }
 
-    public static string GetProfilePresetsDirectory(string profileId) =>
-        Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Presets", profileId);
+    public static string GetProfilePresetsDirectory(string profileId, string? workspacePath = null) =>
+        Path.Combine(workspacePath ?? AppEnvironmentService.ModTogglerDataPath, "Presets", profileId);
 
-    public static List<ModPreset> LoadPresets(string profileId)
+    public static List<ModPreset> LoadPresets(string profileId, string? workspacePath = null)
     {
         if (string.IsNullOrWhiteSpace(profileId))
             return [];
 
-        string path = Path.Combine(GetProfilePresetsDirectory(profileId), "Presets.json");
+        string path = Path.Combine(GetProfilePresetsDirectory(profileId, workspacePath), "Presets.json");
         if (!File.Exists(path))
             return [];
 
@@ -247,12 +254,12 @@ internal static class UserWorkspaceStorage
         SaveJsonAtomically(Path.Combine(dir, "Presets.json"), presets);
     }
 
-    public static GameProfileMixState LoadMixState(string profileId)
+    public static GameProfileMixState LoadMixState(string profileId, string? workspacePath = null)
     {
         if (string.IsNullOrWhiteSpace(profileId))
             return new GameProfileMixState();
 
-        string path = Path.Combine(GetProfilePresetsDirectory(profileId), "MixState.json");
+        string path = Path.Combine(GetProfilePresetsDirectory(profileId, workspacePath), "MixState.json");
         if (!File.Exists(path))
             return new GameProfileMixState();
 
@@ -269,15 +276,6 @@ internal static class UserWorkspaceStorage
         SaveJsonAtomically(Path.Combine(dir, "MixState.json"), mixState);
     }
 
-    private static void EnsureGamesFolderExists()
-    {
-        if (!Directory.Exists(GamesFolderPath))
-        {
-            throw new WorkspaceDataException(
-                "Games folder was not found.",
-                GamesFolderPath);
-        }
-    }
 
     private static string CreateJsonErrorDetail(
         JsonException exception)

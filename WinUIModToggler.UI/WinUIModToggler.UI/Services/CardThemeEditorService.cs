@@ -58,6 +58,14 @@ public sealed class CardThemeEditorService
         window.Activate();
     }
 
+    internal bool HasUnsavedChanges => _openWindows.Values.Any(window => window.ViewModel.HasUnsavedChanges);
+
+    internal void CloseOpenEditors()
+    {
+        foreach (var window in _openWindows.Values.ToArray())
+            window.ForceClose();
+    }
+
     internal void ApplyAppMode(ElementTheme theme)
     {
         foreach (var window in _openWindows.Values)

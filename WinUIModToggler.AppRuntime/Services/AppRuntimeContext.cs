@@ -16,6 +16,7 @@ public sealed partial class AppRuntimeContext
 
     private IDisposable? _watcherSubscription;
     private readonly SemaphoreSlim _modOperationLock = new(1, 1);
+    private bool _workspaceReloadRequired;
 
     // ===========================================================================
     // 🧪 REACTIVE STATE (BehaviorSubjects cache latest state for sync checks)
@@ -863,6 +864,9 @@ public sealed partial class AppRuntimeContext
         _modOperationLock.Wait();
         try
         {
+            if (_workspaceReloadRequired)
+                return _parsedMods.Value.ToArray();
+
             if (gameProfile is null)
             {
                 _mixState = new GameProfileMixState();
@@ -888,6 +892,26 @@ public sealed partial class AppRuntimeContext
             _unresolvedMods.OnNext(result.UnresolvedMods);
             _mixSnapshot.OnNext(eval.Snapshot);
             return result.ParsedMods;
+        }
+        finally
+        {
+            _modOperationLock.Release();
+        }
+    }
+
+    public async Task<string?> PrepareWorkspaceChangeAsync(string destination, bool move)
+    {
+        await _modOperationLock.WaitAsync();
+        try
+        {
+            if (_workspaceReloadRequired)
+                throw new InvalidOperationException("Reload the app before changing workspaces again.");
+
+            string? warning = await Task.Run(() => WorkspaceLocation.PrepareChange(destination, move));
+            _workspaceReloadRequired = true;
+            _watcherSubscription?.Dispose();
+            _watcherSubscription = null;
+            return warning;
         }
         finally
         {

@@ -42,38 +42,33 @@
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="General" />
 
                     <commonControls:SettingsCard
-                        Description="ModTogglerData stores your game configurations, loadouts, and card themes"
+                        Description="Stores your game profiles, presets, card themes, and app preferences"
                         Header="User Workspace"
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xEC25;}">
-                        <DropDownButton Content="Manage">
+                        <DropDownButton x:Name="WorkspaceMenu" Content="Manage">
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
-                                    <MenuFlyoutItem Text="Open Folder">
+                                    <MenuFlyoutItem Text="Open Folder" Click="OpenWorkspace_Click">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE838;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="Move Workspace...">
+                                    <MenuFlyoutItem Text="Move Workspace to Folder…" Click="MoveWorkspace_Click">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE8DE;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Switch Workspace...">
+                                    <MenuFlyoutItem Text="Choose Existing Workspace…" Click="ChooseWorkspace_Click">
                                         <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xE8AB;" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="Reset Workspace...">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xE75C;" />
+                                            <FontIcon Glyph="&#xE8DA;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
                     </commonControls:SettingsCard>
+
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
