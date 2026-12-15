@@ -1,0 +1,14 @@
+<Page
+    x:Class="WinUIModToggler.UI.Views.Pages.Settings.AppSettingsCoordinatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common">
+    <Grid RowDefinitions="Auto,*">
+        <commonControls:SettingsBreadcrumbHeader
+            x:Name="BreadcrumbHeader"
+            MaxWidth="1064"
+            Margin="24,24,24,0"
+            AutomationProperties.HeadingLevel="Level1" />
+        <Frame Grid.Row="1" x:Name="ContentFrame" />
+    </Grid>
+</Page>

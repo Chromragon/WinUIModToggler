@@ -187,7 +187,9 @@ public sealed class AppNavigationService
         SetInitialPresentation(AppRoute.Selection, "Selection");
         SetInitialPresentation(AppRoute.Presets, "Presets");
         SetInitialPresentation(AppRoute.SettingsCoordinator, "Settings");
+        SetInitialPresentation(AppRoute.AppSettingsCoordinator, "App Settings");
         SetInitialPresentation(AppRoute.AppSettings, "App Settings");
+        SetInitialPresentation(AppRoute.ColorPresets, "Color presets");
         SetInitialPresentation(AppRoute.CardThemes, "Card Themes");
         SetInitialPresentation(AppRoute.GameProfilesCoordinator, "Game Profiles");
         SetInitialPresentation(AppRoute.GameProfiles, "Game Profiles");
@@ -230,7 +232,9 @@ public sealed class AppNavigationService
 
         // Settings coordinator
         SettingsCoordinator,
+        AppSettingsCoordinator,
         AppSettings,
+        ColorPresets,
         CardThemes,
 
         // Game Profiles coordinator
@@ -297,8 +301,11 @@ public sealed class NavigationGraph
             typeof(SettingsCoordinatorPage))
             .WithChildren(
                 new NavigationNode(
-                    AppRoute.AppSettings,
-                    typeof(AppSettingsPage)),
+                    AppRoute.AppSettingsCoordinator,
+                    typeof(AppSettingsCoordinatorPage))
+                    .WithChildren(
+                        new NavigationNode(AppRoute.AppSettings, typeof(AppSettingsPage))
+                            .WithChildren(new NavigationNode(AppRoute.ColorPresets, typeof(ColorPresetsPage)))),
                 new NavigationNode(
                     AppRoute.CardThemes,
                     typeof(CardThemesPage)),

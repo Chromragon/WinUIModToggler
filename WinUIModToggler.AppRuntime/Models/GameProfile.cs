@@ -33,7 +33,15 @@ public sealed class GameProfileSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DarkCardThemeId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LightColorPresetId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DarkColorPresetId { get; set; }
+
     public string PrimaryNamespaceRoutingKeyword { get; set; } = string.Empty;
+
+    public string? GetColorPresetOverride(bool isLight) => isLight ? LightColorPresetId : DarkColorPresetId;
 
     public string GetCardThemeOverride(bool isLight)
     {

@@ -46,7 +46,7 @@
 
 <h2>2. Ownership &amp; File Formats</h2>
 
-<p><code>AppSettings.json</code> stores workspace-specific app preferences for <code>appMode</code>, <code>appBackdrop</code>, <code>backgroundColorPreset</code>, <code>lightCardThemeId</code>, <code>darkCardThemeId</code>, and <code>cachePreviewsOnDisk</code>. Workspaces with no saved appearance preferences start with system mode, Mica, and no tint. The two bundled themes and their assets are shipped under <code>Assets/CardThemes/</code> beside the app binaries. Editable copies live under the workspace's <code>Card Themes/</code> directory.</p>
+<p><code>AppSettings.json</code> stores workspace-specific app preferences for <code>appMode</code>, <code>appBackdrop</code>, <code>lightCardThemeId</code>, <code>darkCardThemeId</code>, and <code>cachePreviewsOnDisk</code>. It also stores editable <code>colorPresets</code> and their app-wide selections in <code>lightColorPresetId</code> and <code>darkColorPresetId</code>. Workspaces with no saved appearance preferences start with system mode, Mica, and the built-in Default color preset, which has no tint. The two bundled card themes and their assets are shipped under <code>Assets/CardThemes/</code> beside the app binaries. Editable copies live under the workspace's <code>Card Themes/</code> directory.</p>
 
 <h3><code>Presets/&lt;profileId&gt;/</code></h3>
 
@@ -74,6 +74,11 @@
       <td><code>displayName</code></td>
       <td><code>""</code></td>
       <td>Title shown in Profile Settings and global <code>GameProfileSelector</code></td>
+    </tr>
+    <tr>
+      <td><code>lightColorPresetId</code>, <code>darkColorPresetId</code></td>
+      <td>App setting for each mode</td>
+      <td>Optional references to the workspace color preset catalog. Missing references follow the app setting. The ID <code>default</code> explicitly selects the built-in palette.</td>
     </tr>
     <tr>
       <td><code>disabledFolderPrefix</code></td>

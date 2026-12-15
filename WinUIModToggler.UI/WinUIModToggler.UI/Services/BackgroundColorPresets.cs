@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml.Media;
 using System.Collections.Generic;
+using System.Linq;
 using Windows.UI;
+using WinUIModToggler.AppRuntime.Models;
 
 namespace WinUIModToggler.UI.Services;
 
@@ -8,41 +10,17 @@ internal static class BackgroundColorPresets
 {
     internal const string DefaultName = "Default";
 
-    // Preset colors and opacity from Files v4.3's AppThemeResourcesFactory.
-    private static readonly Dictionary<string, uint> Colors = new()
-    {
-        [DefaultName] = 0,
-        ["Yellow Gold"] = 0xFFB900,
-        ["Orange Bright"] = 0xF7630C,
-        ["Brick Red"] = 0xD13438,
-        ["Mod Red"] = 0xFF4343,
-        ["Red"] = 0xEA005E,
-        ["Rose Bright"] = 0xEA005E,
-        ["Blue"] = 0x0078D7,
-        ["Iris Pastel"] = 0x8764B8,
-        ["Violet Red Light"] = 0xB146C2,
-        ["Cool Blue Bright"] = 0x0099BC,
-        ["Seafoam"] = 0x00B7C3,
-        ["Mint Light"] = 0x00B294,
-        ["Gray"] = 0x7A7574,
-        ["Green"] = 0x107C10,
-        ["Overcast"] = 0x767676,
-        ["Storm"] = 0x4C4A48,
-        ["Blue Gray"] = 0x69797E,
-        ["Gray Dark"] = 0x4A5459,
-        ["Camouflage"] = 0x7E735F
-    };
+    private static readonly Dictionary<string, AppColorPreset> Presets =
+        StarterColorPresets.All.ToDictionary(preset => preset.Name);
 
-    internal static IEnumerable<string> Names => Colors.Keys;
-
-    internal static string ResolveName(string? name) =>
-        name is not null && Colors.ContainsKey(name) ? name : DefaultName;
+    internal static IEnumerable<string> Names => [DefaultName, .. Presets.Keys];
 
     internal static SolidColorBrush? CreateBrush(string? name, byte alpha = 0x32)
     {
-        if (name is null || name == DefaultName || !Colors.TryGetValue(name, out uint rgb))
+        if (name is null || !Presets.TryGetValue(name, out var preset) ||
+            AppColorPalette.Parse(preset.Tint) is not { } color)
             return null;
 
-        return new SolidColorBrush(Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        return new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
     }
 }

@@ -291,8 +291,9 @@ public sealed partial class CardThemeEditorWindow : Window
     }
 
     private void ApplyPreviewTint() =>
-        PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(
-            _previewTintOverride ?? _runtime.BackgroundColorPreset);
+        PreviewBackgroundTint.Background = _previewTintOverride is { } preset
+            ? BackgroundColorPresets.CreateBrush(preset)
+            : AppColorPalette.CreateTint(_runtime.GetEffectiveColorPreset(RootGrid.ActualTheme == ElementTheme.Light));
 
     private async void ShowTintPalette_Click(object sender, RoutedEventArgs e)
     {
@@ -300,7 +301,7 @@ public sealed partial class CardThemeEditorWindow : Window
             return;
 
         var palette = new PreviewTintPalette(
-            _previewTintOverride ?? _runtime.BackgroundColorPreset,
+            _previewTintOverride,
             preset => PreviewBackgroundTint.Background = BackgroundColorPresets.CreateBrush(preset),
             _modalService.Close);
         _isTintPickerOpen = true;

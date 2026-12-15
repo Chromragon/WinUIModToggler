@@ -4,10 +4,12 @@
 
 <h2>1. Navigation Hierarchy (<code>SettingsCoordinatorPage</code> &amp; <code>GameProfilesCoordinatorPage</code>)</h2>
 
-<p><code>SettingsCoordinatorPage</code> switches via a left <code>NavigationView</code> between <strong>App Settings</strong> (<code>AppSettingsPage</code>), <strong>Game Profiles</strong> (<code>GameProfilesCoordinatorPage</code>, which tracks route state with a clickable <code>BreadcrumbHeader</code> and <code>_parameterCache</code>), and <strong>Card Themes</strong> (<code>CardThemesPage</code>):</p>
+<p><code>SettingsCoordinatorPage</code> switches via a left <code>NavigationView</code> between <strong>App Settings</strong>, <strong>Game Profiles</strong>, and <strong>Card Themes</strong>. The App Settings and Game Profiles coordinators provide clickable breadcrumbs for drill-down pages. The Game Profiles coordinator also tracks route parameters with <code>_parameterCache</code>.</p>
 
 <pre><code class="language-txt">SettingsCoordinatorPage
-  ├── AppSettingsPage
+  ├── AppSettingsCoordinatorPage
+  │     ├── AppSettingsPage
+  │     └── ColorPresetsPage
   ├── GameProfilesCoordinatorPage
   │     └── GameProfilesPage
   │           └── GameProfileDetailsPage
@@ -40,12 +42,20 @@
 <ul>
   <li><strong>App mode</strong> follows Windows by default and also offers <strong>Light</strong> and <strong>Dark</strong>. The effective mode selects the matching card theme and sets the text and control colors in the main window and card theme editor.</li>
   <li><strong>Backdrop</strong> offers <strong>None</strong>, <strong>Acrylic</strong>, <strong>Thin acrylic</strong>, <strong>Mica</strong>, and <strong>Mica Alt</strong>. The main window defaults to Mica. One <code>WindowMaterialBackdrop</code> stays attached while its material controller changes. None and unavailable materials use a solid theme surface.</li>
-  <li><strong>Background tint</strong> applies a translucent preset over the main window background, including the solid surface used by None. <strong>Default</strong> clears the tint. The presets use the names and colors from <a href="https://github.com/files-community/Files/blob/v4.3/src/Files.App/Data/Factories/AppThemeResourcesFactory.cs">Files v4.3</a>.</li>
+  <li><strong>Color presets</strong> set the background tint, accent, and Selection layer colors. Light mode and Dark mode have independent choices.</li>
 </ul>
 
-<p>The appearance cards use the Light, BackgroundToggle, and Color icons for App mode, Backdrop, and Background tint, respectively. All three preferences apply live and are saved across launches. App mode changes wait for the combo box popup to close before updating the window theme. The native minimize, maximize, and close buttons get explicit colors from the root's effective theme after a theme change or focus regain. This covers Windows changing between Light and Dark while <strong>Use system setting</strong> is selected, when native caption colors could otherwise retain their launch values.</p>
+<p>Appearance preferences apply live and are saved across launches. App mode changes wait for the combo box popup to close before updating the window theme. The native minimize, maximize, and close buttons get explicit colors from the root's effective theme after a theme change or focus regain. This covers Windows changing between Light and Dark while <strong>Use system setting</strong> is selected, when native caption colors could otherwise retain their launch values.</p>
 
 <p>The navigation and preset action icons inherit their controls' foregrounds. The Selection, Browse, and Presets tabs, the Fill and Override actions in Selection, and the mod card's Presets submenu use thinner custom paths in Light mode. The Light Browse icon uses larger tiles with smaller gaps. The mod card's Presets submenu creates a fresh icon from its own template when the menu opens. Game Profiles breadcrumbs use live theme brushes for the text and chevrons. Settings expander headers use the same base fill as regular settings cards and resolve their interaction brushes in the expander's theme scope.</p>
+
+<h3 id="color-presets">Appearance · Color presets</h3>
+
+<p>Choose a preset for each mode under <strong>App Settings → Appearance → Color presets</strong>. Game Profile Details offers the same two pickers and adds <strong>Use app setting</strong> for each mode. When the active profile or effective mode changes, the app uses that profile's override if available, then the app choice for that mode, then <strong>Default</strong>. An explicit profile choice of <strong>Default</strong> uses the built-in palette. Preset definitions and app choices are stored in workspace <code>AppSettings.json</code>, and profile overrides are stored in the profile's <code>GameProfile.json</code>.</p>
+
+<p><strong>Manage presets</strong> opens the Color presets page from App Settings. Use <strong>Add Preset</strong> for a new palette, or the options menu to rename, duplicate, or delete an editable preset. The built-in <strong>Default</strong> appears in the pickers. It uses a transparent tint, the system accent, and mode-specific Fill and Override layer colors. New presets start with those defaults. The workspace is seeded once with editable palettes based on the tint hues from <a href="https://github.com/files-community/Files/blob/v4.3/src/Files.App/Data/Factories/AppThemeResourcesFactory.cs">Files v4.3</a> and matching app accent and layer colors.</p>
+
+<p>The Toolkit swatches open compact color pickers. Background tint and both layer colors support opacity. Set the tint opacity to zero to clear it. The accent is opaque and can follow Windows with <strong>Use system accent</strong>. Swatch edits save when the picker closes. Deleting a preset resets app modes using it to <strong>Default</strong> and makes profile modes using it follow the app setting. The previous single background-tint preference gives way to these per-mode choices.</p>
 
 <h3 id="card-theme-settings">Appearance · Card themes</h3>
 

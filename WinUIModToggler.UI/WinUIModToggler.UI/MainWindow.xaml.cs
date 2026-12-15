@@ -2,15 +2,18 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
+using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Pages.Main;
 using WinRT.Interop;
+using Windows.UI.ViewManagement;
 
 namespace WinUIModToggler.UI;
 
@@ -22,6 +25,8 @@ public sealed partial class MainWindow : Window
     private bool _isClosed;
     private XamlRoot? _titleBarXamlRoot;
     private LaunchWindowSize _restoredSize = LaunchWindowSize.Default;
+    private readonly IDisposable _colorPresetSubscription;
+    public AppColorPalette Palette { get; } = new();
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint windowHandle);
@@ -35,6 +40,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Palette.AttachAccentResources(WindowRoot.Resources);
 
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
@@ -50,7 +56,18 @@ public sealed partial class MainWindow : Window
         var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
         runtime.SetCardThemeMode(ContentPresenter.ActualTheme == ElementTheme.Light);
         ContentPresenter.ActualThemeChanged += (element, _) =>
+        {
             runtime.SetCardThemeMode(element.ActualTheme == ElementTheme.Light);
+            ApplyColorPreset();
+        };
+        _colorPresetSubscription = runtime.ColorPresetsChanged
+            .Merge(runtime.SelectedGameProfile.Skip(1).Select(_ => Unit.Default))
+            .ObserveOnWinUI().Subscribe(_ =>
+        {
+            ApplyColorPreset();
+            App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
+        });
+        Palette.SystemColors.ColorValuesChanged += SystemColors_Changed;
 
         var page = new MainCoordinatorPage();
         ContentPresenter.Content = page;
@@ -129,9 +146,22 @@ public sealed partial class MainWindow : Window
             SystemBackdrop = _materialBackdrop;
     }
 
-    internal void ApplyBackgroundColor(string? preset)
+    internal void ApplyColorPreset()
     {
-        BackgroundTint.Background = BackgroundColorPresets.CreateBrush(preset);
+        var runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+        bool light = WindowRoot.ActualTheme == ElementTheme.Light;
+        var preset = runtime.GetEffectiveColorPreset(light);
+        Palette.Apply(preset, light);
+        BackgroundTint.Background = AppColorPalette.CreateTint(preset);
+    }
+
+    private void SystemColors_Changed(UISettings sender, object args)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_isClosed)
+                ApplyColorPreset();
+        });
     }
 
     internal void BringToForeground()
@@ -190,6 +220,8 @@ public sealed partial class MainWindow : Window
         if (_titleBarXamlRoot is { } root)
             root.Changed -= TitleBarXamlRoot_Changed;
         _modalService.DetachHost();
+        _colorPresetSubscription.Dispose();
+        Palette.SystemColors.ColorValuesChanged -= SystemColors_Changed;
 
         _isActive.OnCompleted();
         _isActive.Dispose();

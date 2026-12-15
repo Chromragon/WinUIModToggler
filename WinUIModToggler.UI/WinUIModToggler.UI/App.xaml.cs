@@ -57,7 +57,7 @@ namespace WinUIModToggler.UI
             MainWindow.ApplyLaunchWindowSize(runtimeContext.LaunchWindowSize, atLaunch: true);
             MainWindow.ApplyAppMode(runtimeContext.AppMode);
             MainWindow.ApplyAppBackdrop(runtimeContext.AppBackdrop);
-            MainWindow.ApplyBackgroundColor(runtimeContext.BackgroundColorPreset);
+            MainWindow.ApplyColorPreset();
         }
 
         private void ConfigureServices(IServiceCollection services)

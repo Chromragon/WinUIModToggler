@@ -25,6 +25,7 @@ public sealed partial class AppSettingsPage : Page
 
     private IDisposable? _themeSubscription;
     private bool _syncingThemeSelectors;
+    private bool _syncingColorPresets;
 
     public AppSettingsPage()
     {
@@ -36,9 +37,7 @@ public sealed partial class AppSettingsPage : Page
         AppModeSelector.DropDownClosed += (_, _) => QueueAppModeChange();
         BackdropSelector.SelectionChanged += Backdrop_SelectionChanged;
 
-        BackgroundColorSelector.ItemsSource = BackgroundColorPresets.Names;
-        BackgroundColorSelector.SelectedItem = BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset);
-        BackgroundColorSelector.SelectionChanged += BackgroundColor_SelectionChanged;
+        SyncColorPresets();
         CachePreviewsToggle.IsOn = _diskCache.PreviewsEnabled;
         CachePreviewsToggle.Toggled += CachePreviewsToggle_Toggled;
         Loaded += async (_, _) =>
@@ -209,22 +208,34 @@ public sealed partial class AppSettingsPage : Page
         App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
     }
 
-    private void BackgroundColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SyncColorPresets()
     {
-        if (BackgroundColorSelector.SelectedItem is not string name ||
-            name == BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset))
-            return;
-
-        string? preset = name == BackgroundColorPresets.DefaultName ? null : name;
-        if (!TrySaveAppearanceSetting(() => _runtime.SetBackgroundColorPreset(preset)))
+        _syncingColorPresets = true;
+        try
         {
-            BackgroundColorSelector.SelectedItem = BackgroundColorPresets.ResolveName(_runtime.BackgroundColorPreset);
-            return;
+            var presets = _runtime.GetColorPresets().ToArray();
+            LightColorPresetSelector.ItemsSource = presets;
+            DarkColorPresetSelector.ItemsSource = presets;
+            LightColorPresetSelector.SelectedItem = _runtime.GetColorPreset(isLight: true);
+            DarkColorPresetSelector.SelectedItem = _runtime.GetColorPreset(isLight: false);
         }
-
-        App.MainWindow.ApplyBackgroundColor(preset);
-        App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
+        finally
+        {
+            _syncingColorPresets = false;
+        }
     }
+
+    private void ColorPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingColorPresets || sender is not ComboBox { SelectedItem: AppColorPreset preset })
+            return;
+
+        if (!TrySaveAppearanceSetting(() => _runtime.SetColorPreset(ReferenceEquals(sender, LightColorPresetSelector), preset.Id)))
+            SyncColorPresets();
+    }
+
+    private void ManageColorPresets_Click(object sender, RoutedEventArgs e) =>
+        App.Services.GetRequiredService<AppNavigationService>().NavigateTo(AppRoute.ColorPresets);
 
     private bool TrySaveAppearanceSetting(Action save)
     {

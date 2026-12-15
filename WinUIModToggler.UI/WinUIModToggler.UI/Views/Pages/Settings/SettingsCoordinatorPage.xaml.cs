@@ -16,7 +16,7 @@ public sealed partial class SettingsCoordinatorPage : Page
     private static readonly NavigationMap NavigationMap = new(
         new Dictionary<AppRoute, string>
         {
-            [AppRoute.AppSettings] = "AppSettings",
+            [AppRoute.AppSettingsCoordinator] = "AppSettings",
             [AppRoute.GameProfilesCoordinator] = "GameProfilesCoordinator",
             [AppRoute.CardThemes] = "CardThemes"
         });
@@ -94,6 +94,7 @@ public sealed partial class SettingsCoordinatorPage : Page
         return route switch
         {
             AppRoute.GameProfilesCoordinator => AppRoute.GameProfiles,
+            AppRoute.AppSettingsCoordinator => AppRoute.AppSettings,
             _ => route
         };
     }

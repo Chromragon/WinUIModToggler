@@ -11,6 +11,7 @@ public sealed partial class GameProfileSelector : DropDownButton
     private const double OpenFlyoutContentOpacity = 0.65;
     private bool _windowActive = true;
     private bool _flyoutOpen;
+    private Action? _pendingProfileRequest;
 
     [GeneratedDependencyProperty]
     public partial Selection<StringSelectionOption>? Selection { get; set; }
@@ -26,13 +27,29 @@ public sealed partial class GameProfileSelector : DropDownButton
     {
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is StringSelectionOption option)
         {
-            ProfileRequested?.Invoke(this, option);
+            RequestProfile(option);
         }
         else if (e.RemovedItems.Count > 0 && Selection is { SelectedOption: { } selected } selection
             && ReferenceEquals(e.RemovedItems[0], selected) && selection.Options.Contains(selected))
         {
-            ProfileRequested?.Invoke(this, null);
+            RequestProfile(null);
         }
+    }
+
+    private void RequestProfile(StringSelectionOption? option)
+    {
+        if (Flyout is not { } flyout || !_flyoutOpen)
+        {
+            ProfileRequested?.Invoke(this, option);
+            return;
+        }
+
+        if (_pendingProfileRequest is not null || ReferenceEquals(Selection?.SelectedOption, option))
+            return;
+
+        // The new profile can change the tint underneath the acrylic flyout.
+        _pendingProfileRequest = () => ProfileRequested?.Invoke(this, option);
+        flyout.Hide();
     }
 
     internal void SetWindowActive(bool active)
@@ -41,7 +58,7 @@ public sealed partial class GameProfileSelector : DropDownButton
         UpdateContentOpacity();
     }
 
-    private void GameFlyout_Opened(object? sender, object e)
+    private void GameFlyout_Opening(object? sender, object e)
     {
         _flyoutOpen = true;
         UpdateContentOpacity();
@@ -51,6 +68,10 @@ public sealed partial class GameProfileSelector : DropDownButton
     {
         _flyoutOpen = false;
         UpdateContentOpacity();
+
+        var request = _pendingProfileRequest;
+        _pendingProfileRequest = null;
+        request?.Invoke();
     }
 
     private void UpdateContentOpacity()

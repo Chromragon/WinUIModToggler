@@ -19,7 +19,6 @@ public sealed partial class AppRuntimeContext
 
     public AppMode AppMode => Enum.IsDefined(_preferences.AppMode) ? _preferences.AppMode : AppMode.System;
     public AppBackdrop AppBackdrop => Enum.IsDefined(_preferences.AppBackdrop) ? _preferences.AppBackdrop : AppBackdrop.Mica;
-    public string? BackgroundColorPreset => _preferences.BackgroundColorPreset;
     public LaunchWindowSize LaunchWindowSize => _preferences.LaunchWindowSize is { IsValid: true } saved
         ? saved
         : LaunchWindowSize.Default;
@@ -51,15 +50,6 @@ public sealed partial class AppRuntimeContext
         {
             if (_preferences.AppBackdrop != backdrop)
                 SaveAppPreferences(_preferences with { AppBackdrop = backdrop });
-        }
-    }
-
-    public void SetBackgroundColorPreset(string? preset)
-    {
-        lock (_preferencesGate)
-        {
-            if (_preferences.BackgroundColorPreset != preset)
-                SaveAppPreferences(_preferences with { BackgroundColorPreset = preset });
         }
     }
 
@@ -144,6 +134,7 @@ public sealed partial class AppRuntimeContext
         try
         {
             _preferences = UserWorkspaceStorage.LoadAppPreferences();
+            AddStarterColorPresets();
         }
         catch (Exception ex) when (ex is WorkspaceDataException or IOException or UnauthorizedAccessException)
         {

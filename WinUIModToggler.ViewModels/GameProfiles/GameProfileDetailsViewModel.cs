@@ -73,9 +73,16 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
 
     public Selection<StringSelectionOption> LightCardThemeSelection { get; }
     public Selection<StringSelectionOption> DarkCardThemeSelection { get; }
+    public Selection<StringSelectionOption> LightColorPresetSelection { get; }
+    public Selection<StringSelectionOption> DarkColorPresetSelection { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasColorPresetError))]
+    public partial string? ColorPresetError { get; private set; }
+    public bool HasColorPresetError => !string.IsNullOrEmpty(ColorPresetError);
 
     private GameProfile? _profile;
     private bool _syncingCardThemes;
+    private bool _syncingColorPresets;
     [ObservableProperty] public partial string? IconPath { get; private set; }
 
     // ==========================================
@@ -105,6 +112,8 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         PrimaryNamespaceSelection = new Selection<StringSelectionOption>(OnPrimaryNamespaceSelectionChanged);
         LightCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: true, option));
         DarkCardThemeSelection = new Selection<StringSelectionOption>(option => SetCardThemeOverride(isLight: false, option));
+        LightColorPresetSelection = new Selection<StringSelectionOption>(option => SetColorPresetOverride(isLight: true, option));
+        DarkColorPresetSelection = new Selection<StringSelectionOption>(option => SetColorPresetOverride(isLight: false, option));
 
         var nameFields = new EditProfileNameFields
         {
@@ -169,6 +178,11 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
             .ObserveOnUI(_uiScheduler)
             .Subscribe(_ => SyncCardThemeSelections())
             .DisposeWith(_disposables);
+
+        _runtime.ColorPresetsChanged
+            .ObserveOnUI(_uiScheduler)
+            .Subscribe(_ => SyncColorPresetSelections())
+            .DisposeWith(_disposables);
     }
 
     // ==========================================
@@ -184,6 +198,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         _profile = profile;
         RefreshToggleRetention();
         SyncCardThemeSelections();
+        SyncColorPresetSelections();
 
         SyncNamespaces(profile);
     }
@@ -195,13 +210,16 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
 
         var themes = _runtime.GetCardThemes().Values
             .OrderBy(theme => theme.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(theme => (theme.Id, theme.DisplayName))
             .ToArray();
 
         _syncingCardThemes = true;
         try
         {
-            SyncCardThemeSelection(LightCardThemeSelection, themes, _profile.Settings, isLight: true);
-            SyncCardThemeSelection(DarkCardThemeSelection, themes, _profile.Settings, isLight: false);
+            SyncAppearanceSelection(LightCardThemeSelection, themes, _runtime.GetGlobalCardTheme(true).DisplayName,
+                _profile.Settings.GetCardThemeOverride(true));
+            SyncAppearanceSelection(DarkCardThemeSelection, themes, _runtime.GetGlobalCardTheme(false).DisplayName,
+                _profile.Settings.GetCardThemeOverride(false));
         }
         finally
         {
@@ -209,27 +227,65 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
         }
     }
 
-    private void SyncCardThemeSelection(
-        Selection<StringSelectionOption> selection, IReadOnlyList<CardTheme> themes, GameProfileSettings settings, bool isLight)
+    private void SyncColorPresetSelections()
+    {
+        if (_profile is null)
+            return;
+
+        var presets = _runtime.GetColorPresets()
+            .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(preset => (preset.Id, preset.Name)).ToArray();
+
+        _syncingColorPresets = true;
+        try
+        {
+            SyncAppearanceSelection(LightColorPresetSelection, presets, _runtime.GetColorPreset(true).Name,
+                _profile.Settings.GetColorPresetOverride(true));
+            SyncAppearanceSelection(DarkColorPresetSelection, presets, _runtime.GetColorPreset(false).Name,
+                _profile.Settings.GetColorPresetOverride(false));
+        }
+        finally
+        {
+            _syncingColorPresets = false;
+        }
+    }
+
+    private void SetColorPresetOverride(bool isLight, StringSelectionOption? option)
+    {
+        if (_syncingColorPresets || _profile is null || option is null)
+            return;
+
+        ColorPresetError = null;
+        try
+        {
+            _runtime.SetProfileColorPreset(GameProfileId, isLight, option.Value.Length == 0 ? null : option.Value);
+        }
+        catch (Exception ex)
+        {
+            SyncColorPresetSelections();
+            ColorPresetError = ex.Message;
+        }
+    }
+
+    private static void SyncAppearanceSelection(Selection<StringSelectionOption> selection,
+        IReadOnlyList<(string Id, string Name)> items, string appSettingName, string? selectedId)
     {
         var options = selection.Options;
-        var appTheme = _runtime.GetGlobalCardTheme(isLight);
-        string inheritLabel = $"Use app setting ({appTheme.DisplayName})";
-        if (options.Count == 0 || !options.Skip(1).Select(option => option.Value).SequenceEqual(themes.Select(theme => theme.Id)))
+        string inheritLabel = $"Use app setting ({appSettingName})";
+        if (options.Count == 0 || !options.Skip(1).Select(option => option.Value).SequenceEqual(items.Select(item => item.Id)))
         {
             options.Clear();
             options.Add(new StringSelectionOption(string.Empty, inheritLabel));
-            foreach (var theme in themes)
-                options.Add(new StringSelectionOption(theme.Id, theme.DisplayName));
+            foreach (var item in items)
+                options.Add(new StringSelectionOption(item.Id, item.Name));
         }
         else
         {
             options[0].Label = inheritLabel;
-            for (int i = 0; i < themes.Count; i++)
-                options[i + 1].Label = themes[i].DisplayName;
+            for (int i = 0; i < items.Count; i++)
+                options[i + 1].Label = items[i].Name;
         }
 
-        string selectedId = settings.GetCardThemeOverride(isLight);
         var selected = options.FirstOrDefault(option => string.Equals(option.Value, selectedId, StringComparison.OrdinalIgnoreCase));
         selection.SetSelectedOption(selected ?? options[0]);
     }

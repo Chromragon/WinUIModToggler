@@ -48,9 +48,19 @@
 
     <DropDownButton.Flyout>
         <Flyout
+            AreOpenCloseAnimationsEnabled="False"
             Closed="GameFlyout_Closed"
-            Opened="GameFlyout_Opened"
-            Placement="BottomEdgeAlignedLeft">
+            Opening="GameFlyout_Opening"
+            Placement="BottomEdgeAlignedLeft"
+            ShouldConstrainToRootBounds="False">
+            <Flyout.SystemBackdrop>
+                <DesktopAcrylicBackdrop />
+            </Flyout.SystemBackdrop>
+            <Flyout.FlyoutPresenterStyle>
+                <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+            </Flyout.FlyoutPresenterStyle>
             <ListView
                 IsItemClickEnabled="True"
                 ItemsSource="{x:Bind Selection.Options, Mode=OneWay}"

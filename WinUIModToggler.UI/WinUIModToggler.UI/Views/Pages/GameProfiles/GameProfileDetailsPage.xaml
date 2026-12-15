@@ -13,7 +13,7 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <DataTemplate x:Key="ProfileCardThemeOptionTemplate" x:DataType="uiModels:StringSelectionOption">
+        <DataTemplate x:Key="ProfileAppearanceOptionTemplate" x:DataType="uiModels:StringSelectionOption">
             <TextBlock
                 Text="{x:Bind Label, Mode=OneWay}"
                 TextTrimming="CharacterEllipsis"
@@ -323,7 +323,7 @@
                                     Width="256"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Light mode card theme"
-                                    ItemTemplate="{StaticResource ProfileCardThemeOptionTemplate}"
+                                    ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
                                     ItemsSource="{x:Bind ViewModel.LightCardThemeSelection.Options, Mode=OneWay}"
                                     SelectedItem="{x:Bind ViewModel.LightCardThemeSelection.SelectedOption, Mode=TwoWay}" />
                             </commonControls:SettingsCard>
@@ -337,7 +337,7 @@
                                     Width="256"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Dark mode card theme"
-                                    ItemTemplate="{StaticResource ProfileCardThemeOptionTemplate}"
+                                    ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
                                     ItemsSource="{x:Bind ViewModel.DarkCardThemeSelection.Options, Mode=OneWay}"
                                     SelectedItem="{x:Bind ViewModel.DarkCardThemeSelection.SelectedOption, Mode=TwoWay}" />
                             </commonControls:SettingsCard>
@@ -348,6 +348,34 @@
                                 Severity="Error"
                                 Title="Couldn't save the card theme"
                                 Visibility="{x:Bind ViewModel.HasCardThemeError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </commonControls:SettingsExpander>
+
+                    <commonControls:SettingsExpander
+                        Header="Color presets"
+                        Description="Choose a color preset for this profile in each app mode"
+                        HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE790;}">
+                        <StackPanel>
+                            <commonControls:SettingsCard Header="Light mode" MinHeight="52" Padding="58,8,44,8"
+                                                         BorderThickness="0,1,0,0" CornerRadius="0">
+                                <ComboBox Width="256" MaxDropDownHeight="320"
+                                          AutomationProperties.Name="Light mode color preset"
+                                          ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
+                                          ItemsSource="{x:Bind ViewModel.LightColorPresetSelection.Options, Mode=OneWay}"
+                                          SelectedItem="{x:Bind ViewModel.LightColorPresetSelection.SelectedOption, Mode=TwoWay}" />
+                            </commonControls:SettingsCard>
+                            <commonControls:SettingsCard Header="Dark mode" MinHeight="52" Padding="58,8,44,8"
+                                                         BorderThickness="0,1,0,0" CornerRadius="0">
+                                <ComboBox Width="256" MaxDropDownHeight="320"
+                                          AutomationProperties.Name="Dark mode color preset"
+                                          ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
+                                          ItemsSource="{x:Bind ViewModel.DarkColorPresetSelection.Options, Mode=OneWay}"
+                                          SelectedItem="{x:Bind ViewModel.DarkColorPresetSelection.SelectedOption, Mode=TwoWay}" />
+                            </commonControls:SettingsCard>
+                            <InfoBar Margin="16,8" Severity="Error" Title="Couldn't save the color preset"
+                                     IsOpen="{x:Bind ViewModel.HasColorPresetError, Mode=OneWay}"
+                                     Message="{x:Bind ViewModel.ColorPresetError, Mode=OneWay}"
+                                     Visibility="{x:Bind ViewModel.HasColorPresetError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                         </StackPanel>
                     </commonControls:SettingsExpander>
 
