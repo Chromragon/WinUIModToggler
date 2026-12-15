@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.AppRuntime.Utilities;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.UIPrimitives.Models;
 
@@ -506,6 +507,14 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private void RefreshVisibleMods(bool updateCardsInPlace = false)
     {
+        // A manual toggle changes the model in place. Keep Browse order independent
+        // of activation so the next folder scan does not move that card.
+        string disabledPrefix = _gameProfile?.Settings.DisabledFolderPrefix ?? string.Empty;
+        var orderedMods = _currentNamespaceMods
+            .OrderBy(mod => mod.Mod.Target, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(mod => mod.Mod.ModName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(mod => SelectionMixEngine.GetNormalizedFolderName(mod.Mod, disabledPrefix), StringComparer.Ordinal);
+
         if (BrowseMode == BrowseMode.Tracking)
         {
             // Match the sidebar's section order even when folder names use routing aliases.
@@ -513,7 +522,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             for (int index = 0; index < _allSections.Count; index++)
                 sectionOrder.TryAdd(_allSections[index].Key, index);
 
-            RefreshModCards(_currentNamespaceMods.OrderBy(mod =>
+            RefreshModCards(orderedMods.OrderBy(mod =>
                 sectionOrder.GetValueOrDefault(GetSectionKey(mod), int.MaxValue)), updateCardsInPlace);
         }
         else if (FocusedSectionKey is null)
@@ -522,7 +531,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         }
         else
         {
-            var focusedMods = _currentNamespaceMods
+            var focusedMods = orderedMods
                 .Where(x => string.Equals(
                     GetSectionKey(x),
                     FocusedSectionKey,

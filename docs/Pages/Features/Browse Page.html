@@ -53,9 +53,11 @@
 
 <h3 id="tracking-section-order">Tracking grid section order</h3>
 
-<p>The Tracking grid groups cards by resolved section key and follows the sidebar's section order before filtering. Managed sections are ordered by display name. Inferred sections are ordered by target name, with <strong>No Target</strong> last. Cards retain their relative order within each section. Dimension filters narrow both views, while section search narrows the sidebar.</p>
+<p>The Tracking grid groups cards by resolved section key and follows the sidebar's section order before filtering. Managed sections are ordered by display name. Inferred sections are ordered by target name, with <strong>No Target</strong> last. Within each section, Browse orders cards by target keyword, mod name, and folder name with the disabled prefix stripped. Activation changes keep that order stable in Tracking and Focused modes. Dimension filters narrow both views, while section search narrows the sidebar.</p>
 
 <p>When the same profile reloads and the current namespace is still available, Browse updates its card collection in place and keeps the grid at its current position. It matches exact folder paths first. For unmatched cards, a one-to-one change of the profile's disabled prefix within the same parent folder keeps the card and updates its path, previews, and enabled state. Other additions, removals, and moves use the existing card transitions.</p>
+
+<p>After an in-app toggle, the card already holds the renamed folder's path. Directory enumeration can preserve forward slashes from the configured mods folder, while the toggle builds the renamed path with Windows backslashes. Those strings can refer to the same folder and still fail an exact match on the next scan. <code>ModScanner</code> now resolves the mods root to a full Windows path before enumeration, so an unrelated folder rename lets Browse retain the previously toggled card.</p>
 
 <p>Previously, the grid's raw routing-keyword order could separate cards in the same section. For example, retargeting an Aino mod to Aether can write <code>TravelerBoy</code> in its folder name. The card now appears with the other Aether cards near the top, and selecting Aether in the sidebar jumps to the first card in that group. <a href="Game%20Profiles%20%26%20Settings.html#change-mod-target">Changing a mod's target</a></p>
 

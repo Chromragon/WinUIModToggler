@@ -17,12 +17,15 @@ public static class ModScanner
     {
         var result = new ModScanResult();
 
-        if (!Directory.Exists(gameProfile.Settings.ModsFolderPath))
+        string modsFolder = gameProfile.Settings.ModsFolderPath;
+        if (!Directory.Exists(modsFolder))
         {
             return result;
         }
 
-        foreach (string folderPath in Directory.EnumerateDirectories(gameProfile.Settings.ModsFolderPath))
+        // Directory enumeration can preserve mixed separators from the configured
+        // path. Use the same path form as the in-app folder rename.
+        foreach (string folderPath in Directory.EnumerateDirectories(Path.GetFullPath(modsFolder)))
         {
             string? folderName = Path.GetFileName(folderPath);
             if (folderName is null)
