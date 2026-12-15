@@ -6,6 +6,7 @@
     xmlns:converters="using:WinUIModToggler.UI.Converters"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:behaviors="using:WinUIModToggler.UI.Behaviors"
+    xmlns:utilities="using:WinUIModToggler.UI.Utilities"
     xmlns:modBrowsing="using:WinUIModToggler.UI.Views.Controls.ModBrowsing"
     xmlns:media="using:CommunityToolkit.WinUI.Media">
     
@@ -74,6 +75,7 @@
             </Style>
 
             <Style x:Key="SettingsFlyoutStackPanelStyle" TargetType="StackPanel">
+                <Setter Property="utilities:SettingsFormFlyout.UseWindowAccent" Value="True" />
                 <Setter Property="Width" Value="250" />
                 <Setter Property="Spacing" Value="12" />
             </Style>

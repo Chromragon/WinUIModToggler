@@ -12,6 +12,7 @@ using Windows.UI.ViewManagement;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Controls.Common;
 
 namespace WinUIModToggler.UI.Views.Pages.Settings;
@@ -220,6 +221,7 @@ public sealed partial class ColorPresetsPage : Page
     private static Flyout CreateFlyout(string title, out StackPanel panel)
     {
         panel = new StackPanel { Width = 288, Spacing = 10 };
+        SettingsFormFlyout.SetUseWindowAccent(panel, true);
         panel.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         return new Flyout { Content = panel, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
     }

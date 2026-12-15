@@ -6,6 +6,7 @@
     xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:toolkitControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:models="using:WinUIModToggler.AppRuntime.Models"
+    xmlns:utilities="using:WinUIModToggler.UI.Utilities"
     IsTabStop="False">
 
     <commonControls:SettingsCard
@@ -29,7 +30,7 @@
                 <Button.Flyout>
                     <Flyout x:Name="LaunchWindowSizeFlyout" Placement="BottomEdgeAlignedRight"
                             Opening="LaunchWindowSizeFlyout_Opening">
-                        <StackPanel Width="340" Spacing="10">
+                        <StackPanel Width="340" Spacing="10" utilities:SettingsFormFlyout.UseWindowAccent="True">
                             <TextBlock Margin="0,0,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Edit launch window size" />
                             <Grid>
                                 <toolkitControls:Segmented x:Name="LaunchSizeMode" SelectionMode="Single"

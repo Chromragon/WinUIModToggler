@@ -15,24 +15,27 @@ public sealed class AppColorPalette
     private readonly SolidColorBrush _accentPointerOver = new() { Opacity = 0.9 };
     private readonly SolidColorBrush _accentPressed = new() { Opacity = 0.8 };
     private readonly SolidColorBrush _textOnAccent = new();
+    // Match the neutral stroke colors in the WinUI Light and Dark field templates.
+    private readonly LinearGradientBrush _lightFocusedFieldBorder = CreateFocusedFieldBorder(Color.FromArgb(0x0F, 0, 0, 0));
+    private readonly LinearGradientBrush _darkFocusedFieldBorder = CreateFocusedFieldBorder(Color.FromArgb(0x12, 255, 255, 255));
     public SolidColorBrush FillLayer { get; } = new();
     public SolidColorBrush OverrideLayer { get; } = new();
 
-    internal void AttachAccentResources(ResourceDictionary windowResources)
+    internal void AttachAccentResources(ResourceDictionary resources)
     {
         // Leave the HighContrast dictionary to the control templates.
         foreach (var theme in new[] { "Light", "Dark" })
         {
-            windowResources.ThemeDictionaries[theme] = new ResourceDictionary
+            resources.ThemeDictionaries[theme] = new ResourceDictionary
             {
                 ["AccentFillColorDefaultBrush"] = Accent,
                 ["AccentFillColorSecondaryBrush"] = _accentPointerOver,
                 ["AccentFillColorTertiaryBrush"] = _accentPressed,
                 ["TextOnAccentFillColorPrimaryBrush"] = _textOnAccent,
                 ["TextOnAccentFillColorSecondaryBrush"] = _textOnAccent,
+                ["TextControlBorderBrushFocused"] = theme == "Light" ? _lightFocusedFieldBorder : _darkFocusedFieldBorder,
 
-                // The templates alias these keys through StaticResource, so give
-                // them the shared brushes directly at window scope.
+                // Give the template aliases direct access to the shared brushes.
                 ["NavigationViewSelectionIndicatorForeground"] = Accent,
                 ["ListViewItemSelectionIndicatorBrush"] = Accent,
                 ["ListViewItemSelectionIndicatorPointerOverBrush"] = Accent,
@@ -76,6 +79,8 @@ public sealed class AppColorPalette
         _accentPointerOver.Color = Accent.Color;
         _accentPressed.Color = Accent.Color;
         _textOnAccent.Color = GetTextOnAccent(Accent.Color);
+        _lightFocusedFieldBorder.GradientStops[0].Color = Accent.Color;
+        _darkFocusedFieldBorder.GradientStops[0].Color = Accent.Color;
         var fill = ResolveLayer(preset.FillLayer, preset.FillLayerAlpha, DefaultFill(light), light);
         var overwrite = ResolveLayer(preset.OverrideLayer, preset.OverrideLayerAlpha, DefaultOverride(light), light);
         FillLayer.Color = highContrast ? WithAlpha(fill, 0) : fill;
@@ -113,6 +118,23 @@ public sealed class AppColorPalette
 
     private static Color FromRgb(uint rgb) => Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
+
+    private static LinearGradientBrush CreateFocusedFieldBorder(Color stroke)
+    {
+        // WinUI uses a hard stop to keep the accent along the lower edge.
+        return new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 2),
+            RelativeTransform = new ScaleTransform { ScaleY = -1, CenterY = 0.5 },
+            GradientStops =
+            {
+                new GradientStop { Offset = 1 },
+                new GradientStop { Offset = 1, Color = stroke }
+            }
+        };
+    }
 
     private static Color GetTextOnAccent(Color color)
     {
