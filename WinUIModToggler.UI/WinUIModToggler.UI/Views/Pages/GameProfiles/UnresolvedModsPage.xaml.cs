@@ -7,9 +7,14 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reactive;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Threading;
+using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
@@ -25,7 +30,8 @@ public sealed partial class UnresolvedModsPage : Page
     private readonly ObservableCollection<UnresolvedMod> _folders = [];
     private readonly List<ParsedMod> _inferredMods = [];
     private readonly AdvancedCollectionView _view;
-    private CancellationTokenSource? _load;
+    private readonly Subject<Unit> _foldersResolved = new();
+    private IDisposable? _reloadSubscription;
     private string _profileId = string.Empty;
 
     public UnresolvedModsPage()
@@ -36,26 +42,36 @@ public sealed partial class UnresolvedModsPage : Page
             (folder.FolderName.Contains(SearchBox.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) ||
              folder.Reason.Contains(SearchBox.Text.Trim(), StringComparison.CurrentCultureIgnoreCase));
         FoldersList.ItemsSource = _view;
-        Unloaded += (_, _) =>
-        {
-            _load?.Cancel();
-            _load?.Dispose();
-            _load = null;
-        };
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         if (e.Parameter is not NavigationContext context)
             return;
 
         _profileId = context.GameProfileId;
-        _load = new CancellationTokenSource();
-        var token = _load.Token;
+        _reloadSubscription = _runtime.ObserveProfileModFolderChanges(_profileId)
+            .ObserveOnWinUI()
+            .Merge(_foldersResolved)
+            .StartWith(Unit.Default)
+            .Select(_ => Observable.FromAsync(token => LoadAsync(context.GameProfileId, token)))
+            .Switch()
+            .Subscribe();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _reloadSubscription?.Dispose();
+        _reloadSubscription = null;
+        base.OnNavigatedFrom(e);
+    }
+
+    private async Task LoadAsync(string profileId, CancellationToken token)
+    {
         try
         {
-            var (folders, inferredMods) = await _runtime.ScanUnresolvedModsAsync(_profileId, token);
+            var (folders, inferredMods) = await _runtime.ScanUnresolvedModsAsync(profileId, token);
             if (token.IsCancellationRequested)
                 return;
 
@@ -68,6 +84,7 @@ public sealed partial class UnresolvedModsPage : Page
                     _folders.Add(folder);
             }
 
+            LoadError.IsOpen = false;
             UpdateEmptyMessage();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -83,7 +100,7 @@ public sealed partial class UnresolvedModsPage : Page
     private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
     {
         _view?.RefreshFilter();
-        if (_load is not null)
+        if (_reloadSubscription is not null)
             UpdateEmptyMessage();
     }
 
@@ -121,11 +138,8 @@ public sealed partial class UnresolvedModsPage : Page
             var original = new ResolvedMod(parsed, ns, null, null);
             var editor = new ModTargetEditorViewModel(profile, original, [], async (change, name, author, version) =>
             {
-                var resolved = await _runtime.ResolveModFolderAsync(_profileId, folder.FolderPath, change, name, author, version);
-                if (!resolved.IsNamespaceManaged)
-                    _inferredMods.Add(resolved.Mod);
-                _folders.Remove(folder);
-                UpdateEmptyMessage();
+                await _runtime.ResolveModFolderAsync(profile.Settings.ProfileId, folder.FolderPath, change, name, author, version);
+                _foldersResolved.OnNext(Unit.Default);
             }, isResolving: true, knownInferredMods: _inferredMods);
 
             await _modal.ShowAsync(new ModTargetEditor(editor, _modal.CloseAsync));

@@ -46,9 +46,9 @@ public sealed partial class ModsPageViewModel : ObservableObject
 
     public async Task LoadAsync(string profileId, string? selectedNamespace, CancellationToken cancellationToken)
     {
-        LoadingState = LoadingState.Loading;
+        if (LoadingState != LoadingState.Success)
+            LoadingState = LoadingState.Loading;
         LoadError = null;
-        EmptyMessage = null;
 
         try
         {
@@ -64,6 +64,8 @@ public sealed partial class ModsPageViewModel : ObservableObject
 
             using (Mods.DeferRefresh())
             {
+                while (NamespaceFilter.Options.Count > 1)
+                    NamespaceFilter.Options.RemoveAt(NamespaceFilter.Options.Count - 1);
                 foreach (string name in namespaces)
                     NamespaceFilter.Options.Add(new StringSelectionOption(name, name));
 
@@ -71,6 +73,7 @@ public sealed partial class ModsPageViewModel : ObservableObject
                     string.Equals(option.Value, selectedNamespace, StringComparison.OrdinalIgnoreCase));
                 NamespaceFilter.SetSelectedOption(selectedOption ?? NamespaceFilter.Options[0]);
 
+                _allMods.Clear();
                 foreach (var row in rows)
                     _allMods.Add(row);
             }
@@ -80,12 +83,14 @@ public sealed partial class ModsPageViewModel : ObservableObject
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            LoadingState = LoadingState.Idle;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            LoadError = $"Couldn't load mods. {ex.Message}";
-            LoadingState = LoadingState.Error;
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                LoadError = $"Couldn't load mods. {ex.Message}";
+                LoadingState = LoadingState.Error;
+            }
         }
     }
 

@@ -65,6 +65,9 @@
                                 PlaceholderText="Search mods"
                                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
+                            <InfoBar x:Name="OpenFolderError" Severity="Error"
+                                     Visibility="{x:Bind OpenFolderError.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                             <TextBlock
                                 HorizontalAlignment="Center"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -124,6 +127,13 @@
                                         </StackPanel>
                                     </Grid>
                                 </commonControls:SettingsCard.HeaderContent>
+                                <Button
+                                    AutomationProperties.Name="Open in File Explorer"
+                                    ToolTipService.ToolTip="Open in File Explorer"
+                                    Tag="{x:Bind}"
+                                    Click="OpenFolder_Click">
+                                    <FontIcon Glyph="&#xE838;" FontSize="16" />
+                                </Button>
                             </commonControls:SettingsCard>
                         </DataTemplate>
                     </ListView.ItemTemplate>

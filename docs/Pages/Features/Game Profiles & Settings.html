@@ -164,6 +164,8 @@
 
 <p>The expandable <strong>Links</strong> card reads the folder's Windows Internet shortcuts. Open or copy a link from its row, or use the validated Add and Edit flyouts and the delete confirmation. Each link row stays in place while its shortcut path follows the renamed folder. The <strong>Mod Folder</strong> card shortens long folder names in the middle. Hover over the name to see it in full. Its <strong>Open folder</strong> button opens the directory in File Explorer.</p>
 
+<p>On the Mods page, the folder button on each row opens the mod's directory in File Explorer. Select the rest of the row to open Mod Details.</p>
+
 <h4 id="unresolved-mod-folders">Unresolved mod folders</h4>
 
 <p>Open <strong>Settings → Game Profiles → your profile → Unresolved mod folders</strong> to review folders the app could not interpret. Each row explains what went wrong. For example, a folder name might fail to parse, or a target keyword might match no sections or multiple sections in its namespace. The search box matches folder names and reasons. The folder button opens the directory in File Explorer.</p>
@@ -177,6 +179,11 @@
 
 <p><strong>Resolve folder</strong> becomes available when the required fields are valid and the route is ready. It renames the directory using the profile's naming convention, preserves the disabled prefix, and updates saved preset and mix references through the same rename flow as Mod Details. The row is removed from the unresolved list after a successful save. If the rename fails, the dialog stays open and shows the error in the footer. <a href="../Conceptual%20Model.html">Folder naming and target resolution</a></p>
 
+<h4 id="settings-mod-folder-live-reload">Live reload in Settings</h4>
+
+<p>The Mods and Unresolved mod folders pages refresh while open. For the active profile, they subscribe to the runtime's parsed and unresolved mod updates. For an inactive profile, the open page temporarily watches that profile's mods folder for additions, removals, and renames. Both paths refresh the list for the profile shown in Settings.</p>
+
+<p>Refreshes keep the search text and retain the selected Mods namespace while it remains available. A successful folder resolution also refreshes the unresolved list. Leaving either page stops its subscription and cancels any pending load.</p>
 
 <h4 id="change-mod-target">Change a mod's target</h4>
 

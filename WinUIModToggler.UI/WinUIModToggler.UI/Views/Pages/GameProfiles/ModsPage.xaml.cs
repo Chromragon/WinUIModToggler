@@ -2,10 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using System;
 using System.Linq;
-using System.Threading;
+using System.Reactive;
+using System.Reactive.Linq;
+using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Navigation;
 using WinUIModToggler.UI.Services;
+using WinUIModToggler.UI.Utilities;
+using WinUIModToggler.UIPrimitives.Models;
 using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
@@ -13,7 +19,8 @@ namespace WinUIModToggler.UI.Views.Pages.GameProfiles;
 public sealed partial class ModsPage : Page
 {
     private readonly AppNavigationService _navigation;
-    private CancellationTokenSource? _loadCancellation;
+    private readonly AppRuntimeContext _runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+    private IDisposable? _reloadSubscription;
     private ModsListState? _listState;
     private string _profileId = string.Empty;
 
@@ -26,7 +33,7 @@ public sealed partial class ModsPage : Page
         InitializeComponent();
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         if (e.Parameter is not NavigationContext context)
@@ -34,9 +41,16 @@ public sealed partial class ModsPage : Page
 
         _profileId = context.GameProfileId;
         _listState = context.ModsList;
-        _loadCancellation = new CancellationTokenSource();
         ViewModel.SearchText = _listState?.SearchText ?? string.Empty;
-        await ViewModel.LoadAsync(_profileId, _listState?.NamespaceKeyword, _loadCancellation.Token);
+        _reloadSubscription = _runtime.ObserveProfileModFolderChanges(_profileId)
+            .StartWith(Unit.Default)
+            .ObserveOnWinUI()
+            .Select((_, index) => Observable.FromAsync(token => ViewModel.LoadAsync(context.GameProfileId,
+                index == 0 || ViewModel.LoadingState != LoadingState.Success
+                    ? _listState?.NamespaceKeyword
+                    : ViewModel.NamespaceFilter.SelectedOption?.Value, token)))
+            .Switch()
+            .Subscribe();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -47,9 +61,8 @@ public sealed partial class ModsPage : Page
             state.NamespaceKeyword = ViewModel.NamespaceFilter.SelectedOption?.Value;
         }
 
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = null;
+        _reloadSubscription?.Dispose();
+        _reloadSubscription = null;
         base.OnNavigatedFrom(e);
     }
 
@@ -65,5 +78,22 @@ public sealed partial class ModsPage : Page
             Mod = mod,
             KnownModNamespaces = ViewModel.NamespaceFilter.Options.Select(option => option.Value).ToArray()
         });
+    }
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ModListItemViewModel mod })
+            return;
+
+        OpenFolderError.IsOpen = false;
+        try
+        {
+            ExplorerLauncher.OpenFolder(mod.FolderPath);
+        }
+        catch (Exception ex)
+        {
+            OpenFolderError.Message = $"Couldn't open the mod folder in File Explorer. {ex.Message}";
+            OpenFolderError.IsOpen = true;
+        }
     }
 }
