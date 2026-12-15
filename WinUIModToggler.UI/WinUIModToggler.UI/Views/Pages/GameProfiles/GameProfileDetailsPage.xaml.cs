@@ -45,6 +45,9 @@ public sealed partial class GameProfileDetailsPage : Page
         ViewModel.Dispose();
     }
 
+    private string GetPrimaryNamespacePlaceholder(bool hasOptions) =>
+        hasOptions ? string.Empty : "None available";
+
     private void NamespaceCard_Click(object sender, RoutedEventArgs e)
     {
         if (sender is NamespaceCard card && (card.ViewModel ?? card.DataContext as NamespaceListItemViewModel) is { } clickedNamespace)

@@ -189,7 +189,8 @@
                             ItemsSource="{x:Bind ViewModel.PrimaryNamespaceSelection.Options, Mode=OneWay}"
                             SelectedItem="{x:Bind ViewModel.PrimaryNamespaceSelection.SelectedOption, Mode=TwoWay}"
                             DisplayMemberPath="Label"
-                            IsEnabled="{x:Bind ViewModel.PrimaryNamespaceSelection.HasOptions, Mode=OneWay}" />
+                            IsEnabled="{x:Bind ViewModel.PrimaryNamespaceSelection.HasOptions, Mode=OneWay}"
+                            PlaceholderText="{x:Bind GetPrimaryNamespacePlaceholder(ViewModel.PrimaryNamespaceSelection.HasOptions), Mode=OneWay}" />
                     </commonControls:SettingsCard>
 
                     <commonControls:SettingsExpander

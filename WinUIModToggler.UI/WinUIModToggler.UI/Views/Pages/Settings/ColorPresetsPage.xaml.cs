@@ -93,17 +93,19 @@ public sealed partial class ColorPresetsPage : Page
         AddSwatch(body, preset, "Accent color",
             p => AppColorPalette.ResolveAccent(p, light, systemColors),
             (p, color) => p with { Accent = AppColorPalette.Hex(color) }, isAccent: true);
-        AddSwatch(body, preset, "Fill layer",
+        AddSwatch(body, preset, "Fill layer tint",
             p => AppColorPalette.ResolveLayer(p.FillLayer, p.FillLayerAlpha, AppColorPalette.DefaultFill(light), light),
-            (p, color) => p with { FillLayer = AppColorPalette.Hex(color), FillLayerAlpha = color.A });
-        AddSwatch(body, preset, "Override layer",
+            (p, color) => p with { FillLayer = AppColorPalette.Hex(color), FillLayerAlpha = color.A },
+            description: "For layers that keep active mods");
+        AddSwatch(body, preset, "Override layer tint",
             p => AppColorPalette.ResolveLayer(p.OverrideLayer, p.OverrideLayerAlpha, AppColorPalette.DefaultOverride(light), light),
-            (p, color) => p with { OverrideLayer = AppColorPalette.Hex(color), OverrideLayerAlpha = color.A });
+            (p, color) => p with { OverrideLayer = AppColorPalette.Hex(color), OverrideLayerAlpha = color.A },
+            description: "For layers that replace conflicting mods");
         return card;
     }
 
     private void AddSwatch(Panel body, AppColorPreset preset, string title, Func<AppColorPreset, Color> read,
-        Func<AppColorPreset, Color, AppColorPreset> update, bool isAccent = false)
+        Func<AppColorPreset, Color, AppColorPreset> update, bool isAccent = false, string description = "")
     {
         var button = new ColorPickerButton
         {
@@ -137,7 +139,7 @@ public sealed partial class ColorPresetsPage : Page
         content.Children.Add(button);
         body.Children.Add(new SettingsCard
         {
-            Header = title, MinHeight = 52, Padding = new Thickness(58, 8, 44, 8),
+            Header = title, Description = description, MinHeight = 52, Padding = new Thickness(58, 8, 44, 8),
             BorderThickness = new Thickness(0, 1, 0, 0), CornerRadius = new CornerRadius(0),
             CardContent = content
         });
