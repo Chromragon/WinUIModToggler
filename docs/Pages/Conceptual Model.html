@@ -1,0 +1,246 @@
+<h1>🧠 Conceptual Model</h1>
+
+<h2>Core Principle</h2>
+
+<blockquote>The filesystem is the <strong>source of truth</strong>.</blockquote>
+
+<p>WinUIModToggler does not maintain a second authoritative database of your mods. Instead, <code>ModScanner</code> enumerates the active game's <code>Mods/</code> folder, interprets folder names with <code>ModFolderParser</code>, enriches those results with optional user-managed namespace configuration, and projects everything into Browse:</p>
+
+<pre><code class="language-txt">Filesystem (ModsFolderPath/*)
+    ↓
+ModScanner + ModFolderParser
+    ↓
+ParsedMod / UnresolvedMod
+    ↓
+ModResolver (Managed vs. Inferred Namespace Resolution)
+    ↓
+ResolvedMod
+    ↓
+BrowsePageViewModel -&gt; Browse UI</code></pre>
+
+<p>Each stage owns a strict boundary:</p>
+
+<ul>
+  <li><strong>Filesystem:</strong> Determines what mods exist and whether each mod is enabled or disabled via its folder prefix.</li>
+  <li><strong>Naming Convention:</strong> Extracts namespace routing keyword, target, author, mod name, and version from the folder string.</li>
+  <li><strong>Namespace Configuration:</strong> Enriches managed namespaces with dimensions, icons, sections, and target keyword aliases.</li>
+  <li><strong>Browse:</strong> Organizes and presents resolved mods and delegates toggles to <code>AppRuntimeContext</code>.</li>
+</ul>
+
+<hr>
+
+<h2>1. Filesystem Interpretation</h2>
+
+<p>Every top-level subfolder inside <code>GameProfileSettings.ModsFolderPath</code> passes through <code>ModFolderParser.TryParse</code> using four compiled patterns:</p>
+
+<pre><code class="language-csharp">// &lt;Target&gt; (&lt;Author&gt;) - &lt;Mod Name&gt;
+private static readonly Regex ConventionRegex =
+    new(@"^(?&lt;target&gt;.+?)(?:\s*\((?&lt;author&gt;[^)]*)\))?\s*-\s*(?&lt;mod&gt;.+)$", RegexOptions.Compiled);
+
+// [Namespace] (&lt;Author&gt;) - &lt;Mod Name&gt; with no target.
+private static readonly Regex UntargetedConventionRegex =
+    new(@"^\((?&lt;author&gt;[^)]*)\)\s*-\s*(?&lt;mod&gt;.+)$", RegexOptions.Compiled);
+
+// [Namespace]
+private static readonly Regex NamespaceRegex =
+    new(@"^\[(?&lt;namespace&gt;[^\]]+)\]\s*(?&lt;rest&gt;.+)$", RegexOptions.Compiled);
+
+// Optional trailing version (e.g. " v1.2")
+private static readonly Regex VersionRegex =
+    new(@"^(?&lt;name&gt;.+?)\s+v(?&lt;version&gt;\d+(?:\.\d+)*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);</code></pre>
+
+<table>
+  <thead>
+    <tr>
+      <th>Parsed Field</th>
+      <th>Rule</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>IsDisabled</code></td>
+      <td>Matches <code>GameProfileSettings.DisabledFolderPrefix</code> (default <code>"DISABLED "</code>)</td>
+      <td><code>DISABLED ...</code> &rarr; <code>true</code></td>
+    </tr>
+    <tr>
+      <td><code>NamespaceRoutingKeyword</code></td>
+      <td>Leading <code>[Namespace]</code> tag. A targeted name without a tag uses <code>PrimaryNamespaceRoutingKeyword</code>, which must identify a managed namespace.</td>
+      <td><code>[Character] ...</code> &rarr; <code>"Character"</code></td>
+    </tr>
+    <tr>
+      <td><code>Target</code></td>
+      <td>Text before optional <code>(Author)</code> and <code> - </code> (empty string when untargeted)</td>
+      <td><code>Raiden (Damama) - ...</code> &rarr; <code>"Raiden"</code></td>
+    </tr>
+    <tr>
+      <td><code>Author</code></td>
+      <td>Optional parenthesized name immediately before <code> - </code></td>
+      <td><code>(Damama)</code> &rarr; <code>"Damama"</code></td>
+    </tr>
+    <tr>
+      <td><code>ModName</code></td>
+      <td>The name after the target or author separator, or immediately after the namespace tag when both are omitted.</td>
+      <td><code>Bunny Outfit</code></td>
+    </tr>
+    <tr>
+      <td><code>Version</code></td>
+      <td>Optional trailing <code>v&lt;digits&gt;</code> stripped from <code>ModName</code></td>
+      <td><code>v1.2</code> &rarr; <code>"1.2"</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<b-callout color="blue" icon="📝" heading="Canonical Naming Examples">
+  <ul>
+    <li><strong>Targeted with author &amp; version:</strong> <code>[Character] Raiden (Damama) - Bunny Outfit v1.2</code></li>
+    <li><strong>Disabled targeted mod:</strong> <code>DISABLED Raiden Shogun (Damama) - Bunny Outfit</code> (routes to Primary Namespace)</li>
+    <li><strong>Untargeted mod in an inferred namespace:</strong> <code>[Misc] TileGUI</code> (<code>Target = ""</code>, <code>Author = null</code>, <code>ModName = "TileGUI"</code>)</li>
+    <li><strong>Untargeted mod with an author:</strong> <code>[Misc] (NANAS) - GUITiles</code>. The parser also accepts <code>[Misc](NANAS) - GUITiles</code>.</li>
+    <li><strong>Untargeted name containing a dash:</strong> <code>[Misc] () - Paint - Pack</code>. An empty author field keeps the dash in the name distinct from the separator.</li>
+    <li><strong>Skipped folder:</strong> <code>DISABLED Clorinde (JR7)</code> has neither the targeted form nor an explicit namespace tag.</li>
+  </ul>
+</b-callout>
+
+<p>After stripping the disabled prefix, the parser requires a targeted name or an explicit namespace tag on the untargeted forms above. A failed parse goes to <code>ModScanResult.UnresolvedMods</code>. A successful parse still needs to pass namespace and target resolution before the app presents or toggles the mod.</p>
+
+<hr>
+
+<h2>2. Namespace</h2>
+
+<p>A <strong>Namespace</strong> establishes the interpretation domain for a mod:</p>
+
+<blockquote>What domain should this mod be interpreted in?</blockquote>
+
+<p>For instance, <code>[Character] Raiden (Damama) - Bunny Outfit</code> tells WinUIModToggler to interpret target <code>Raiden</code> within <code>Character</code>. Separate namespaces maintain completely independent target definitions:</p>
+
+<pre><code class="language-txt">Namespace: Character   | Target: Raiden       | ModName: Bunny Outfit
+Namespace: Weapon      | Target: Engulfing    | ModName: Red Glow
+Namespace: UI          | Target: Portraits    | ModName: Minimalist HUD</code></pre>
+
+<hr>
+
+<h2>3. Namespace Routing</h2>
+
+<p>Folder names use a bracketed prefix to route explicitly into a namespace (<code>[Character] ...</code>, <code>[Weapon] ...</code>, <code>[UI] ...</code>, <code>[Misc] ...</code>). Matching in <code>ModResolver</code> is case-insensitive against <code>NamespaceDefinition.RoutingKeyword</code>, which equals the namespace folder name under <code>Namespaces/</code> so filesystem layout matches runtime identity directly without hidden lookup tables.</p>
+
+<hr>
+
+<h2>4. Managed and Inferred Namespaces</h2>
+
+<p>After resolving a mod's routing keyword, <code>ModResolver</code> checks whether a matching configuration exists inside <code>GameProfile.Namespaces</code>:</p>
+
+<pre><code class="language-txt">Parsed NamespaceRoutingKeyword
+       │
+       ▼
+Exists in GameProfile.Namespaces?
+       │
+   ┌───┴───────────────────────────────┐
+  Yes                                  No
+   │                                   │
+   ▼                                   ▼
+Managed Namespace                 Explicit [Namespace] tag?
+Resolve a target in one section    Yes → Inferred namespace
+                                   No  → Skip folder</code></pre>
+
+<h3>Managed Namespace</h3>
+
+<p>A managed namespace supplies explicit configuration through <code>Dimensions.json</code>, <code>Sections.json</code>, and <code>Assets/</code>. <code>ModResolver</code> requires a target and compares it with <code>Targets[*].Keywords</code> case-insensitively.</p>
+
+<ul>
+  <li><strong>Exactly one matching section</strong> resolves the mod and supplies its <code>SectionDefinition</code>, <code>TargetDefinition</code>, and target display name.</li>
+  <li><strong>Missing target, zero matches, or multiple matching sections</strong> skip the folder. Browse, Settings, and mix operations share this rule.</li>
+</ul>
+
+<h3>Inferred Namespace</h3>
+
+<p>An explicit tag such as <code>[UI]</code> creates an inferred namespace when the profile has no matching namespace configuration. It accepts targeted folders such as <code>[UI] Portraits - Clean Icons</code> and untargeted folders such as <code>[UI] Clean Icons</code>. Browse groups them by target and shows untargeted mods under <strong>No Target</strong>.</p>
+
+<b-callout color="yellow" icon="📌" heading="Key Distinction">
+  <p>Inferred is not a separate namespace type stored in Settings — it simply means no managed configuration folder exists yet for that routing keyword.</p>
+</b-callout>
+
+<hr>
+
+<h2>5. Managed Sections, Targets &amp; Inferred Grouping</h2>
+
+<p>A managed namespace groups mods by explicit <strong>Sections</strong> paired with dimension tags and one or more matchable <strong>Targets</strong>:</p>
+
+<pre><code class="language-txt">Aether (Section Key: "aether", DisplayName: "Aether")
+├── Dimensions
+│   ├── element:    "anemo"
+│   ├── weaponType: "sword"
+│   ├── region:     "none"
+│   ├── gender:     "male"
+│   └── rarity:     "5-star"
+└── Targets
+    └── id: "default", displayName: "Aether"
+        └── keywords: ["TravelerBoy", "Aether", "Traveler Boy"]</code></pre>
+
+<ul>
+  <li><strong>Managed Namespace:</strong> Explicitly configured <code>SectionDefinition</code> groups + custom section icons + keyword alias resolution (e.g., <code>TravelerBoy - ...</code> and <code>Aether - ...</code> unify cleanly into section <code>Aether</code>).</li>
+  <li><strong>Inferred Namespace:</strong> Distinct parsed <code>Target</code> strings grouped case-insensitively, plus a synthetic <code>"No Target"</code> group (empty key) for untargeted mods like <code>[Misc] TileGUI</code> (<code>HasTarget = false</code>).</li>
+</ul>
+
+<hr>
+
+<h2>6. Primary Namespace &amp; Target Mutual Exclusion</h2>
+
+<ul>
+  <li><strong>Primary Namespace Default:</strong> When a targeted folder omits <code>[Namespace]</code>, <code>ModScanner</code> uses the profile's <code>PrimaryNamespaceRoutingKeyword</code>. The resolver requires that keyword to identify a managed namespace and the target to match one of its sections.</li>
+  <li><strong>Target Conflicts:</strong> <code>SelectionMixEngine.GetConflictKey</code> uses the namespace, section key, and resolved target ID for a managed target. It uses the namespace and parsed target text for a targeted mod in an inferred namespace. Untargeted mods can be enabled independently.</li>
+  <li><strong>Disk Toggling:</strong> When enabling a mod in Browse, <code>AppRuntimeContext</code> disables enabled mods with a matching conflict key before enabling the selected mod. The runtime uses the profile's <code>DisabledFolderPrefix</code> to rename folders and records the changes in the current mix.</li>
+</ul>
+
+<hr>
+
+<h2>7. Presets &amp; the Selection Mix</h2>
+
+<p>A <strong>preset</strong> is a named set of mods saved for one game profile. Open <strong>Presets</strong> to manage saved sets, or right-click a mod card in <strong>Browse</strong> or <strong>Selection</strong> to add it to a preset. Mod references use folder names with the disabled prefix stripped, so toggling a mod preserves its preset membership.</p>
+
+<p><strong>Selection</strong> shows which mods are enabled and how preset layers and manual changes contribute to the current mix. The <strong>Layers</strong> panel lists those contributions. Apply a preset from the Selection sidebar using one of two actions:</p>
+
+<ul>
+  <li><strong>Fill</strong> merges non-conflicting mods and keeps existing mods for occupied targets.</li>
+  <li><strong>Override</strong> merges the preset into the mix and replaces enabled mods with conflicting targets.</li>
+</ul>
+
+<p>Each preset application creates a separate layer, even when the same preset is applied twice. Fill layers are tinted teal, and Override layers are tinted amber. Hover over a preset layer's name to see its mode. A summary such as <code>⇄ 2, +1</code> means the layer replaced two mods on matching targets and increased the enabled count by one. When the enabled count stays the same, the signed count is omitted.</p>
+
+<p>The mix evaluates layers in order and skips preset entries that cannot be resolved. Manual toggles are recorded relative to the preceding layers. Restoring the same enabled state cancels the manual change. Removing any preset or manual layer reevaluates the enabled mods from the remaining layers. To start fresh, choose <strong>Clear</strong> to clear the layers and disable enabled mods, then apply a preset or select mods manually.</p>
+
+<hr>
+
+<h2>8. Complete Resolution Pipeline</h2>
+
+<pre><code class="language-txt">                 FILESYSTEM (ModsFolderPath)
+                             │
+                             ▼
+               ModScanner + ModFolderParser
+                             │
+             ┌───────────────┴───────────────┐
+             │                               │
+      UnresolvedMods                    ParsedMods
+                                             │
+                       (Namespace, Target, Author, ModName, Version, IsDisabled)
+                                             │
+                                             ▼
+                                        ModResolver
+                                             │
+                              ┌──────────────┴──────────────┐
+                              │                             │
+                      Managed Namespace             Inferred Namespace
+                  (Match Target.Keywords         (Group by Parsed Target
+                    -&gt; Section &amp; Target)             and "No Target")
+                              │                             │
+                              └──────────────┬──────────────┘
+                                             ▼
+                                        ResolvedMods
+                                             │
+                                             ▼
+                                BrowsePageViewModel / BrowsePage
+                           (Sections Sidebar + ModCard Grid + Toggle)</code></pre>
+
+<b-callout color="green" icon="✅" heading="End-to-End Summary">
+  <p><strong>The filesystem defines what mods exist and whether they are enabled. Namespaces provide domain context. Managed namespaces map keyword aliases, sections, icons, and dimensions. Inferred namespaces group directly by parsed targets. Browse presents the resolved mods. Selection combines presets and manual changes, and the runtime applies enabled states through folder renames.</strong></p>
+</b-callout>

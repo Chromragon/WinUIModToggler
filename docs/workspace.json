@@ -1,0 +1,11 @@
+{
+  "name": "WinUIModToggler Docs",
+  "version": "1.0.0",
+  "description": "Architecture, conceptual model, file structure, and feature documentation for WinUIModToggler.",
+  "created_at": "2026-11-11T18:15:00Z",
+  "default_page": "Pages/Introduction.html",
+  "settings": {
+    "theme": "dark",
+    "icon": "🎮"
+  }
+}

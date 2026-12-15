@@ -1,0 +1,264 @@
+<h1>🃏 Feature: Mod Cards &amp; Media</h1>
+
+<p>WinUIModToggler renders every mod with <code>ModCard</code>, a JSON-driven <code>CardTheme</code> WinUI 3 visual tree combining Windows Composition animations, centralized theme resource caching, theme-aware preview caching, and atomic clipboard preview editing.</p>
+
+<hr>
+
+<h2>1. Data-Driven Visual Tree (<code>ModCard</code>)</h2>
+
+<h3 id="card-theme-refresh">Refreshing card themes across tabs</h3>
+
+<p><code>CardThemeSelectionChanged</code> tells Browse, Selection, and Presets to re-resolve the effective theme. A list updates its cards when the selected theme ID changes. <code>CardThemeSaved</code> carries the saved theme ID and folder. Only lists using that ID replace their theme with the newly loaded snapshot. The resource service drops cached images from that theme folder before the card visuals rebuild.</p>
+
+<p>Both paths update the existing card view models. Retained card controls rebuild their visuals, and recycled controls compare the assigned theme snapshot with the one they last rendered. The list items and scroll position are preserved. Renaming a theme updates the catalog without firing a card theme save. A failed save emits no theme save notification.</p>
+
+<p><code>ModCard.xaml</code> establishes layered visual hosts so shadows cast beneath cards and active borders overlay cleanly without clipping:</p>
+
+<pre><code class="language-xml">&lt;Grid x:Name="CardRoot" PointerPressed="CardRoot_PointerPressed" RightTapped="Card_RightTapped"&gt;
+    &lt;Grid x:Name="ShadowCastGrid" /&gt;
+    &lt;Border x:Name="ShadowRect" Visibility="Collapsed"&gt;
+        &lt;Border.Shadow&gt;&lt;ThemeShadow x:Name="shadow" /&gt;&lt;/Border.Shadow&gt;
+    &lt;/Border&gt;
+    &lt;Grid x:Name="StackShadowHost" IsHitTestVisible="False" /&gt;
+    &lt;Border x:Name="CardContainer"&gt;
+        &lt;Border x:Name="InnerClippingBorder"&gt;&lt;Grid x:Name="ContentRootGrid" /&gt;&lt;/Border&gt;
+    &lt;/Border&gt;
+    &lt;Grid x:Name="OverlayRootGrid" IsHitTestVisible="False" /&gt;
+&lt;/Grid&gt;</code></pre>
+
+<ul>
+  <li><strong><code>CardRootElement</code> &amp; <code>CardStackElement</code>:</strong> Support <code>VStack</code>, <code>HStack</code>, and <code>Frame</code> containers with padding, spacing, independent corner clipping (<code>Composition.CreateGeometricClip</code>), borders, and optional inner shadows synced via <code>TransformToVisual(CardRoot)</code>.</li>
+  <li><strong>Brushes, Images &amp; Custom Fonts (<code>CardBrushType</code> + <code>CardThemeResourcesService</code>):</strong> Supports <code>None</code>, <code>SolidColor</code>, <code>LinearGradient</code>, <code>ThemeResource</code> (<code>CardThemeBrushKey</code>), <code>Pattern</code> (including legacy <code>DiagonalStripes</code>), and <code>BackdropBlur</code>. Because <code>ModCard</code> controls will be reused across multiple pages, shared theme visual assets are cached centrally in the singleton <code>CardThemeResourcesService</code> instead of statically inside <code>ModCard</code>: custom <code>.ttf</code>/<code>.otf</code> fonts (<code>GetOrLoadFont</code> using a WinUI font URI and the font's embedded family name), theme <code>Assets/</code> raster/SVG images (<code>GetOrLoadImage</code> / <code>InvalidateImageCache</code> / <code>InvalidateThemeImages</code>), and generated stripe tiles (<code>GetOrCreateStripeBitmap</code> / <code>ClearGeneratedGraphics</code>).</li>
+</ul>
+
+<table>
+  <thead>
+    <tr>
+      <th>Feature Group</th>
+      <th>Supported Values in <code>CardTheme.cs</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>CardElementType</code></strong></td>
+      <td><code>Root</code>, <code>HStack</code>, <code>VStack</code>, <code>Frame</code>, <code>Label</code>, <code>Image</code>, <code>Icon</code>, <code>FlipView</code>, <code>PrevButton</code>, <code>NextButton</code>, <code>ActiveBorder</code>, <code>Placeholder</code></td>
+    </tr>
+    <tr>
+      <td><strong><code>CardLabelBindingSource</code></strong></td>
+      <td><code>LiteralText</code>, <code>ModName</code>, <code>ModNameTruncated</code> (36-char word boundary), <code>TargetDisplayName</code>, <code>Author</code>, <code>Namespace</code>, <code>Version</code></td>
+    </tr>
+    <tr>
+      <td><strong><code>CardVisibilityCondition</code> (all rules must match)</strong></td>
+      <td>Page membership, primary namespace, target, author, version, activation state, and preview file presence. Each layer stores its own <code>visibilityConditions</code> list.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="layer-visibility">Evaluating layer visibility</h3>
+
+<p><code>ModCard.UpdateConditionalElementsAndLabels</code> checks the layer's <code>IsVisible</code> flag and every stored rule. The legacy <code>visibilityCondition</code> field loads as one rule, with <code>AlwaysShow</code> represented by an empty list.</p>
+
+<p><code>ModCardViewModel.CardPage</code> identifies Selection, Browse, or Presets in both live cards and the editor sample. One selected page stores an inclusion rule. Two pages store the exclusion of the remaining page. For example, <strong>On Selection or Browse</strong> stores <code>NotInPresetsPage</code>. All three need no page rule. The editor restores the selection after the segmented control loads, ignoring initialization events. Removing the summary clears all page rules, including older combinations.</p>
+
+<p><code>IsPrimaryNamespace</code> compares the resolved namespace routing keyword with the current profile's primary keyword without regard to case. Editor samples use the preview toggle directly. <code>IsNotPrimaryNamespace</code> matches the opposite case.</p>
+
+<h3 id="offscreen-card-shadows">Card shadows while scrolling</h3>
+
+<p>Browse, Selection, and Presets keep a card's drop shadows visible while any part of its row is in view. When the row clears either vertical edge, the card's root and stack shadows fade out over 100 ms and are then detached. Scrolling back into the row cancels the fade and restores the shadows immediately. Cards first realized offscreen start with their shadows hidden.</p>
+
+<p><code>ModGridShadowVisibility</code> compares each realized card's arranged row bounds with the repeater's effective viewport. It rechecks after layout so recycled cards follow their new row. The animation changes only the opacity of the shadow casters. Transition overlay copies and the Card Theme Editor keep their regular shadows.</p>
+
+<hr>
+
+<h2>2. Active border rendering and manual toggles</h2>
+
+<p><code>ActiveBorder</code> sits in <code>OverlayRootGrid</code>. The layer must be visible, its conditions must match, and the mod must be enabled. Older themes without <code>ActiveBorderSettings</code> use the original breathing colors and 1,500 ms cycle.</p>
+
+<ul>
+  <li><strong>Breathing.</strong> <code>ModCardAnimationSyncService.GetLoop</code> shares a Composition progress loop among cards using the same border definition. Progress goes from 0 to 1 and back over the configured duration. <code>ColorLerp</code> drives the stroke on a rounded <code>ShapeVisual</code>. Changing the editor sample's duration leaves other themes' clocks alone.</li>
+  <li><strong>Static.</strong> A XAML <code>Border</code> uses the same solid or linear gradient brush renderer as other fills. Each gradient stop contributes its own opacity.</li>
+</ul>
+
+<p><code>ModStatesChanged</code> carries the set of mods successfully changed by a manual toggle, including displaced mods. Preset updates send an empty set. Browse and Selection scope <code>IsManualActivationChange</code> to the corresponding state notifications.</p>
+
+<p><code>UpdateActiveBorderOpacity</code> fades the host over 140 ms between zero and the configured layer opacity. The breathing clock keeps running throughout. Repeated notifications for the same state leave the fade alone. Rebinding or unloading resets it. Initial display, scroll realization, preset updates, editor previews, and transition copies apply the state immediately.</p>
+
+<hr>
+
+<h2>3. Dynamic <code>CustomFlipView</code> &amp; Preview Image Cache</h2>
+
+<p><code>CustomFlipView</code> assigns cached <code>BitmapImage</code> instances directly to its image controls. It slides between previews of the same mod. When the card is rebound to another mod, the flip view replaces its preview list and clamps the current index.</p>
+
+<p>When a card binds, a bitmap already decoded in memory appears immediately. A preview decoded successfully from disk cache appears as soon as the decode finishes. If the first preview is visible and still loading from the original file, it fades in over 100 ms when ready. A backdrop with no preview restriction can remain visible while loading. <code>HasCardPreview</code> and <code>NoCardPreview</code> test file presence. The stored value <code>NoFullyVisibleCardPreview</code> (1) maps to Absent with the fade-in checkbox enabled. It matches when no file exists or when <code>_keepPreviewPlaceholder</code> is set during a first paste. Ordinary decoding and cache misses never set that flag.</p>
+
+<p>Card theme dimensions determine the viewport and clipping. The preview cache converts the viewport from device-independent units to physical pixels using the current WinUI rasterization scale.</p>
+
+<pre><code class="language-txt">CardTheme tree
+  ──&gt; CardThemeLayoutHelper.ResolveFlipViewDimensions(theme)
+        ├── subtracts ancestor BorderThickness * 2, Padding, Margin
+        ├── e.g. Default 250x400 card with inset Body -&gt; 238x388
+        ▼
+  CustomFlipView.SetViewportSize(width, height)
+        ├── Sets RectangleGeometry Clip &amp; slide stride (_itemWidth)
+        ├── Configures child Image controls (Stretch.UniformToFill)
+        ▼
+  PreviewImageCacheService.Get(path, _itemWidth, _itemHeight)
+        ├── Cache Key: (NormalizedPath without "DISABLED ", TargetW, TargetH)
+        ├── On memory miss: try the profile's matching disk PNG when caching is enabled
+        ├── On disk miss: bundled ImageMagick resizes and crops to the target pixel dimensions
+        └── Decode the PNG or fall back to the original file</code></pre>
+
+<ul>
+  <li><strong>Zero-Disk Cache Hits:</strong> <code>PreviewImageCacheService</code> normalizes enabled vs. disabled folder paths and keys bitmaps by <code>(Path, TargetWidth, TargetHeight)</code> so toggling mods keeps cached bitmaps in RAM without disk re-reads.</li>
+  <li><strong>Shared in-flight loads.</strong> Requests for the same path and target size reuse the same in-memory bitmap and load task.</li>
+  <li>After an on-disk reorder succeeds, <code>PreviewImageCacheService</code> moves cached bitmap entries to their new filenames for every decode size. The flip view reorders its existing image controls and keeps the moved preview selected.</li>
+</ul>
+
+<h3 id="preview-resizing">Preview resizing and ImageMagick packaging</h3>
+
+<p>Resizing the preview to the card's physical pixel dimensions with ImageMagick preserved more detail in a side-by-side test with WinUI scaling. On a cache miss, <code>PreviewImageCacheService</code> streams the source image to <code>magick.exe</code>. It resizes in linear RGB with Lanczos, center-crops to the viewport, and returns an sRGB PNG through stdout.</p>
+
+<p>Resized mod previews persist under <code>.cache/previews</code> in each game profile when disk caching is enabled. The filename fingerprint uses the normalized source path, source file length and timestamps, the target pixel dimensions, and a resize version. A disk hit skips ImageMagick. A missing or unreadable PNG falls back to the original preview pipeline. On first use, the app moves the earlier <code>PreviewCache</code> folder into the new layout if the destination is absent. Profile exports skip both cache folders. See <a href="Game%20Profiles%20%26%20Settings.html#disk-cache">Disk Cache settings</a> for the toggle and clearing behavior.</p>
+
+<p>Game profile and section icons share the background <code>ImageResizeService</code>. It preserves the aspect ratio and transparency and keeps the bitmaps in memory. The selector and Browse section list request 32-DIP variants. Game profile and section settings cards request 40-DIP variants. Icon resize failures fall back to WinUI loading the original. Adding, replacing, or removing a profile or section icon updates the icon revision used by both cached sizes. Replacing an icon with the same filename advances the revision too, so the next request decodes the new file.</p>
+
+<p id="icon-disk-cache">Resized game profile and section icons are saved as PNGs under <code>.cache/icons</code> in the owning game profile. The key includes a SHA-256 hash of the source bytes, the requested pixel size, and the resize version. A disk hit skips ImageMagick. A missing or unreadable cached image falls back to resizing from the source. Profile exports exclude the icon cache. <a href="Game%20Profiles%20%26%20Settings.html#disk-cache">Disk Cache settings</a></p>
+
+<p id="profile-icon-refresh">After a profile icon is saved or removed, <code>GameProfileIconChanged</code> refreshes the preview in Game Profile Details, the matching Game Profiles row, and the matching game selector entry in place. This also works when the replacement uses the same filename. Selecting the stored icon skips the copy and refreshes the bitmap. <a href="Game%20Profiles%20%26%20Settings.html#profile-and-section-icons">Profile and section icon controls</a></p>
+
+<p id="section-icon-refresh">After a section icon is saved or removed, the runtime publishes <code>SectionIconChanged</code> for that profile, namespace, and section. Section Details refreshes its icon in place, including when the path stays the same. Browse refreshes the matching row in place and re-runs the image binding even when the icon path is unchanged. The sidebar keeps its selection and scroll position. Removing an icon hides it, and adding it again displays the new bitmap without leaving Browse.</p>
+
+<p>If you select the section icon already in the namespace's <code>Assets</code> folder, the app skips copying the file onto itself and still refreshes the icon. A different file with the same filename follows the regular import flow.</p>
+
+<p>Process execution and streaming run off the UI thread with up to two resize processes at a time and a 15-second timeout per invocation. The cache dispatches <code>BitmapImage.SetSourceAsync</code> to the image's UI dispatcher. If ImageMagick is unavailable or resizing fails, the cache asks WinUI to decode the original file. The file stream permits renames while the load is in progress.</p>
+
+<p>The UI project ships the official ImageMagick 7.1.2-36 portable Q16-HDRI build for the selected architecture (x86, x64, or ARM64), plus the upstream configuration, license, and notices. The executable is resolved at <code>Tools\ImageMagick\magick.exe</code> relative to the app binary. The x64 Debug MSIX was checked for a single copy of the executable and its notices. MSBuild evaluation confirmed the x86 and ARM64 selections.</p>
+
+<h3 id="profile-preview-warmup">Preview warm-up at startup and profile switches</h3>
+
+<p><code>AppRuntimeContext.ProfileSelectionMods</code> publishes the selected profile together with the results of its completed mod scan. <code>MainCoordinatorPage</code> waits for the next render before starting <code>WarmProfilePreviewsAsync()</code>. A newer completed selection replaces the previous run, including a selection that clears the current game. Page unload also cancels the run.</p>
+
+<p>Changing or clearing the active profile releases the preview dictionary's bitmap references. Cards already fading out keep the images assigned to their XAML controls. A decode already in progress can finish on its original bitmap. The incoming profile gets a fresh memory cache and can reuse its disk PNGs. Section and game profile icon caches keep their existing lifetime.</p>
+
+<p>The cache looks for the first preview in every parsed mod folder from the active profile's completed scan. Folder discovery runs on a worker thread. The cache creates each bitmap on the UI dispatcher at low priority and waits for active preview loads before starting another speculative decode. Cards can request their previews immediately, including a bitmap already being warmed. One decode already in progress can still finish after a profile switch.</p>
+
+<p>Warm-up uses the normal cache key and the current card theme's target pixel dimensions. A failed speculative load releases its cache entry so a later card can retry. To check the behavior, switch from a cold startup to Browse, then change profiles quickly while previews are loading. Check that the incoming grid gets its previews and that pending warm-up work follows the latest profile.</p>
+
+<hr>
+
+<h2 id="mod-card-grid-transitions">4. Mod Card Grid Transitions</h2>
+
+<p>Browse, Selection, and Presets share <code>ModCardItemTemplate</code> and use <code>UniformGridLayout</code> inside a virtualized <code>ItemsRepeater</code>. Each page installs <code>ModCardTransitionProvider</code> after initializing the repeater. Browse dimension filters and Selection mix changes call <code>AdvancedCollectionView.RefreshFilter()</code>, which emits individual removals and insertions in the existing view. Presets uses <code>ModCardCollection.Sync()</code> to update its observable collection and reuse view models with matching folder paths. <a href="https://github.com/CommunityToolkit/Windows/blob/a6b4dc451c0e54dd29f58743894a956100e7f713/components/Collections/src/AdvancedCollectionView/AdvancedCollectionView.cs">Toolkit filter implementation</a></p>
+
+<h3 id="whole-grid-navigation">Whole-grid navigation</h3>
+
+<p><code>ModGridContentTransition</code> runs when the user switches game profiles on Selection, Browse, or Presets. Browse also uses it for namespace changes, section changes in Focused mode, and switching from Focused to Tracking. Presets uses it when the user chooses another preset. The transition affects the mod pane, including its empty state. The title bar and sidebar stay in place.</p>
+
+<ol>
+  <li>Fade the outgoing pane for 150 ms if it has visible content. Apply the new selection while the pane is hidden, clear any exit overlays, and suspend individual card transitions.</li>
+  <li>For a profile switch, <code>MainCoordinatorPage</code> keeps the latest choice from <code>GameProfileSelector</code> during the fade. Applying it queues view-model updates for the new profile. A low-priority dispatcher callback lets those updates run before resetting the scroll position and preparing the entrance.</li>
+  <li>On the next render, reveal the new pane at full opacity and slide it up by 140 layout units over 300 ms. At the end, clear the pane transform and resume individual card transitions.</li>
+</ol>
+
+<p>A pending profile choice still applies if the user leaves the tab before the fade ends. When Settings is open, the selector applies the choice immediately. The incoming pane starts its slide at full opacity, matching the forward tab navigation storyboard. The optional first-image fade runs independently of the pane. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/dxaml/phone/lib/ThemeTransitions.cpp#L2877-L2885">WinUI entrance storyboard</a></p>
+
+<p>To check a profile switch, scroll down on each mod tab, then select another game. The old pane should fade, and the new pane should slide in from its top scroll position without individual card animations. Try a profile with an empty grid, two quick selections, and switching tabs during the fade.</p>
+
+<h3>Overlapping cards and persistent gaps</h3>
+
+<ul>
+  <li>Changing a Browse dimension filter could leave small outgoing cards shrinking over full-size cards that had already taken their slots. Some changes left blank slots in the visible grid. The glitch also occurred with smaller filtered results.</li>
+  <li>Rapidly replacing the Selection mix with presets of roughly 34 and 36 mods eventually produced a blank slot that persisted until switching tabs and returning. This reproduced the issue with WinUI's stock provider outside the Filters dialog. Leaving the page detaches the item source, and rebinding a recycled card resets its composition scale, opacity, center point, and transform.</li>
+  <li>The stock provider temporarily offsets a card back to its old position when it crosses rows, then restores the saved transform before scaling it back in. An interrupted move can capture a temporary offset as the transform to restore. This is a plausible explanation for the persistent gaps. The actual visual transform at the time of the gap remains unverified. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/LinedFlowLayoutItemCollectionTransitionProvider.cpp#L134-L219">WinUI cross-row move implementation</a></li>
+  <li>Pausing transitions during live filtering cleared the artifacts in testing and made updates look abrupt. Keeping shrink-out and grow-in while skipping move animations cleared the persistent gaps in the reported retest. Immediate reflow could still put a surviving card underneath an outgoing card before the latter finished shrinking.</li>
+</ul>
+
+<h3>Shrink out, slide, and grow in</h3>
+
+<ol>
+  <li>WinUI assigns the new grid slots immediately. For a batch with removals, outgoing visuals shrink in their old slots. The provider holds surviving visuals at their old positions until shrink-out ends. If several arrange passes report a move for the same card, the provider takes its earliest old position and reads the current layout slot.</li>
+  <li>Retained cards slide to their assigned slots by animating their temporary offset to zero. Incoming cards wait for both shrink-out and repositioning when those phases are present, then grow from their centers. A batch consisting entirely of incoming cards starts grow-in immediately. Browse also animates reset removals when a reset produces incoming cards. Selection and Presets skip those reset removals in a mixed batch.</li>
+  <li>A removal-only reflow can bring a card in from outside the realized viewport with neither an add transition nor an old bound for a move. The provider checks the repeater's realized card slots at batch start and on subsequent layout updates. When a card without a scheduled transition overlaps an outgoing or held slot, a Composition opacity expression keeps it hidden until the shrink-out and slide phases finish. The visibility clock runs in the same Composition batch as the finite animations. Adjacent slots that only touch at an edge remain visible. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/TransitionManager.cpp#L56-L73">WinUI element preparation</a> <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/ItemsRepeater.cpp#L187-L201">WinUI move detection</a></li>
+  <li>When a new collection update interrupts an active animation, the provider stops the old animations at their final values, releases outgoing elements, and lets the latest layout settle. <code>RecycleGeneration</code> ensures cancellation only affects the same card attachment. Rebinding clears any prior opacity or transform animation before the shared template displays another mod.</li>
+</ol>
+
+<p>On tab entry, <code>UniformGridLayout</code> can realize the first card early as a sizing probe. WinUI can tag that preparation as an <code>Add</code> with a layout trigger. The provider accepts grow-in for additions tied to a collection insert or reset, so the sizing probe stays at its normal size while the page transition plays. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/UniformGridLayoutState.cpp#L39-L65">WinUI first-card measurement</a></p>
+
+<h3>Viewport entrances, exits, and scroll anchoring</h3>
+
+<p>Browse, Selection, and Presets pass the repeater's effective viewport to the shared provider and host a <code>ModCardExitOverlay</code>. Browse and Selection use <code>ModGridNarrowingTransition</code> when the visible collection narrows while scrolled down. It holds the old viewport on an overlay while WinUI settles the new scroll position. Each page decides which cards to keep visible during shrink-out. Presets resets the scroll position when the selected preset changes. <a href="Browse%20Page.html#scrolled-narrowing">Browse narrowing sequence</a></p>
+
+<p>The shared provider uses the following sequence for ordinary viewport transitions.</p>
+
+<ol>
+  <li><strong>Capture the old viewport.</strong> Before a Browse filter refresh on the shared path, Selection mix refresh, or Presets card sync, <code>ModCardExitOverlay.CaptureVisibleCards()</code> records the scroll offset, viewport bounds in the repeater's coordinates, and visible mods by view-model identity. It stores each visible card's layout slot, bounds relative to the overlay canvas, and selected preview index. The transition batch consumes the snapshot when it starts. An unused snapshot stays available for up to 250 ms so a batch that starts after the first render can still use it.</li>
+  <li><strong>Classify the change after layout.</strong> For insertions or a changed scroll offset, the provider maps captured screen bounds into the repeater's current coordinates. If a retained card has both a captured position and a valid destination slot inside the viewport, the provider schedules its move using the bound mod and the captured slot. This covers a recycled container that WinUI reports as an addition or for which it omits a move. The provider shifts the other recorded slots by the difference between viewport origins so WinUI's scroll-anchor adjustment does not change which side a card came from. A retained card enters from the top if its previous bounds were above the old viewport and from the bottom if they were below it. Each group starts in its final columns and shares a vertical offset that preserves row spacing. A card without old bounds that qualifies for a viewport entrance uses the bottom edge. A retained card already within half a layout unit of its final screen position stays visible in place. Newly added cards grow in.</li>
+  <li><strong>Animate viewport exits on copies.</strong> A retained mod that was visible before reflow and whose destination is now offscreen gets a temporary <code>ModCard</code> on the overlay canvas. The overlay uses the final slot when the destination has a container and the mod's final index relative to the visible range when it does not. Each copy uses the same view model, card theme, and selected cached preview. It starts at the pre-change screen position and slides vertically in its old column until it clears the viewport. Copies leaving through the same edge keep their row spacing. The canvas clips them at the viewport edge and draws them at full opacity while they leave.</li>
+  <li><strong>Keep the exit alive through recycling.</strong> The live card can be recycled or arranged offscreen independently of the copy. A follow-up layout batch for the same collection leaves an active overlay exit running. The provider listens for collection changes while that overlay is active, so a real update can still interrupt the batch. Completion or interruption releases the overlay visuals and the temporary collection subscription. Page unload also clears the capture and copies.</li>
+</ol>
+
+<p>WinUI's realization window extends beyond the visible pane. When a filter inserts many cards ahead of a visible mod, the new slot can fall outside that window before WinUI reports a move. A shorter viewport or fewer columns makes this easier to hit. One four-column repro logged eight old cards recycled and a new batch with 29 additions and zero moves. The previous cleanup path also allowed a follow-up layout batch to clear an active overlay mid-slide. Capturing visible cards before filtering and letting the overlay finish its own slide addresses both cases. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/ViewportManager.cpp#L123-L133">WinUI realization window</a> <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/TransitionManager.cpp#L75-L101">WinUI recycling and transition eligibility</a></p>
+
+<p>A scroll anchor can make a large change in layout coordinates look stationary. In the Anemo-to-All repro, <code>Sporty Outfit</code> changed its slot and the scroll offset by the same amount, from <code>2080</code> to <code>12064</code>. Screen-coordinate comparison keeps that card in place while true exits use the overlay and new items animate into the grid.</p>
+
+<h4 id="selection-after-manual-toggles">Selection scroll behavior when layers change</h4>
+
+<p>Disabling a mod by clicking its card updates the activation state and manual layer immediately. The card stays in the grid until Selection refreshes which mods it shows. Before refreshing for a layer action, Selection checks whether the action disabled a mod or the enabled count is smaller than the displayed count. That covers same-count Overrides and a Fill that clears enough manually disabled cards to shorten the grid. A Fill that only adds cards uses the ordinary provider.</p>
+
+<ol>
+  <li>When such a change starts scrolled down, Selection captures the visible cards before refreshing the existing collection. WinUI can keep its scroll anchor or clamp to the new bottom as layout settles. At the top, the ordinary provider handles the collection changes.</li>
+  <li>The overlay holds the previous view and only copies of cards removed from the source shrink. Surviving cards stay visible in their old positions while the destination grid settles, including when the destination card has yet to be realized.</li>
+  <li>After shrink-out, each surviving card that stays in view moves directly from its old screen position to its final slot. Cards already in their final slots stay still. Surviving copies whose destinations are offscreen slide out through the corresponding edge. Surviving cards that were outside the previous viewport slide in from their original edge.</li>
+  <li>Cards entering from above get a temporary higher <code>Canvas.ZIndex</code> so they pass in front of the cards already in the live grid. The provider restores their original stacking order on completion or interruption. Element clearing also restores it before recycling.</li>
+  <li>Mods absent from the previous collection grow into their final slots. This includes a replacement enabled by Override and a mod restored by removing an overriding layer. Grow-in starts after any slides or repositioning finish. When there is no movement, it starts as soon as shrink-out finishes.</li>
+</ol>
+
+<p>The movement batch gets its compositor from the overlay canvas. <code>ScrollView</code> controls the repeater's transform, and asking WinUI for the repeater's composition visual at this point can raise <code>Access denied</code> when the <code>Scale</code> property is in use.</p>
+
+
+<h3>Tuning and visual checks</h3>
+
+<p><code>ModCardTransitionProvider.cs</code> groups <code>ShrinkOutDuration</code>, <code>RepositionDuration</code>, <code>GrowInDuration</code>, their Bezier control points, and <code>ScaleOrigin</code> at the top of the class. The current sequence uses 170 ms for shrink-out, 140 ms for repositioning, and 170 ms for grow-in. A move phase with viewport entrances uses <code>ViewportEntranceDuration</code> (260 ms) for both local moves and those entrances so they finish together. Each batch runs the phases it needs. During investigation, one-second scale phases made the sequence and the unwanted tab-entry animation easier to see.</p>
+
+<ul>
+  <li>In Browse, narrow a large list at the top and while scrolled down. In both cases, outgoing cards finish shrinking before arrivals occupy their slots. While scrolled down, check that the arrivals enter from their previous edge in the destination viewport.</li>
+  <li>On Selection, Fill while scrolled partway down and check the slide-in edge of retained cards. From the bottom, disable enough cards that Fill reduces the scroll range and verify the shrink and slide sequence at the clamped position.</li>
+  <li>Apply and remove an Override while scrolled. Check that the outgoing card shrinks and its replacement grows into its slot, including when the total card count stays the same. Check that survivors still in view move directly to their final slots and retained cards entering from above draw in front of the cards they cross. Include a change that removes only offscreen cards and repeat updates quickly to check for persistent gaps or stale overlays.</li>
+  <li>On Presets, update the contents of a large selected preset while scrolled. Check that retained cards slide in from their previous edge. Switch between large presets and verify the grid returns to the top and settles to the selected preset.</li>
+  <li>Switch between populated tabs and verify the first card appears at full size. Check a batch of incoming cards for immediate grow-in, then check a mixed update for shrink-out, slide, and grow-in in that order.</li>
+  <li>If a gap persists, compare the expected mod at that index with <code>ItemsRepeater.TryGetElement(index)</code>. For a realized card, inspect its data context, layout slot, scale, opacity, and transform to distinguish a stale visual from a realization problem.</li>
+</ul>
+
+<h3>Recycled Cards and Delayed Unload</h3>
+
+<p>WinUI keeps the recycle pool on the shared template. Switching Browse to Focused mode can clear card bindings while the controls remain in the live tree. When the user leaves a populated Focused section, Selection can reuse those same card instances from the pool. <a href="https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Repeater/ItemTemplateWrapper.cpp#L83-L123">WinUI template recycling</a></p>
+
+<p>In the recorded Browse-to-Selection transition, a recycled card finished <code>Loaded</code> on Selection with its active border drawing attached. WinUI then delivered the queued <code>Unloaded</code> from the previous attachment while the card still reported <code>IsLoaded = true</code>. The old handler disposed the border drawing and unsubscribed from the current view model, leaving an enabled card with an empty border container. <a href="https://github.com/microsoft/microsoft-ui-xaml/issues/8342#issuecomment-2031017667">WinUI load and unload event ordering</a></p>
+
+<p><code>ModCard_Unloaded</code> checks <code>IsLoaded</code> before touching layout hooks, subscriptions, or composition resources. A card already active on another page keeps those resources. A detached card runs normal cleanup, and its next <code>Loaded</code> restores its border.</p>
+
+<hr>
+
+<h2>5. Preview Editing, Clipboard &amp; Shortcut Helpers</h2>
+
+<ul>
+  <li><strong>Context Menu (<kbd>Right-Click</kbd>):</strong> Opens <strong>Preview Image</strong> actions:
+    <ul>
+      <li><strong>Paste</strong> adds the first preview. Layers using <code>NoCardPreview</code> hide as soon as the preview is added. Once the preview loads, it fades in over the layers using <code>NoFullyVisibleCardPreview</code> with a 200 ms linear animation. Those layers hide when the fade ends.</li>
+      <li><strong>Paste and Replace</strong> keeps the selected preview visible while the replacement loads, then swaps that image in place.</li>
+      <li><strong>Paste Before</strong> and <strong>Paste After</strong> keep the current preview visible while the new bitmap loads, then slide to it.</li>
+      <li><strong>Move Backward</strong> and <strong>Move Forward</strong> each require a neighboring preview in that direction.</li>
+      <li><strong>Delete Current</strong> removes the selected file and keeps surviving filenames and cached bitmaps. Numbering can have gaps. Deleting the final preview restores the card theme's placeholder.</li>
+    </ul>
+  </li>
+  <li><code>ClipboardImageResolver</code> extracts clipboard images. When pasting or moving previews, <code>ModPreviewImages</code> stages the intended order and saves it as numbered files such as <code>card_preview_1.&lt;ext&gt;</code> and <code>card_preview_2.&lt;ext&gt;</code>. If an older <code>.modtoggler-preview-order.txt</code> is present, the next paste or move incorporates that order and removes the metadata file after a successful save.</li>
+  <li><strong>Mod details and web links.</strong> <strong>Open in Settings</strong> opens the card's Mod Details page. The <strong>Links</strong> submenu opens existing web shortcuts and offers a validated <strong>Create link</strong> modal. The submenu and Mod Details share the mod folder's <code>.url</code> files. <a href="Game%20Profiles%20%26%20Settings.html#mod-card-actions">Mod card Settings and link actions</a></li>
+</ul>
+
+<h3 id="preview-edits-across-tabs">Preview edits across tabs</h3>
+
+<p>Browse, Selection, and Presets keep their own card view models. The bug appeared when the only preview was deleted on one tab and a previously visited tab still had the deleted path. That stale path hid the card theme's placeholder, and a failed bitmap load exposed the black background.</p>
+
+<p>After a successful preview edit, <code>ModCard</code> reads the current paths, invalidates the affected cache entries or remaps them for a move, updates the originating card, and publishes <code>AppRuntimeContext.ModPreviewsChanged</code>. The event carries the profile ID, the parsed mod, and the folder path and preview list from the edit. Publishing after the cache update lets a card safely request the new bitmap when a replacement uses the same filename.</p>
+
+<p>Each page applies the update on the UI scheduler to existing cards in the matching profile and folder. If the shared <code>ParsedMod</code> has moved to a different folder before delivery, the card reads the paths from its current folder. The same card instances and collection order are retained. An empty preview list restores the theme's placeholder when the card is shown.</p>

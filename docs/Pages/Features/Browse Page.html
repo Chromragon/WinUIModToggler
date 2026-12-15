@@ -1,0 +1,162 @@
+<h1>🔍 Feature: Browse Page</h1>
+
+<p><code>BrowsePage</code> is the primary workspace where users switch namespaces, jump between sections, search targets, and toggle mods directly on disk.</p>
+
+<h2>1. Layout &amp; XAML Structure (<code>BrowsePage.xaml</code>)</h2>
+
+<p>The page uses a two-column layout: a virtualized scroll grid on the left and a <code>250 px</code> navigation rail on the right:</p>
+
+<pre><code class="language-xml">&lt;ScrollView x:Name="ModsScrollView" HorizontalContentAlignment="Center" IsTabStop="True"&gt;
+    &lt;ItemsRepeater x:Name="ModsRepeater" Margin="16" VerticalCacheLength="4.0"
+                   ItemTemplate="{StaticResource ModCardItemTemplate}"
+                   ItemsSource="{x:Bind ViewModel.Mods, Mode=OneWay}"&gt;
+        &lt;ItemsRepeater.Layout&gt;
+            &lt;UniformGridLayout MinItemWidth="250" MinItemHeight="400"
+                               MinColumnSpacing="16" MinRowSpacing="16"
+                               Orientation="Horizontal" ItemsJustification="Center" /&gt;
+        &lt;/ItemsRepeater.Layout&gt;
+    &lt;/ItemsRepeater&gt;
+&lt;/ScrollView&gt;</code></pre>
+
+<p><code>BrowsePage.xaml.cs</code> installs the shared <code>ModCardTransitionProvider</code> with <code>animateResetRemovals: true</code>. See <a href="Mod%20Cards%20%26%20Media.html">Mod Cards &amp; Media</a> for the transition sequence, virtualization failure, and regression checks.</p>
+
+<ul>
+  <li><strong>Main Content Grid (Left):</strong> <code>ModsScrollView</code> wrapping <code>ModsRepeater</code> (with <code>VerticalCacheLength="4.0"</code> caching ~2 viewports above and below) and <code>UniformGridLayout</code> rendering <code>ModCard</code> cards sized dynamically to the active card theme.</li>
+  <li><strong>Sidebar Rail (Right, <code>250 px</code>):</strong>
+    <ul>
+      <li><strong>Namespace Switcher:</strong> Single-select <code>TokenView</code> bound to <code>ViewModel.NamespaceSelection</code> listing the namespace routing keywords of resolved mods.</li>
+      <li><strong>Action Bar:</strong> <code>FiltersButton</code> opens the dimension filters for the current namespace and shows a marker while filters are active. A <code>Segmented</code> control switches between <code>Tracking</code> and <code>Focused</code>.</li>
+      <li><strong>Section Search:</strong> <code>SectionSearchTextBox</code> filtering <code>ViewModel.Sections</code> live by section display name.</li>
+      <li><strong>Sections List:</strong> Extended-selection <code>ListView</code> (<code>SectionsList</code>) displaying <code>32x32</code> section icons and names. Icon changes update the matching row without rebuilding the list. <a href="Mod%20Cards%20%26%20Media.html#section-icon-refresh">Section icon refresh</a></li>
+    </ul>
+  </li>
+</ul>
+
+<hr>
+
+<h2>2. Data Pipeline (<code>BrowsePageViewModel</code>)</h2>
+
+<p><code>BrowsePageViewModel</code> combines <code>_runtime.ParsedMods</code> and <code>_runtime.SelectedGameProfile</code> on the UI scheduler via <code>ObserveOnUI</code>:</p>
+
+<pre><code class="language-txt">ParsedMods + SelectedGameProfile
+  ├── AppRuntimeContext.GetCardThemeForProfile(profile)
+  ├── _runtime.ResolveMods(mods, profile)
+  ├── Extract distinct NamespaceRoutingKeywords -&gt; TokenView options
+  └── Selected Namespace changed (ChangeNamespace)
+        ├── Managed Namespace: group by each mod's resolved SectionDefinition
+        ├── Inferred Namespace: group by parsed Target + "No Target"
+        └── Populate _allSections + _allMods according to BrowseMode</code></pre>
+
+<h3 id="external-drive-load-delay">Possible Browse delay on external drives</h3>
+<p>Browse sometimes takes a while to open on the Genshin Impact123 profile, whose mods folder is on an external HDD. Drive wake-up is a hypothesis. Browse receives parsed mods from the runtime, then synchronously enumerates the mod folders for preview files while creating cards for the current namespace. The disk preview cache can skip resizing, but checking it still opens the source preview and reads its metadata.</p>
+<p>To distinguish wake-up from folder enumeration cost, compare opening Browse after the drive has been idle with opening it right after visiting the mods folder in File Explorer. If the delay also occurs while the drive is awake, time preview discovery separately from image loading.</p>
+
+<h3 id="tracking-section-order">Tracking grid section order</h3>
+
+<p>The Tracking grid groups cards by resolved section key and follows the sidebar's section order before filtering. Managed sections are ordered by display name. Inferred sections are ordered by target name, with <strong>No Target</strong> last. Cards retain their relative order within each section. Dimension filters narrow both views, while section search narrows the sidebar.</p>
+
+<p>Previously, the grid's raw routing-keyword order could separate cards in the same section. For example, retargeting an Aino mod to Aether can write <code>TravelerBoy</code> in its folder name. The card now appears with the other Aether cards near the top, and selecting Aether in the sidebar jumps to the first card in that group. <a href="Game%20Profiles%20%26%20Settings.html#change-mod-target">Changing a mod's target</a></p>
+
+<h3>Live dimension filtering</h3>
+
+<p><code>BrowseFiltersViewModel</code> remembers selected dimension values by game profile and namespace. An accepted toggle publishes <code>Filters.Changed</code> as soon as the selection changes. Repeating a pointer toggle on the same token within 300 ms restores the first selection and skips a second filter update. Keyboard input and selection synchronization reset the debounce. Resetting multiple dimensions publishes one change after clearing the selections.</p>
+
+<h4>Scroll behavior for filter changes</h4>
+
+<table>
+  <thead>
+    <tr><th>Result of the filter change</th><th>What happens in Browse</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Fewer matching mods at the top</td><td>The shared card transition runs in the current viewport.</td></tr>
+    <tr><td>Fewer matching mods while scrolled down</td><td>WinUI settles the destination scroll position while Browse holds the previous view on an overlay. Browse shrinks the outgoing copies, then slides the live destination cards in from the viewport edges.</td></tr>
+    <tr><td>More matching mods</td><td>WinUI can keep a visible card anchored while the expanded list takes layout. The scrollbar may move to another offset to keep that card in the same screen position. Cards around the anchor can enter, move, or leave.</td></tr>
+    <tr><td>Same number of matching mods</td><td>Browse applies the change in place. WinUI lays out the resulting collection and the provider animates the eligible changes.</td></tr>
+  </tbody>
+</table>
+
+<ol>
+  <li><code>BrowsePageViewModel</code> counts the matches in <code>_allMods</code> with <code>FilterMod</code> and compares that number with <code>Mods.Count</code>. <code>ModFiltersApplying</code> publishes whether the result is narrower just before the collection changes.</li>
+  <li><code>HandleFiltersApplying()</code> starts <code>ModGridNarrowingTransition</code> for narrowing more than half a layout unit below the top. It cancels any pending scroll jump. The shared transition path captures the offset and visible card positions through <code>ModCardExitOverlay</code>.</li>
+  <li><code>Mods.RefreshFilter()</code> and <code>Sections.RefreshFilter()</code> update the existing <code>AdvancedCollectionView</code> instances. <code>ModFiltersApplied</code> then updates the tracked sections without centering the sidebar selection. Namespace, mode, and focused-section changes use the separate content-refresh path. Sidebar search refreshes only the section view.</li>
+</ol>
+
+<h4 id="scrolled-narrowing">Narrowing while scrolled down</h4>
+
+<ol>
+  <li><strong>Capture the previous viewport.</strong> Before applying the filter, the controller saves each old mod's source index and copies the visible cards onto the overlay at their screen positions. Each copy keeps the bound mod, theme, and selected preview. The controller hides the live repeater and suspends its normal transitions while WinUI applies the collection changes.</li>
+  <li><strong>Wait for a destination.</strong> WinUI adjusts the scroll offset through its scroll anchoring and clamping. The controller samples the live grid after layout. It waits for an in-range offset and two matching frames of usable visible slots. It checks that each card's bound mod is still in the filtered source and uses the source's current index when the repeater reports a different index. Each source index can appear once in the visible result.</li>
+  <li><strong>Shrink the outgoing copies.</strong> A mod in the same screen position within half a layout unit of its previous slot is an anchor for this animation. Its overlay copy stays visible. The other copies shrink at their old positions over 170 ms. The live repeater stays hidden throughout shrink-out, including when new slots are realized during that phase. A filter with zero matches shrinks all outgoing copies.</li>
+  <li><strong>Reveal the destination.</strong> After shrink-out, the controller removes the outgoing copies and samples the live grid again. It waits for the destination slots to settle and validates the currently realized cards before starting their slide. A card that originally sat above or below the viewport enters from the corresponding edge. A previously visible card that changed rows enters from the side of its old row relative to its new row. Cards changing columns within one row enter from the edge nearest the old row. A mod newly present in the filtered source enters from above. The provider sets temporary vertical offsets and animates them to zero over 260 ms. The controller reveals the live grid once those offsets are set. The actual layout slots are already final. An anchor in the same position hands off from its overlay copy to the live card without a slide.</li>
+</ol>
+
+<p>Each layout wait is bounded to 250 ms. A timeout clears the overlay and reveals the live grid at WinUI's current offset. An update that interrupts shrink-out or a page unload also releases the overlay and restores the repeater.</p>
+
+<h4>Clamp timing and repeated repeater indices</h4>
+
+<p>In the 204-to-28-card repro, the scroll limit dropped from <code>20384</code> to <code>2080</code>. One animation callback still saw <code>20384/2080</code>. Another saw <code>2080/2080</code> after starting at <code>12064</code>. These show why a valid current offset alone cannot tell when the clamp happened or whether the destination slots are ready. The regular provider's scroll-limit guard can skip a batch when its captured or current offset remains outside the new limit.</p>
+
+<p>In the 204-to-63-card repro, WinUI reached <code>5824/5824</code> and arranged a full row followed by a three-card row. All seven cards reported repeater index <code>52</code>. Requiring the reported index to match the bound mod rejected every visible card, so the transition timed out even though the destination was visible. Looking up the bound mod in the filtered source lets those seven cards participate. A separate trace showed that revealing the live repeater at the start of shrink-out can paint destination cards behind the outgoing copies, which is why the two phases hand off only after shrink-out completes.</p>
+
+<h4>Visual regression checks</h4>
+
+<ul>
+  <li>From the middle and bottom of a large namespace, narrow the filter. Check that outgoing copies shrink in their old slots, anchors stay put, and the destination cards slide in after shrink-out. Include a clamp with no anchors and a partial last row.</li>
+  <li>Narrow while already at the top and confirm the card transition starts promptly. Try a filter with zero matches and then restore the full list.</li>
+  <li>Widen a filter while scrolled down. Confirm an anchored card stays in the same on-screen position, retained cards enter from their previous top or bottom edge, outgoing cards finish sliding past the edge, and added cards grow into their assigned slots. Repeat at the top after narrowing and widening farther down. Retained cards that are still visible should move from their captured positions before added cards grow in.</li>
+  <li>Repeat widening with a short viewport and toggle filters quickly. The final grid should match the latest filter and should have no persistent gaps or stale overlay cards.</li>
+</ul>
+
+<hr>
+
+<h2>3. Browse Modes: Tracking vs. Focused</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Mode</th>
+      <th>Grid Contents</th>
+      <th>Section Sidebar Behavior</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>Tracking</code> (Default)</strong></td>
+      <td>All visible mods for the active namespace</td>
+      <td>Clicking a section scrolls to its first mod; viewport scrolling updates <code>SectionsList.SelectedItems</code></td>
+    </tr>
+    <tr>
+      <td><strong><code>Focused</code></strong></td>
+      <td>Only mods from the selected section. Entering Focused mode or switching namespaces shows <strong>Select a section to see its mods</strong> until you choose a section.</td>
+      <td>Continuous scroll-based section tracking is disabled while inspecting one group</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h2>4. Grid Math, Viewport Tracking, Distant Jumps &amp; Keyboard Stepping</h2>
+
+<p><code>BrowsePage.xaml.cs</code> coordinates scroll alignment, section tracking, and keyboard row stepping. Browse, Selection, and Presets share <code>ModGridScrollNavigation</code>.</p>
+
+<ul>
+  <li><strong><code>BrowseGridLayout</code>:</strong> Computes columns from viewport width and active card theme bounds (<code>ItemWidth</code>, <code>ItemHeight</code>, spacing, top margin), calculating exact section jump offsets and row-snapped scroll targets without cutting cards mid-row.</li>
+  <li><strong>Section jumps and <kbd>Home</kbd>/<kbd>End</kbd></strong>
+    <ul>
+      <li>In the Browse sidebar, clicking a section in Tracking mode scrolls to its first mod. With focus in any mod grid, <kbd>Home</kbd> and <kbd>End</kbd> scroll to the top and bottom.</li>
+      <li><code>ModGridScrollNavigation</code> handles <kbd>Home</kbd> and <kbd>End</kbd> in <code>PreviewKeyDown</code> before the native scrolling handler runs. Holding either key triggers one jump, and WinUI still handles the arrow keys.</li>
+      <li>Destinations within eight viewport heights use a single animated <code>ScrollTo</code>. Longer jumps start an animated scroll four viewport heights toward the destination. After 150 ms, a one-shot dispatcher timer jumps to four viewport heights short of the destination and starts the final animated scroll. Skipping the middle reduces the number of virtualized rows the grid has to realize during the move.</li>
+      <li>A new navigation command, manual scrolling input, a grid content update, or unloading the scroll view cancels the pending jump timer.</li>
+    </ul>
+  </li>
+  <li><strong><code>BrowseSectionTracker</code>:</strong> Samples <code>ModsScrollView.ViewChanged</code> every <code>50 ms</code>, identifies fully visible rows, highlights active sections in <code>SectionsList</code>, and centers <code>FirstVisibleSection</code> unless suppressed by manual sidebar scroll (<code>_userScrolledSidebar</code>) or an in-flight section jump (<code>_isSectionNavigating</code>).</li>
+  <li><strong>Row Navigation Hotkeys (<kbd>W</kbd> / <kbd>S</kbd>):</strong> Outside text boxes, pressing <kbd>W</kbd> (up) or <kbd>S</kbd> (down) steps cleanly by whole rows via <code>BrowseGridLayout.CalculateNextScrollOffset</code>, guarded by an acceleration lead cap (<code>1.2 * RowPitch</code>) and distance-proportional cooldown (clamped <code>1 ms</code> to <code>500 ms</code>).</li>
+</ul>
+
+<hr>
+
+<h2>5. Toggling Mods &amp; Adding to Presets</h2>
+
+<p>Left-clicking a mod card calls <code>BrowsePageViewModel.ToggleModAsync</code>, which delegates to <code>AppRuntimeContext.ToggleModWithConflictsAsync</code>. When enabling a targeted mod, the runtime disables enabled mods with a matching conflict key before enabling the selected mod. Untargeted mods toggle independently.</p>
+
+<p>The runtime serializes the renames, suppresses watcher events from its own file operations, and records the resulting additions or removals in the current selection mix. Right-click a mod card and use the Presets menu to add it to an existing preset or create one with that mod.</p>

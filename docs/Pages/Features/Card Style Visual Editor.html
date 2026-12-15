@@ -1,0 +1,235 @@
+<h1>🎨 Feature: Card Theme Visual Editor</h1>
+
+<p>The Card Theme Visual Editor lets users design, preview, and persist JSON-based <code>CardTheme</code> skins (stored as <code>CardTheme.json</code>) without editing XAML by hand. Open it from <strong>Settings → Card Themes</strong> in a separate <code>CardThemeEditorWindow</code>.</p>
+
+<p>Select an editable theme in Card Themes to open its editor window. To customize <strong>Default Light</strong> or <strong>Default Dark</strong>, choose it under <strong>Start from</strong> when creating a theme. Use <strong>Duplicate</strong> on an editable theme to make a copy. Each new theme gets its own manifest and asset files. The built-in source folders live under <code>WinUIModToggler.AppRuntime/Assets/CardThemes</code> in the project.</p>
+
+<h3 id="default-light">Default Light</h3>
+<p>The bundled theme uses the Light 5 design and keeps the ID <code>builtin-light</code>. Existing app and profile selections pick up the updated design. Previously duplicated themes keep their own files.</p>
+<p>The card uses Segoe UI, a blue-gray outer border (<code>#B7C6DC</code>) and a lighter inner border (<code>#D2DBEA</code>). The shadow follows the card body. The active border breathes between <code>#329DEB</code> and <code>#4964D5</code>. Previous and Next sit 8 DIPs from their respective card edges.</p>
+<p>The footer and namespace badge each have a translucent base and an opaque background for cards without a preview. The badge appears only for non-primary namespaces outside Browse. Its shadow appears only without a preview. The striped placeholder keeps its cross and Empty label through the first pasted preview’s fade-in.</p>
+
+<h2>1. Three-Pane Studio Workspace (<code>CardThemeEditorWindow.xaml</code>)</h2>
+
+<p>The editor divides the window into layers and assets, a preview canvas, and a properties pane:</p>
+
+<pre><code class="language-xml">&lt;Grid.ColumnDefinitions&gt;
+    &lt;!-- Left Pane: Layers &amp; Assets --&gt;
+    &lt;ColumnDefinition Width="290" MinWidth="230" MaxWidth="420" /&gt;
+    &lt;ColumnDefinition Width="Auto" /&gt;
+    &lt;!-- Center Pane: Preview Canvas --&gt;
+    &lt;ColumnDefinition Width="*" MinWidth="350" /&gt;
+    &lt;ColumnDefinition Width="Auto" /&gt;
+    &lt;!-- Right Pane: Properties Frame --&gt;
+    &lt;ColumnDefinition Width="340" MinWidth="280" MaxWidth="460" /&gt;
+&lt;/Grid.ColumnDefinitions&gt;</code></pre>
+
+<hr>
+
+<h3 id="editor-title-bar">Editor window title bar</h3>
+
+<p>The editor uses a plain, draggable <code>Grid</code> registered with <code>Window.SetTitleBar</code>. It shows the app icon, the theme name with an asterisk for unsaved changes, and the <strong>Card Theme Editor</strong> subtitle. The grid reserves space for the native caption buttons using DPI-adjusted insets. When the window is inactive, the theme name and subtitle dim, while the icon and background keep their normal appearance.</p>
+
+<p>We replaced the WinUI <code>TitleBar</code> control after seeing cursor flicker while dragging numeric fields in the editor. The same field worked in App Settings, and even unbound fields flickered in both the editor's properties pane and preview pane. Freezing the title text did not stop the flicker. Removing the <code>TitleBar</code> control from the editor window did, so the grid preserves the header and window dragging without that control.</p>
+
+<h3 id="editor-menus">Menus and shortcuts</h3>
+<ul>
+  <li><strong>File → Save</strong> (<kbd>Ctrl+S</kbd>) writes <code>CardTheme.json</code> and publishes <code>CardThemeSaved</code> so cards using the theme can refresh. The menu item is available when there are unsaved changes. <kbd>Ctrl+S</kbd> commits a focused numeric field, hex color field, or font picker using its normal validation before saving. Focus stays in the field.</li>
+  <li><strong>File → Exit</strong> (<kbd>Ctrl+W</kbd>) and the window close button share the editor's confirmation modal. Choose <strong>Save</strong> to save and close, <strong>Discard</strong> to close without saving, or <strong>Cancel</strong> to keep editing.</li>
+  <li><strong>View → Editor mode</strong> follows the app setting or switches this editor window to Light or Dark.</li>
+</ul>
+
+<h4 id="preview-menu">Preview menu</h4>
+<ul>
+  <li><strong>Page.</strong> Shows the sample as it appears in Selection, Browse, or Presets.</li>
+  <li><strong>Mod state.</strong> Switches the sample between Enabled and Disabled to test activation rules and the active border.</li>
+  <li><strong>Metadata.</strong> Toggles primary namespace, target, author, and version. Turning a metadata field off makes the sample report it as absent, so visibility rules and the normal fallback labels behave as they do on a mod card.</li>
+  <li><strong>Choose preview image…</strong> Selects a local image and shows it right away. <strong>Show preview image</strong> switches between the image and placeholder while keeping the file selected.</li>
+</ul>
+<p><strong>Backdrop</strong> and <strong>Background tint</strong> each start at <strong>Use app setting</strong> and follow changes in App Settings until overridden. The choices are independent. <strong>None</strong> for Backdrop uses the solid theme fallback. <strong>No tint</strong> matches the app’s Default color preset. The title bar, menu, side panes, and dividers use solid surfaces. The canvas layers the same translucent content brush as the main app above the tint and behind the sample.</p>
+
+<h4 id="preview-tint-presets">Tint presets</h4>
+<p>Background tint shows up to ten swatches, with recent choices from the current editor session first and the remaining slots filled alphabetically. <strong>All tint presets…</strong> opens the alphabetical palette. The swatches appear without an entrance animation and scroll between the fixed title and footer.</p>
+<p>Selecting a swatch previews it on the canvas. <strong>Apply</strong> keeps it and adds it to recents. <strong>Cancel</strong>, the close button, and Escape restore the previous tint.</p>
+<p>Preview settings apply to the current editor session. The sample uses the live card renderer. Choosing a preview image leaves theme assets and mod folders unchanged.</p>
+
+<h2>2. Left Pane: Layers &amp; Assets</h2>
+
+<p>The Layers tree and Assets list scroll across the full width of the left pane, with their vertical scrollbars next to the divider. The tabs, import button, and list rows keep a 12-DIP horizontal inset.</p>
+
+<ul>
+  <li><strong>Layers Tab (<code>ElementTreeView</code>):</strong> Interactive element hierarchy bound to <code>ViewModel.RootNodes</code>:
+    <ul>
+      <li>On opening, Card (Root) is expanded and its immediate children are collapsed. Opening one of those groups reveals its already-expanded descendants. The tree skips the entrance animation and keeps its content and reorder transitions.</li>
+      <li>Drag layers to reorder them or move them between containers. After a drop, <code>EnforceAndSyncTreeHierarchy</code> keeps leaf layers childless and restores the pinned group.</li>
+      <li>Eye icon toggle (<code>ToggleVisibility</code>) for hiding or showing non-root layers in the tree.</li>
+      <li>Context menu (<kbd>Right-Click</kbd>): <strong>Add Element</strong> (<code>HStack</code>, <code>VStack</code>, <code>Frame</code>, <code>Label</code>, <code>Image</code>, <code>Icon</code>), <strong>Duplicate</strong>, <strong>Wrap in Stack</strong>, <strong>Rename…</strong>, and <strong>Delete</strong>. System elements (<code>FlipView</code>, <code>PrevButton</code>, <code>NextButton</code>, <code>ActiveBorder</code>) cannot be renamed, duplicated, or deleted. The root also has a fixed name.</li>
+    </ul>
+  </li>
+  <li><strong>Assets Tab:</strong> Imports <code>.ttf</code>/<code>.otf</code> fonts and images/SVGs directly into the active theme's <code>Assets/</code> folder via <code>AppRuntimeContext</code>. Each row shows the asset icon, filename, and a remove button at the right edge. The list skips the entrance animation. Importing or deleting files updates the affected rows in place and preserves the other rows.</li>
+</ul>
+
+<hr>
+
+<p><strong>Rename…</strong> opens a dialog with the current layer name. Saving updates the layer tree and properties immediately. Use <strong>File → Save</strong> to write the new name to disk.</p>
+
+<h3 id="duplicate-layers">Duplicating layers</h3>
+<p>Right-click a custom layer and choose <strong>Duplicate</strong>. The editor places the copy after the original and copies its custom descendants with fresh IDs. The duplicate starts collapsed with its descendants already expanded. It skips system layers at every depth. For example, duplicating Card Body copies the background and footer while the original FlipView stays in Card Body.</p>
+<p>To copy the full layer tree, including system layers, use <strong>Duplicate</strong> from the Card Themes page.</p>
+
+<h3 id="pinned-layers">Pinned layers</h3>
+<p><strong>Active Border</strong>, <strong>Previous Button</strong>, and <strong>Next Button</strong> stay at the end of <strong>Card (Root)</strong>, in that order. The root and these three layers cannot be dragged. New layers and layers dropped at the root go above the pinned group so the navigation buttons remain accessible.</p>
+<p><strong>FlipView (Preview)</strong> stays movable. You can drag it into a frame or stack, or back to the root. When opening older themes, the editor moves nested pinned layers to the root in memory before recording the initial snapshot. Opening a theme alone leaves its file and unsaved status unchanged.</p>
+
+<h3 id="delete-layers-assets">Deleting layers and assets</h3>
+<p>Both confirmation dialogs open in the editor window with <strong>Cancel</strong> focused. Closing the dialog or pressing Escape cancels the deletion.</p>
+<ul>
+  <li><strong>Layers.</strong> Right-click a custom layer and choose <strong>Delete</strong>. Confirming removes it and its custom descendants. An information bar names any nested system layers that will move to <strong>Card (Root)</strong>. For example, deleting Card Body preserves its FlipView and its settings. Save the theme to persist the change.</li>
+  <li><strong>Assets.</strong> Use the remove button beside the filename. Confirming permanently deletes the file from this theme’s <code>Assets/</code> folder immediately. Discarding unsaved theme changes cannot restore it.</li>
+</ul>
+
+<h4 id="replacing-theme-assets">Restoring or replacing an image asset</h4>
+<p>Image layers reference assets by filename. Deleting an image leaves any existing references in place, even though the picker shows no selection while the file is missing. Reimport a file with exactly the same filename, including its extension, to restore those references. Every image layer using that name can pick it up again without a theme save.</p>
+<p>Importing or deleting an asset evicts its exact path from the theme image cache and refreshes the editor preview and app cards using that theme. A replacement with the same filename loads the new file contents. Asset operations take effect on disk immediately, while layer edits are written to the theme manifest when you save.</p>
+
+<p>Each editor window owns its own modal host and service. The close confirmation and save error dialogs use the editor's current Light or Dark mode.</p>
+
+<h2>3. Center &amp; Right Panes: Live Preview &amp; Properties</h2>
+
+<h3 id="numeric-property-fields">Editing numeric properties</h3>
+
+<p>The drag icon adjusts the value without showing a hover tooltip. Hover over the icon for the horizontal resize cursor.</p>
+
+<p>Type a value and press Enter or leave the field to apply it. Up and Down adjust the value by one step. Escape restores the current value. Drag the icon left or right to adjust the value in the live preview. Each step takes 8 DIPs of horizontal movement, and the field limits edits to its allowed range. Opacity values display a percent sign, and shadow depth uses whole numbers. Fixed Width and Fixed Height control whether their fields are editable.</p>
+
+<h3 id="fill-brushes">Fill brushes</h3>
+
+<p>For <strong>Solid Color</strong>, edit the six-digit RGB hex value and opacity on the same row. Select the swatch to open the Toolkit color picker. Drag in the color square or adjust the hue slider to update the hex value and live preview. The swatch shows the color at full opacity.</p>
+
+<p><strong>Pattern (Stripes)</strong> is available for background fills. Choose either diagonal direction, horizontal, or vertical. Base and stripe colors each have their own opacity. Stripe spacing controls the pattern interval. Legacy diagonal stripes retain their original direction and opacity. The text fill picker omits patterns.</p>
+
+<h4 id="gradient-stops">Linear gradients</h4>
+
+<p>Each row contains a position from 0% to 100%, a color swatch and hex value, opacity, and a remove button. Select <strong>+</strong> to insert a stop halfway through the widest gap, including gaps at the ends. It copies the preceding stop's color and opacity, or the first stop's values when inserted before it. At least two stops must remain.</p>
+
+<p>Rows keep their place while you drag a position. The renderer sorts stops by position when drawing. Older gradients can have a brush-wide opacity multiplier. The editor displays each stop's effective opacity and folds the multiplier into the stops when editing opacity or leaving the gradient brush. Opening the layer alone leaves saved values intact.</p>
+
+<h4 id="theme-brushes">Theme resources and blur</h4>
+
+<p>The <strong>Theme resource</strong> brush picker offers Card background, Layer fill, Card border, Primary text, Secondary text, and Accent. Choose <strong>None</strong> under <strong>Brush type</strong>. If a saved theme already uses a legacy resource, that brush keeps its value and the picker still shows it. A legacy Theme resource set to None appears as Brush type None.</p>
+
+<p>Choose <strong>Backdrop Blur</strong> as the fill's brush type to blur the content behind that layer. <strong>Blur Amount</strong> defaults to 5, accepts values from 0 to 250, and is saved with the theme. A value of 0 disables the blur. To improve text contrast over a preview, place a translucent fill above the blur and below the text.</p>
+
+<h3 id="preview-visibility-conditions">Layer visibility conditions</h3>
+
+<p>Select a stack, frame, label, image, or icon and open <strong>Visibility Conditions → Configure conditions…</strong>. The dialog starts with the layer's current settings. <strong>Done</strong> applies the edits together. <strong>Cancel</strong> leaves the layer unchanged. Use <strong>File → Save</strong> to persist the theme.</p>
+
+<p>The layer must be enabled in the tree and <strong>all configured conditions must match</strong>. Within the Page group, any selected page matches. For example, select Selection and Browse and set Author to Present to show a credit only on those two pages when an author is available.</p>
+
+<table>
+  <thead><tr><th>Group</th><th>How to configure it</th></tr></thead>
+  <tbody>
+    <tr><td>Page</td><td>Select one or more of Selection, Browse, and Presets. All three are selected by default. The last selected page stays selected. Use <strong>Preview → Page</strong> to check each tab.</td></tr>
+    <tr><td>Metadata</td><td>Set Namespace to Any, Primary, or Other. Primary follows the game profile's primary namespace. Use <strong>Preview → Use primary namespace</strong> to test both cases. Target, Author, and Version each offer Any, Present, or Absent.</td></tr>
+    <tr><td>Activation</td><td>Choose Any, Enabled, or Disabled for the mod state.</td></tr>
+    <tr><td>Preview</td><td>Choose Any, Present, or Absent based on whether the mod has a preview file. Absent also offers <strong>Keep visible during preview fade-in</strong>, unchecked by default.</td></tr>
+  </tbody>
+</table>
+
+<p>The sidebar shows only active restrictions. The selected pages share one summary, such as <strong>On Selection or Browse</strong>. Removing that summary restores all three pages. Removing any other summary resets that property to Any. Teal and amber tints distinguish positive and negative rules. The text carries the same meaning in high contrast.</p>
+
+<h4 id="first-preview-visibility">Keeping a placeholder during the first paste</h4>
+
+<p>Use <strong>Absent</strong> for a placeholder icon or label. Normally it hides as soon as the first preview is added. Enable <strong>Keep visible during preview fade-in</strong> to keep it underneath the incoming image while the first paste loads and fades in. The <strong>No preview</strong> summary shows a second line when this option is on.</p>
+
+<p>Opening a tab, starting the app, or scrolling an existing preview into view does not trigger this option. For a background that should also show while existing images load, leave its Preview setting at Any and put it behind the preview layer. Deleting the last preview restores layers set to Absent.</p>
+
+<h3 id="stroke-width">Editing sides and corners</h3>
+<p>Margin, Grid Margin, Padding, Stroke Width, and Corner Radius share the same four-value control. The main field is always visible and shows <strong>Mixed</strong> when the values differ. Entering a number there applies it to all four sides or corners.</p>
+<p>Use the button beside the main field to show or hide the individual controls. The icon follows the native WinUI toggle foreground in both states, including a dark icon on the dark-mode accent background when checked. Mixed values start expanded when you open a layer’s properties. Showing or hiding the fields preserves all values. To make a three-sided stroke, set Stroke Width to 2, reveal the individual widths, then set Top to 0.</p>
+<p><strong>Stroke</strong> groups width, color, and opacity. <strong>Corner Radius</strong> has its own section and also appears on image layers. The separate Active Border layer keeps a single width and radius.</p>
+<p>Uniform widths use <code>borderThickness</code>. Edits that produce different widths store <code>borderSides</code>. Existing per-side values take precedence when opening a theme. The renderer and preview sizing code account for both widths on each axis.</p>
+
+<h3 id="active-border">Active border</h3>
+
+<p>Select <strong>Active Border</strong> in Layers. Both styles use the layer opacity, border thickness, and corner radius.</p>
+<ul>
+  <li><strong>Breathing</strong> cycles from the start color to the end color and back. Cycle Duration covers the full round trip and accepts 100 to 60,000 ms. Existing themes default to <code>#F9DA00</code> and <code>#8FBB00</code> over 1,500 ms.</li>
+  <li><strong>Static</strong> offers a solid color or a linear gradient with editable stops. Switching styles preserves the other style's settings.</li>
+</ul>
+<p>On live cards, both styles fade in or out over 140 ms after a manual toggle. Enabling a conflicting mod also fades out the displaced card's border if it is visible. Navigation, scrolling, preset changes, and the editor sample show the current state immediately.</p>
+
+<h3 id="property-sections">Typography and imported fonts</h3>
+
+<p>Focus <strong>Font Family</strong> to browse imported fonts and installed Windows families. Search ignores case and ranks names starting with the query first. Choose a suggestion or type an exact name and press Enter or move focus away. Partial searches leave the preview unchanged. An unmatched entry restores the previous family.</p>
+
+<p>Imported fonts appear under the asset filename without its extension. WinUI loads the embedded family name from a hashed copy in the app-local <code>CardThemeFonts</code> folder. The original stays in the theme's <code>Assets/</code> folder.</p>
+
+<p>Choose Light, Regular, Medium, Semibold, Bold, or Black in <strong>Weight</strong>. Older themes map their Bold checkbox to Bold or Regular. Italic and Line Height Trimming remain available. The <strong>Target</strong> content source uses the target display name.</p>
+
+<h4 id="label-truncation">Truncation</h4>
+<ul>
+  <li><strong>None.</strong> Passes the full label to layout.</li>
+  <li><strong>Fit width.</strong> Adds an ellipsis when text exceeds its layout width. A Scale to Fit stack measures the label at its natural width before shrinking it. If the label has no fixed width, a warning suggests setting one or choosing Character limit.</li>
+  <li><strong>Character limit.</strong> Shortens the text before layout, so Scale to Fit can scale the result. Max characters defaults to 32 and counts the ellipsis as one character.</li>
+</ul>
+<p>The bundled themes use Mod Name as the source. Older imported themes can still load the fixed-length legacy source. Saved Ellipsis settings map to Fit width or None. Default Light limits Mod Name to 32 and Target and Author to 16 each. Its Empty label uses None.</p>
+
+<h4 id="text-underline-and-foreground">Underlines and text rendering</h4>
+<p>The native Underline experiment worked with a solid foreground, while the gradient foreground path did not show the decoration. To create the effect with any supported stroke color, wrap the label in a stack, set a bottom-only stroke, and use bottom padding to set the gap. The line follows the stack width, and its stroke color, opacity, and thickness are configurable.</p>
+<p>The renderer still wraps a solid label foreground in a two-stop gradient with identical colors. Commit <code>a97c91a</code> added it to work around Direct2D text dimming over repeating gradient shaders. Commit <code>0618b01</code> switched the stripe pattern to a cached bitmap. The dimming was not observed in testing after that switch. We kept the workaround as a precaution against rendering regressions.</p>
+
+<h3>Property pages</h3>
+
+<p>Image, text, icon, frame, and stack layers put <strong>Margin</strong> directly after <strong>Visibility Conditions</strong>. Frames and stacks follow it with <strong>Padding</strong>. Size and Alignment come next, followed by the element’s own settings. On stacks, Auto Layout and Content Alignment follow Alignment.</p>
+<p><strong>Image Source</strong> contains Asset and Stretch. If the theme has no image assets, the picker is disabled and shows <strong>No image assets</strong>. It refreshes after importing or deleting assets. The Asset label stays readable. Corner Radius is the final image section.</p>
+<p>In <strong>Fill</strong>, Brush Type takes the full row. Theme Resource places Opacity beside Theme Brush, and Backdrop Blur places it beside Blur Amount.</p>
+
+
+
+<table>
+  <thead>
+    <tr>
+      <th>Property Page</th>
+      <th>Target Element(s)</th>
+      <th>Editable Sections</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>RootPropertiesPage</code></td>
+      <td><code>Card (Root)</code></td>
+      <td>Size, content alignment, padding, background &amp; border brushes, corner radius, border thickness, and card shadow</td>
+    </tr>
+    <tr>
+      <td><code>StackPropertiesPage</code></td>
+      <td><code>HStack</code>, <code>VStack</code>, <code>Frame</code></td>
+      <td>Fill, stroke, corner radius, shadow, padding, margin, alignment, and visibility. Stacks also offer direction, spacing, and <code>ScaleToFit</code>.</td>
+    </tr>
+    <tr>
+      <td><code>LabelPropertiesPage</code></td>
+      <td><code>Label</code></td>
+      <td>Binding source or literal text, font family (including style <code>.ttf</code>/<code>.otf</code>), size, weight, italic, line height trimming, and truncation</td>
+    </tr>
+    <tr>
+      <td><code>ImagePropertiesPage</code> / <code>IconPropertiesPage</code></td>
+      <td><code>Image</code> / <code>Icon</code></td>
+      <td>Asset picker / glyph &amp; SVG source, stretch mode, tint brush, corner radius, and layout box</td>
+    </tr>
+    <tr>
+      <td><code>SystemPropertiesPage</code></td>
+      <td><code>PrevButton</code>, <code>NextButton</code>, <code>ActiveBorder</code>, <code>FlipView</code></td>
+      <td>Layer opacity, alignment and margins for navigation buttons, and the active border style, colors, timing, fill, thickness, and corner radius</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The root, stack, and image controls use the four corner values independently. Equal corner values use a rounded rectangle sized to the element. Different corner values use a sized path with a separate radius at each corner.</p>
+
+<b-callout color="blue" icon="🧩" heading="Shared Modular Property Sections">
+  <p>Every properties page composes reusable ViewModel + UserControl modules wired to a shared <code>NotifyElementModified</code> callback:</p>
+  <ul>
+    <li><strong>Layout &amp; Container:</strong> <code>LayerIdentitySection</code>, <code>SizeSection</code>, <code>AlignmentSection</code>, <code>AutoLayoutSection</code>, <code>PaddingSection</code>, <code>MarginSection</code></li>
+    <li><strong>Visual &amp; Content:</strong> <code>FillSection</code>, <code>StrokeSection</code>, <code>EffectsSection</code>, <code>TypographySection</code>, <code>ImageSection</code>, <code>IconSection</code>, <code>VisibilitySection</code>, <code>SystemElementSection</code></li>
+  </ul>
+</b-callout>

@@ -1,0 +1,154 @@
+<h1>⚡ System Architecture &amp; Runtime Pipeline</h1>
+
+<p>WinUIModToggler separates filesystem domain logic, reactive UI primitives, presentation ViewModels, and WinUI 3 controls into four main projects under <code>WinUIModToggler.slnx</code>.</p>
+
+<h2>1. Solution Topology</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Assembly</th>
+      <th>Layer</th>
+      <th>Key Responsibilities &amp; Types</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>WinUIModToggler.AppRuntime</code></td>
+      <td>Domain &amp; Disk</td>
+      <td>Pure .NET 9 models (<code>GameProfile</code>, <code>ParsedMod</code>, <code>ResolvedMod</code>, <code>CardTheme</code>), central <code>AppRuntimeContext</code>, scanning, parsing, resolution, watching, renaming, preview images, <code>.url</code> links, INI keybind edits, and <code>.modtoggler</code> packaging</td>
+    </tr>
+    <tr>
+      <td><code>WinUIToggler.UIPrimitives</code></td>
+      <td>Reactive Base</td>
+      <td>UI-agnostic Rx scheduling (<code>IUiScheduler</code>, <code>ObserveOnUI</code>), <code>LoadingState</code>, <code>Selection&lt;T&gt;</code>, and validated <code>FormGroup</code> / <code>Validators</code></td>
+    </tr>
+    <tr>
+      <td><code>WinUIModToggler.ViewModels</code></td>
+      <td>Presentation</td>
+      <td>CommunityToolkit.Mvvm ViewModels: <code>MainPageViewModel</code>, <code>BrowsePageViewModel</code>, <code>SelectionPageViewModel</code>, <code>PresetsPageViewModel</code>, <code>ModCardViewModel</code>, <code>CardThemesPageViewModel</code>, <code>CardThemeEditorViewModel</code>, profile &amp; namespace editors</td>
+    </tr>
+    <tr>
+      <td><code>WinUIModToggler.UI</code></td>
+      <td>WinUI 3 Host</td>
+      <td>Desktop shell (+ <code>.wapproj</code> packaging), AOT bindings, <code>ModCard</code>, <code>CustomFlipView</code>, Composition animations, layout calculators, and coordinator Frames</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The solution also bundles source-included libraries directly: <code>CommunityToolkit.DependencyPropertyGenerator</code> and <code>CommunityToolkit.TokenView</code>.</p>
+
+<h3 id="shared-settings-cards">Shared settings controls</h3>
+
+<p>Settings pages use the shared <code>SettingsCard</code> and <code>SettingsExpander</code> controls. <code>SettingsCardLayout</code> measures the available width and the action controls during layout. It puts the actions beside the heading at wider widths and below it when the row needs to wrap. This lets the card settle on its layout from the available space during measurement. Clickable cards can show a chevron and also host their own row buttons. An expander highlights its full header as the expand and collapse button.</p>
+
+<hr>
+
+<h2>2. Dependency Injection &amp; Startup Sequence</h2>
+
+<p><code>App.xaml.cs</code> wires <code>Microsoft.Extensions.DependencyInjection</code>, creates <code>MainWindow</code> with <code>ExtendsContentIntoTitleBar</code> and <code>TitleBarHeightOption.Tall</code>, then loads the workspace preferences and profiles off the UI thread. Before activating the window it centers it at the saved <a href="Features/Game%20Profiles%20%26%20Settings.html#launch-window-size">launch size</a>, which defaults to 1346 × 952 DIP.</p>
+
+<pre><code class="language-csharp">protected override async void OnLaunched(LaunchActivatedEventArgs args)
+{
+    MainWindow = new MainWindow();
+
+    await InitializeApplicationAsync();
+
+    MainWindow.Activate();
+}
+
+private async Task InitializeApplicationAsync()
+{
+    var runtimeContext = Services.GetRequiredService&lt;AppRuntimeContext&gt;();
+
+    // Offload heavy directory/file scanning to a background thread
+    await Task.Run(() =&gt; runtimeContext.Initialize());
+}</code></pre>
+
+<h3 id="startup-single-instance">Repeat launches</h3>
+
+<p>The custom <code>Program.Main</code> registers a Windows App SDK <code>AppInstance</code> key before starting XAML. A repeat launch forwards its activation to the running process and exits before creating a window or initializing the mod workspace. Redirection runs on a worker thread with a 10-second timeout.</p>
+
+<p>The running instance handles the activation on its UI dispatcher. <code>MainWindow.BringToForeground()</code> restores the main window if it is minimized, then brings that window forward. An activation received while the first window is still hidden leaves its initial show to normal startup.</p>
+
+<h3 id="startup-shell-reveal">Progressive shell reveal</h3>
+
+<p>When <code>MainCoordinatorPage</code> loads, it shows <code>GameProfileSelector</code> immediately. After 400 ms, it navigates <code>ContentFrame</code> to the initial route, highlights that tab, and starts the navigation and preview warm-up subscriptions. In a startup test, navigating the frame immediately produced a brief black flash. The delay gives the shell time to paint before the first page mounts.</p>
+
+<h3 id="startup-selector-dimming">Main window title bar and selector dimming</h3>
+
+<p>The main window uses a Grid for its title bar. <code>Window.SetTitleBar</code> registers the area beside the game profile selector for dragging. The selector stays interactive, and the Grid reserves space for the native caption buttons using DPI-adjusted insets.</p>
+
+<p><code>Window.Activated</code> drives the selected profile image and label opacity directly. Both windows use 55% opacity for inactive title-bar content. In the active main window, opening the profile flyout dims the selected image and label to 65%. Closing it restores full opacity while the window is active.</p>
+
+<p>The previous WinUI <code>TitleBar.LeftHeader</code> could stay dim after the main window regained focus, as described in <a href="https://github.com/microsoft/microsoft-ui-xaml/issues/12359">WinUI issue #12359</a>. The Grid removes the dependency on that template state and the polling workaround that restored it.</p>
+
+<p>Service lifetimes distinguish long-lived shared caches/coordinators from drill-down settings ViewModels:</p>
+
+<ul>
+  <li><strong>Singletons:</strong>
+    <ul>
+      <li>Runtime &amp; Navigation: <code>IUiScheduler</code> (<code>WinUIScheduler</code>), <code>AppRuntimeContext</code>, <code>AppNavigationService</code></li>
+      <li>Top-Level ViewModels &amp; Card Themes: <code>MainPageViewModel</code>, <code>BrowsePageViewModel</code>, <code>SelectionPageViewModel</code>, <code>PresetsPageViewModel</code>, <code>GameProfilesPageViewModel</code>, <code>CardThemesPageViewModel</code>, <code>CardThemeEditorViewModel</code></li>
+      <li>Caches &amp; Sync: <code>CardThemeResourcesService</code>, <code>PreviewImageCacheService</code>, <code>GameIconCacheService</code>, <code>SectionIconCacheService</code>, <code>ModCardAnimationSyncService</code>. The preview and icon caches return WinUI <code>BitmapImage</code> instances directly.</li>
+    </ul>
+  </li>
+  <li><strong>Transients:</strong> <code>GameProfileDetailsPageViewModel</code>, <code>NamespaceDetailsPageViewModel</code>, <code>SectionDetailsPageViewModel</code>, <code>DimensionsPageViewModel</code></li>
+</ul>
+
+<hr>
+
+<h2>3. Reactive State Store &amp; File Watcher Gate</h2>
+
+<p><code>AppRuntimeContext</code> publishes Rx <code>BehaviorSubject</code> streams so ViewModels stay synchronized with disk changes without manual polling:</p>
+
+<ul>
+  <li><strong>Observable Streams:</strong> <code>GameProfiles</code>, <code>EnabledGameProfiles</code> (filtered by <code>IsProfileEnabled</code>), <code>SelectedGameProfile</code>, <code>CardThemes</code>, <code>ParsedMods</code>, <code>UnresolvedMods</code>, <code>Presets</code>, and <code>MixSnapshot</code>.</li>
+  <li><strong>Live Watcher (<code>ModFolderWatcher</code>):</strong>
+    <ul>
+      <li>Monitors top-level <code>ModsFolderPath</code> entries for <code>Created</code>, <code>Deleted</code>, and <code>Renamed</code> events (<code>FileName | DirectoryName | LastWrite</code>).</li>
+      <li>Throttles filesystem bursts over <code>250 ms</code> before triggering <code>ReloadMods</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Self-Edit Suppression (<code>WatcherGate</code>):</strong>
+    <ul>
+      <li><code>ExecuteFileOperationAsync</code> sets <code>_isModifyingFiles = true</code> during app-initiated renames/toggles.</li>
+      <li>Holds a <code>250 ms</code> grace delay after disk operations finish so WinUIModToggler ignores its own rename events.</li>
+    </ul>
+  </li>
+</ul>
+
+<b-callout color="green" icon="🔒" heading="Native AOT &amp; WinRT Compatibility">
+  <p>JSON serialization runs through source-generated <code>AppJsonContext</code> (<code>System.Text.Json</code> camelCase naming with <code>UnsafeRelaxedJsonEscaping</code> for Unicode character and game names), and <code>ModCardViewModel</code> carries <code>[GeneratedBindableCustomProperty]</code> for WinRT XAML compilation.</p>
+</b-callout>
+
+<hr>
+
+<h2>4. Preset Evaluation &amp; Disk Reconciliation</h2>
+
+<p><code>AppRuntimeContext</code> loads presets and mix state for the active profile when it rescans mods. <code>SelectionMixEngine</code> evaluates the ordered layers against the resolved mods. If the enabled folders differ from the evaluated set, the runtime records the differences as manual additions or removals in the mix.</p>
+
+<p>Applying a preset or removing a layer reevaluates the mix and applies the resulting enabled set through folder renames. The runtime serializes these writes with the same operation lock used by Browse toggles and suppresses its own filesystem watcher events.</p>
+
+<h2>5. Multi-Tier Coordinator Navigation</h2>
+
+<p>The main tabs use the content frame's <code>NavigationThemeTransition</code>. The active mod pane uses <code>ModGridContentTransition</code> when the user switches profiles through the global selector. Browse and Presets also use it for navigation within the page. Filters, selection mix edits, and edits to preset contents use individual card transitions. <a href="Features/Mod%20Cards%20%26%20Media.html#whole-grid-navigation">Mod grid navigation and animation</a></p>
+
+<p><code>AppNavigationService</code> drives a hierarchical <code>NavigationGraph</code> connecting three nested Frame coordinators:</p>
+
+<pre><code class="language-txt">MainCoordinatorPage (Top NavigationView + Global GameProfileSelector)
+ ├── Selection ──&gt; SelectionPage (startup tab, enabled mods and selection layers)
+ ├── Browse   ──&gt; BrowsePage
+ ├── Presets ──&gt; PresetsPage (saved mod sets)
+ └── Settings ──&gt; SettingsCoordinatorPage (Left NavigationView)
+                   ├── AppSettings             ──&gt; AppSettingsPage
+                   ├── GameProfilesCoordinator ──&gt; GameProfilesCoordinatorPage (Breadcrumbs + _parameterCache)
+                   │                                └── GameProfiles
+                   │                                     └── GameProfileDetails
+                   │                                          ├── NamespaceDetails
+                   │                                          │    ├── Dimensions
+                   │                                          │    └── SectionDetails
+                   │                                          └── ModsPage -&gt; ModDetailsPage
+                   └── CardThemes              ──&gt; CardThemesPage</code></pre>
+
+<p>When jumping across hierarchy levels, <code>AppNavigationService.NavigateTo</code> decomposes navigation into sequenced <code>TransitionStep</code> steps and awaits <code>NotifyPageReady(AppRoute)</code> (with a <code>2.5 s</code> timeout fallback) so parent coordinator Frames mount before child pages receive parameters. <code>GameProfilesCoordinatorPage</code> caches per-route context payloads in <code>_parameterCache</code> to support clicking back up through the <code>BreadcrumbHeader</code>.</p>

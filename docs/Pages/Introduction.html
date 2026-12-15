@@ -1,0 +1,90 @@
+<h1>🎮 WinUIModToggler Documentation</h1>
+
+<p>Welcome to the <strong>WinUIModToggler</strong> documentation workspace. WinUIModToggler is a local-first WinUI 3 (.NET 9 / Windows App SDK) desktop mod manager built around one non-negotiable invariant:</p>
+
+<blockquote><strong>The game's <code>Mods/</code> folder on disk is the single source of truth.</strong></blockquote>
+
+<b-callout color="blue" icon="💡" heading="How the Application Works at a Glance">
+  <ol>
+    <li><strong>Initialize Workspace:</strong> At startup, the app opens the saved workspace, which defaults to <code>%USERPROFILE%\ModToggler\Workspace</code>. <code>AppRuntimeContext</code> loads its Game Profiles on a background thread and activates the first enabled profile.</li>
+    <li><strong>Scan &amp; Watch Disk:</strong> <code>ModScanner</code> enumerates top-level folders in the active profile's <code>ModsFolderPath</code>, parses folder names with <code>ModFolderParser</code>, and attaches a throttled <code>ModFolderWatcher</code> for live filesystem sync.</li>
+    <li><strong>Resolve Semantics:</strong> <code>ModResolver</code> enriches parsed mods using managed namespace configurations (<code>Dimensions.json</code> and <code>Sections.json</code>) or falls back cleanly to convention-inferred namespaces and targets.</li>
+    <li><strong>Browse, Toggle &amp; Customize:</strong> Users browse synchronized sections, toggle mods cleanly (adding or stripping <code>DISABLED </code> on disk), manage preview flip-views and clipboard images, and design JSON-based <code>CardTheme</code> skins visually.</li>
+  </ol>
+</b-callout>
+
+<hr>
+
+<h2>Documentation Map (Foundations + Features)</h2>
+
+<p>This workspace separates stable domain/architecture contracts from UI feature behavior so rules are never duplicated:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Page</th>
+      <th>Scope</th>
+      <th>Primary Topics</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Introduction</strong></td>
+      <td>Overview</td>
+      <td>Startup flow, core mental model, and top-level shell surfaces</td>
+    </tr>
+    <tr>
+      <td><strong>Architecture</strong></td>
+      <td>Foundations</td>
+      <td>Solution assemblies, DI container, Rx state streams, watcher gating, and nested navigation</td>
+    </tr>
+    <tr>
+      <td><strong>Conceptual Model</strong></td>
+      <td>Foundations</td>
+      <td>Folder regex parsing, managed vs. inferred namespaces, targets, sections, resolution, presets, and the selection mix</td>
+    </tr>
+    <tr>
+      <td><strong>File Structure</strong></td>
+      <td>Foundations</td>
+      <td><code>ModTogglerData/</code> layout, <code>GameProfile.json</code>, <code>Dimensions.json</code>, <code>Sections.json</code>, per-profile preset and mix files, and <code>.modtoggler</code></td>
+    </tr>
+    <tr>
+      <td><strong>Features / Browse Page</strong></td>
+      <td>UI Feature</td>
+      <td>Section sidebar, <code>Tracking</code> vs. <code>Focused</code> modes, grid math, animated section and <kbd>Home</kbd>/<kbd>End</kbd> jumps, <kbd>W</kbd>/<kbd>S</kbd> stepping, and mutual exclusion</td>
+    </tr>
+    <tr>
+      <td><strong>Features / Mod Cards &amp; Media</strong></td>
+      <td>UI Feature</td>
+      <td><code>ModCard</code> visual tree, <code>CardThemeResourcesService</code> caches, breathing active borders, <code>CustomFlipView</code> caching, and clipboard editing</td>
+    </tr>
+    <tr>
+      <td><strong>Features / Card Theme Visual Editor</strong></td>
+      <td>UI Feature</td>
+      <td>Three-pane editor opened from <strong>Settings → Card Themes</strong> for editing, previewing, and saving <code>CardTheme</code> (<code>CardTheme.json</code>)</td>
+    </tr>
+    <tr>
+      <td><strong>Features / Game Profiles &amp; Settings</strong></td>
+      <td>UI Feature</td>
+      <td>Profile CRUD, <code>CardThemesPage</code>, <code>.modtoggler</code> archives, namespace/section/target editors, and current UI wiring status</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h2>Top-Level Application Surfaces</h2>
+
+<b-callout color="purple" icon="🧭" heading="Shell Navigation Structure (MainCoordinatorPage)">
+  <ul>
+    <li><strong>TitleBar Selector:</strong> The <code>GameProfileSelector</code> is a single dropdown button for profiles where <code>IsProfileEnabled == true</code>. Click anywhere on the button to open the list. The selected game name and cached 32 px icon dim while the list is open.</li>
+    <li><strong>Top Navigation Tabs:</strong>
+      <ul>
+        <li><strong>Selection</strong> (<code>SelectionPage</code>) is the startup tab. It shows enabled mods and the layers that contributed them. Apply presets from the sidebar with Fill or Override.</li>
+        <li><strong>Browse</strong> (<code>BrowsePage</code>) — main namespace, section sidebar, and mod card grid.</li>
+        <li><strong>Presets</strong> (<code>PresetsPage</code>) manages named sets of mods for the active game profile. Presets carry forward the role originally planned for Loadouts.</li>
+      </ul>
+    </li>
+    <li><strong>Footer Settings:</strong> Opens <code>SettingsCoordinatorPage</code> with <strong>App Settings</strong>, the hierarchical <strong>Game Profiles</strong> manager, and <strong>Card Themes</strong>.</li>
+  </ul>
+</b-callout>

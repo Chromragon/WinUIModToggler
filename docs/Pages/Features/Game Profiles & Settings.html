@@ -1,0 +1,258 @@
+<h1>⚙️ Feature: Game Profiles &amp; Settings</h1>
+
+<p>Settings is organized behind <code>SettingsCoordinatorPage</code>, providing workspace-level settings alongside a hierarchical drill-down flow for game profiles, namespaces, dimensions, sections, targets, and mods.</p>
+
+<h2>1. Navigation Hierarchy (<code>SettingsCoordinatorPage</code> &amp; <code>GameProfilesCoordinatorPage</code>)</h2>
+
+<p><code>SettingsCoordinatorPage</code> switches via a left <code>NavigationView</code> between <strong>App Settings</strong> (<code>AppSettingsPage</code>), <strong>Game Profiles</strong> (<code>GameProfilesCoordinatorPage</code>, which tracks route state with a clickable <code>BreadcrumbHeader</code> and <code>_parameterCache</code>), and <strong>Card Themes</strong> (<code>CardThemesPage</code>):</p>
+
+<pre><code class="language-txt">SettingsCoordinatorPage
+  ├── AppSettingsPage
+  ├── GameProfilesCoordinatorPage
+  │     └── GameProfilesPage
+  │           └── GameProfileDetailsPage
+  │                 ├── NamespaceDetailsPage
+  │                 │     ├── SectionDetailsPage
+  │                 │     └── DimensionsPage
+  │                 ├── ModsPage
+  │                 │     └── ModDetailsPage
+  │                 └── UnresolvedModsPage
+  └── CardThemesPage</code></pre>
+
+<hr>
+
+<h3 id="user-workspace">App Settings · User Workspace</h3>
+
+<p>The workspace stores game profiles, presets, selection state, editable card themes, and app preferences. Manage it under <strong>App Settings → General → User Workspace</strong>.</p>
+
+<ul>
+  <li><strong>Open Folder</strong> opens the current workspace in File Explorer.</li>
+  <li><strong>Move Workspace to Folder…</strong> moves the entire workspace as a named folder into the selected parent. For example, selecting <code>D:\Modding</code> for a workspace named <code>Workspace</code> creates <code>D:\Modding\Workspace</code>. The parent can contain other files. A same-name conflict opens an error dialog and leaves the current workspace active.</li>
+  <li><strong>Choose Existing Workspace…</strong> opens the selected workspace and uses its saved preferences. Select the workspace folder itself. The previous workspace stays on disk.</li>
+</ul>
+
+<p>The app runs the move or selection after the folder picker closes. After success, the dialog shows the final location and asks you to <strong>Reload app</strong>. If automatic reload reports an error, close and reopen the app to use the saved location. Save or discard any unsaved card theme edits before changing workspaces.</p>
+
+<p>The default workspace is <code>%USERPROFILE%\ModToggler\Workspace</code>. The app records a moved or selected location in <code>%USERPROFILE%\ModToggler\WorkspaceLocation.json</code>. <code>AppSettings.json</code> stays inside the workspace, so appearance, disk-cache preferences, and default card themes travel with it. <a href="../File%20Structure.html">Workspace layout and legacy location</a></p>
+
+<h3 id="app-appearance">App Settings · Appearance</h3>
+
+<ul>
+  <li><strong>App mode</strong> follows Windows by default and also offers <strong>Light</strong> and <strong>Dark</strong>. The effective mode selects the matching card theme and sets the text and control colors in the main window and card theme editor.</li>
+  <li><strong>Backdrop</strong> offers <strong>None</strong>, <strong>Acrylic</strong>, <strong>Thin acrylic</strong>, <strong>Mica</strong>, and <strong>Mica Alt</strong>. The main window defaults to Mica. One <code>WindowMaterialBackdrop</code> stays attached while its material controller changes. None and unavailable materials use a solid theme surface.</li>
+  <li><strong>Background tint</strong> applies a translucent preset over the main window background, including the solid surface used by None. <strong>Default</strong> clears the tint. The presets use the names and colors from <a href="https://github.com/files-community/Files/blob/v4.3/src/Files.App/Data/Factories/AppThemeResourcesFactory.cs">Files v4.3</a>.</li>
+</ul>
+
+<p>The appearance cards use the Light, BackgroundToggle, and Color icons for App mode, Backdrop, and Background tint, respectively. All three preferences apply live and are saved across launches. App mode changes wait for the combo box popup to close before updating the window theme. The native minimize, maximize, and close buttons get explicit colors from the root's effective theme after a theme change or focus regain. This covers Windows changing between Light and Dark while <strong>Use system setting</strong> is selected, when native caption colors could otherwise retain their launch values.</p>
+
+<p>The navigation and preset action icons inherit their controls' foregrounds. The Selection, Browse, and Presets tabs, the Fill and Override actions in Selection, and the mod card's Presets submenu use thinner custom paths in Light mode. The Light Browse icon uses larger tiles with smaller gaps. The mod card's Presets submenu creates a fresh icon from its own template when the menu opens. Game Profiles breadcrumbs use live theme brushes for the text and chevrons. Settings expander headers use the same base fill as regular settings cards and resolve their interaction brushes in the expander's theme scope.</p>
+
+<h3 id="card-theme-settings">Appearance · Card themes</h3>
+
+<p>App Settings has separate <strong>Light mode</strong> and <strong>Dark mode</strong> selectors. Both use the same theme catalog. Game Profile Details mirrors the two selectors and adds <strong>Use app setting</strong>, with the current app choice shown in parentheses. The two profile overrides are independent. For the window's effective mode, the runtime tries the profile override, the app choice, then the matching built-in theme.</p>
+
+<p>A legacy explicit profile choice applies to both modes until each mode is changed. The earlier <code>default</code> profile setting follows the app selection. An existing editable workspace <strong>Default</strong> theme remains the initial app choice for dark mode when no dark preference has been saved.</p>
+
+<p><strong>Default Light</strong> and <strong>Default Dark</strong> are built-in themes available in the appearance selectors and the Card Themes <strong>Start from</strong> dropdown. The Card Themes page lists editable themes. <strong>Start from</strong> preselects the effective theme and copies the chosen layout and assets into an editable theme with its own ID. <a href="Card%20Style%20Visual%20Editor.html">Card Theme Visual Editor</a></p>
+
+<h3 id="card-themes-list">Card Themes list</h3>
+
+<p>Card Themes uses a sorted <code>AdvancedCollectionView</code> of editable themes. The <strong>Start from</strong> dropdown uses a second view of the same collection and includes the built-in themes. Clicking a theme row opens its editor in a separate window, indicated by the open-in-new-window icon. The <strong>Card themes</strong> expanders in App Settings and Game Profile Details use the Personalize icon.</p>
+
+<p>Creating, duplicating, or deleting a theme updates the existing collection. The <code>ListView</code> handles insertions and removals with its item-container transitions. <code>RepositionThemeTransition</code> animates the remaining rows into place when deletion shortens the scroll range at the bottom. The animated containers span the list width and the cards themselves have a 1064 DIP width limit, which keeps them centered during the transition. Confirmed deletion updates the list after the confirmation flyout closes.</p>
+
+<h3 id="launch-window-size">App Settings · Appearance · Launch window size</h3>
+
+<p>The <strong>Launch window size</strong> card shows the saved width and height in device-independent pixels. <strong>Edit</strong> opens the <code>LaunchWindowSizeCard</code> flyout.</p>
+
+<ul>
+  <li><strong>Fit cards</strong> starts with four columns and two rows. Its theme picker preselects the active profile&rsquo;s effective theme, or the app-wide theme for the current mode when no profile is active. The picker changes the size calculation for this edit. The calculation uses the shared grid dimensions, spacing, margins, and sidebar width plus the window chrome. <strong>Extra horizontal space</strong> stays below the width at which another column fits.</li>
+  <li><strong>Custom</strong> prefills the current window width and height. It uses the restored dimensions when the window is maximized.</li>
+  <li><strong>Save</strong> stores the resulting dimensions in workspace app preferences. <strong>Resize window now</strong> also applies them to the open window. The app limits the applied size to the display&rsquo;s usable area and retains the saved preference. Changing profiles or themes leaves the open window size alone.</li>
+</ul>
+
+<h3 id="disk-cache">App Settings · Advanced · Disk Cache</h3>
+
+<ul>
+  <li><strong>Cache mod previews on disk</strong> is a global setting enabled by default. Turning it off bypasses preview cache reads and writes. Existing preview cache files can be reused when the setting is enabled again. Game profile and section icons use disk caching in either case.</li>
+  <li><strong>Clear cached images</strong> opens a profile checklist. Each row shows the combined size of its cached previews and icons. Profiles with no cached images are disabled. The clear button shows the number of checked profiles and their total size.</li>
+  <li>Clearing removes generated files from the selected profiles&rsquo; <code>.cache/previews</code>, <code>.cache/icons</code>, and legacy <code>PreviewCache</code> folders. Images already displayed stay in memory. In-flight cache writes are invalidated. Later loads can rebuild the icon cache, and can rebuild the preview cache when preview disk caching is enabled.</li>
+</ul>
+
+<h2>2. Profile &amp; Namespace Management Flows</h2>
+
+<p>Game Profiles, Card Themes, Namespace Details (sections), Mods, Dimensions, and Section Details (targets) use <code>ListView</code> for their page-level lists. Embedded rows for namespaces, dimension assignments and values, routing keywords, links, and keybinds use <code>ItemsControl</code>. The main Browse, Selection, and Presets mod-card grids use <code>ItemsRepeater</code>.</p>
+
+<p>The six page lists set <code>MaxWidth="1064"</code> on the card. The <code>ListViewItem</code> container spans the list width so the card stays centered during transitions. <code>ShowsScrollingPlaceholders</code> is disabled on those lists and in the Clear cached images modal to hide the gray placeholders during fast scrolling. The lists still virtualize rows.</p>
+
+<p>The page lists use add/delete, content, reorder, and non-staggered reposition item-container transitions. Game Profiles, Card Themes, Dimensions, and Section Details also use a non-staggered <code>RepositionThemeTransition</code> on <code>ItemsStackPanel.Transitions</code> to animate panel movement as the header changes height. The header scrolls with the list. In Section Details it contains General, the Dimensions expander, and Add Target.</p>
+
+<p>Nested settings cards indent their labels and descriptions to line up with the expander header text. Card themes, Disk Cache, and Keep in-game mod toggles use 58 DIP of leading padding. Add Game Profile uses 66 DIP to match its custom icon spacing. The card backgrounds and separators span the full width.</p>
+
+<p>Dimension and target view models store their expander state so recycling a row during scrolling preserves the state of each item.</p>
+
+<ul>
+  <li><strong><code>CardThemesPage</code>:</strong> Lists discovered card themes under <code>ModTogglerData/Card Themes/</code> via <code>CardThemesPageViewModel</code> using <code>CardThemeCard</code> rows, supports validated theme creation (<code>CreateCardThemeForm</code>), and links into theme actions.</li>
+  <li><strong><code>GameProfilesPage</code>:</strong>
+    <ul>
+      <li>Lists discovered profiles under <code>ModTogglerData/Game Profiles/</code> sorted alphabetically by <code>DisplayName</code> (<code>AdvancedCollectionView</code>) with game icons, enabled state, and mods path.</li>
+      <li>Validates creation via <code>FormGroup</code> (required, trimmed spaces, unique display name), generating a slug <code>ProfileId</code> via <code>SlugHelper</code> and scaffolding <code>GameProfile.json</code>, <code>Assets/</code>, and <code>Namespaces/</code>.</li>
+      <li>Deletes profiles cleanly from runtime state and disk via <code>DeleteDirectoryWithRetry</code>.</li>
+      <li>Exports/imports portable <code>.modtoggler</code> ZIP packages (<code>GameProfilePackage</code>), clearing local <code>ModsFolderPath</code> and resetting <code>IsProfileEnabled = false</code> for safe sharing.</li>
+    </ul>
+  </li>
+  <li><strong><code>GameProfileDetailsPage</code>:</strong> The Primary Namespace picker sets <code>PrimaryNamespaceRoutingKeyword</code>. The Namespaces expander lists managed namespaces with section and dimension counts. It supports creation and deletion, and each namespace card opens <code>NamespaceDetailsPage</code>. New namespaces start with <code>Assets/</code>, <code>Dimensions.json</code>, and <code>Sections.json</code>.</li>
+  <li><strong><code>NamespaceDetailsPage</code>:</strong> Live section search, section icons, target counts, section deletion, and validated section creation (<code>CreateSection</code> automatically creates a <code>"default"</code> target seeded with the section display name).</li>
+  <li><strong><code>SectionDetailsPage</code>:</strong> Edits section <code>DisplayName</code>, uploads/removes lowercase section icons via <code>GameProfileAssets</code>, assigns dimension values from <code>Dimensions.json</code>, and manages <code>Targets</code> + <code>Keywords</code> tags with suggestions drawn across the profile.</li>
+</ul>
+
+<p>Section Details synchronizes target rows by target ID and keyword rows by keyword. Editing or deleting a keyword leaves its target expander open because the target row stays in the collection.</p>
+
+<h3 id="profile-and-section-icons">Profile and section icons</h3>
+
+<p>Open <strong>Game Profile Details &rarr; General &rarr; Profile Icon</strong> to preview or change the image shown in the game selector and Game Profiles list. Both this card and <strong>Section Details &rarr; General &rarr; Section Icon</strong> show <strong>Select Image</strong> when no icon is set. With an icon present, open the <strong>&hellip;</strong> menu for <strong>Replace Image</strong> or <strong>Remove Icon</strong>.</p>
+
+<p>Profile icons are stored as <code>Assets/GameIcon.&lt;extension&gt;</code> inside the profile folder. Selecting the already stored image refreshes it in place. <a href="Mod%20Cards%20%26%20Media.html#profile-icon-refresh">How profile icons refresh</a></p>
+
+<h3 id="mod-toggle-persistence">Keep in-game mod toggles</h3>
+
+<p>Open <strong>Game Profile Details &rarr; Advanced &rarr; Keep in-game mod toggles</strong> to enable per-mod snapshots. ModToggler looks for <code>d3dx_user.ini</code> in or above the Mods folder. Use <strong>Choose file&hellip;</strong> if the loader stores it elsewhere.</p>
+
+<p>Before disabling a mod, ModToggler saves its persisted toggle values to <code>.winuimodtoggler-toggles.txt</code> in the mod folder. Missing, unreadable, or empty loader state leaves the last good snapshot intact. The snapshot travels with the mod, and the original INI defaults remain intact. When there is no app snapshot, a legacy <code>_state.txt</code> can supply the saved values.</p>
+
+<p>After saving a snapshot and successfully disabling the mod, ModToggler removes that mod's old keys from the loader INI. If GIMI sees keys for an unloaded mod, it schedules a rewrite. On the next F10, it can write the currently loaded variables before scanning for the newly enabled mods. That rewrite can erase restored keys. Removing the old keys on disable prevents that mod from triggering the deferred cleanup. <a href="https://github.com/bo3b/3Dmigoto/blob/1.3.16/DirectX11/IniHandler.cpp#L1809-L1833">3DMigoto's handling of unknown settings</a></p>
+
+<h4 id="explicit-toggle-namespaces">Explicit INI namespaces</h4>
+
+<p>Some mods declare an explicit <code>namespace</code> in their INI. GIMI saves their <code>global persist</code> variables under that namespace, for example <code>$\raidenasacheron_495878\swapvar_form</code>. ModToggler reads these declarations and saves the values in the same per-mod snapshot. The mod INIs and their defaults stay intact.</p>
+
+<p>Copies of a mod can declare the same namespace and variable. If more than one enabled mod claims the same key, ModToggler skips it when capturing or restoring a snapshot because the loader INI has only one value for that key and no way to tell which copy owns it. On disable, an explicit key stays in the loader INI while another enabled mod still declares it.</p>
+
+<h4 id="reload-after-disabling-a-mod">Reload after disabling a mod</h4>
+
+<p>After disabling a mod in ModToggler, press <strong>F10</strong> in-game before using any more toggle keybinds. GIMI can still run the disabled mod's keybinds until it reloads the folders. If a keybind changes a toggle during that gap, F10 can write those values back into <code>d3dx_user.ini</code> before unloading the mod. GIMI can then schedule a cleanup that erases a subsequent restore.</p>
+
+<p>For a switch or preset change, the app captures outgoing values before the folder renames. After the renames, it reads the latest loader INI and applies all removals and restores in one atomic write. Restored keys use lowercase, and new entries go before <code>$\gimiv8\first_run</code> or <code>$\global\region\regioncheck</code> when either is present. This follows GIMI's output style. Persistence works independently of the position of those two entries.</p>
+
+<p>For comparison, Nahida Desktop's optional <strong>Persist Toggles</strong> tool watches <code>d3dx_user.ini</code> and updates the defaults in each mod's own INI. ModToggler keeps user state separate so the author's defaults remain available if the snapshot is removed. <a href="https://desktop.nahida.live/features/mod-tools/persist-toggles">Nahida Desktop's Persist Toggles documentation</a></p>
+
+<h3 id="profile-mods">Mods and mod details</h3>
+
+<p>The <strong>Mods</strong> card in Game Profile Details scans that profile's mod folder and shows the mods that pass <code>ModResolver</code>. <strong>All</strong> shows all interpreted mods for the profile. Use the namespace tokens and search box to narrow the list by folder name, namespace, section, target, or author. Rows use the matching managed section's cached 40 × 40 icon when one is available. The filters and rows scroll together, and the breadcrumb back to <strong>Mods</strong> restores the search and namespace selection. <a href="../Conceptual%20Model.html">Folder naming and target resolution</a></p>
+
+<p><code>SwitchPresenter</code> shows progress during the scan and displays the list when both the namespace options and mod rows are ready. The namespace TokenView uses only its reorder transition. The Mods ListView uses the add/delete, content, and reorder transitions, with a steady initial layout when the rows appear.</p>
+
+<p>Select a row to open <strong>Mod Details</strong>. The name, author, and version cards each open a validated flyout. You can edit the author on a mod with or without a target. The author and version menus also offer a Remove action. A metadata edit renames the folder, preserves its explicit namespace tag, target, and disabled prefix, and updates references in saved presets and mix layers for that profile. If saving those references fails, the runtime rolls back the folder rename.</p>
+
+<p>The expandable <strong>Links</strong> card reads the folder's Windows Internet shortcuts. Open or copy a link from its row, or use the validated Add and Edit flyouts and the delete confirmation. Each link row stays in place while its shortcut path follows the renamed folder. The <strong>Mod Folder</strong> card shortens long folder names in the middle. Hover over the name to see it in full. Its <strong>Open folder</strong> button opens the directory in File Explorer.</p>
+
+<h4 id="unresolved-mod-folders">Unresolved mod folders</h4>
+
+<p>Open <strong>Settings → Game Profiles → your profile → Unresolved mod folders</strong> to review folders the app could not interpret. Each row explains what went wrong. For example, a folder name might fail to parse, or a target keyword might match no sections or multiple sections in its namespace. The search box matches folder names and reasons. The folder button opens the directory in File Explorer.</p>
+
+<p>Select <strong>Resolve…</strong> to open the dialog. The banner shows the exact folder name, including any disabled prefix. Long names wrap, and you can select and copy parts of the name. <strong>Mod name</strong>, <strong>Author</strong>, and <strong>Version</strong> start blank. Author and Version are optional and use the same format checks as Mod Details when filled in. The fields scroll when space is limited, and the title, validation messages, and action buttons stay visible.</p>
+
+<ul>
+  <li><strong>Managed.</strong> Choose an existing namespace, section, and target. The dialog can preselect a recognized managed namespace or the profile's primary namespace. A section with one target selects it automatically. If a destination is missing, create it in profile settings and return to the dialog. The selected target needs a keyword that resolves to that exact section and target.</li>
+  <li><strong>Inferred.</strong> Enter a namespace, or choose an existing one when suggestions appear. <strong>Add a target</strong> starts unchecked. Turn it on if the mod needs a target. The blank Target field can suggest existing targets from that namespace and accepts new values. For a name that belongs to a managed namespace, switch to <strong>Managed</strong>.</li>
+</ul>
+
+<p><strong>Resolve folder</strong> becomes available when the required fields are valid and the route is ready. It renames the directory using the profile's naming convention, preserves the disabled prefix, and updates saved preset and mix references through the same rename flow as Mod Details. The row is removed from the unresolved list after a successful save. If the rename fails, the dialog stays open and shows the error in the footer. <a href="../Conceptual%20Model.html">Folder naming and target resolution</a></p>
+
+
+<h4 id="change-mod-target">Change a mod's target</h4>
+
+<p>The <strong>Target</strong> card shows how ModToggler places the mod in Browse. The target name appears first, with its namespace underneath. If the managed section has a different name from the target, the second line includes the section. For example, <strong>AmberCN</strong> appears over <strong>Character › Amber</strong>. The card uses the managed section's icon when available. An untargeted mod displays <strong>No target</strong>. Select <strong>Change</strong> to open the editor with the mod's saved routing already selected. The editor uses the app's shared modal host and sizes itself to the visible form and messages.</p>
+
+<ul>
+  <li><strong>Managed:</strong> Select a namespace, then a section and target. A section with one target selects it automatically. The dropdowns are capped at 240 DIPs, and longer lists scroll inside the dropdown. The target must have a routing keyword that resolves to that exact section and target.</li>
+  <li><strong>Inferred:</strong> Enter a namespace name or choose a suggestion from the profile's existing inferred namespaces. Managed namespace names must be selected in the Managed segment. <strong>Add a target</strong> defaults to on when starting an inferred draft from a managed mod. When editing an inferred mod, it starts in the saved state. Turning it off keeps the typed target available if you turn it back on.</li>
+</ul>
+
+<p>Each segment keeps its draft when you switch modes. The modal footer uses the same validation summary as the metadata flyouts. It shows <strong>Please fix the following issues</strong> and one bullet per invalid field. Turning off <strong>Add a target</strong> clears any Target error. Save becomes available when the destination is valid and differs from the current route. Saving an untargeted destination retains the author in a name such as <code>[Misc] (NANAS) - GUITiles</code>. If the new route cannot be represented in the folder naming convention, the editor stays open and shows the error.</p>
+
+<p><code>UpdateModTargetAsync</code> reuses the profile-aware folder rename used by metadata edits. For managed routing, it keeps the current keyword if that keyword resolves to the chosen target. Otherwise it uses the first configured keyword that resolves there. Inferred routing always writes an explicit namespace tag. Saving carries the folder contents along, updates references in presets and layers, and preserves the disabled prefix. If another enabled mod occupies the new target, an enabled mod can be moved there after either mod is disabled.</p>
+
+<p>A target change can alter how an existing preset layer resolves conflicts. The runtime reconciles the mix against the enabled folders so retargeting preserves the current selection. The active profile then publishes an updated mod snapshot. In Browse, the renamed card appears in its destination section. <a href="Browse%20Page.html#tracking-section-order">Browse section ordering</a></p>
+
+<h4 id="mod-keybinds">Mod keybinds</h4>
+
+<p>Mod Details shows <strong>General</strong> as soon as it receives the resolved mod. Links and keybinds read their files in the background. <strong>Keybinds</strong> slides up when the first batch is ready and at least 350 ms have passed since the page view model initialized. This gives the navigation animation time to settle. The section stays hidden when the mod defines no keybind actions. Leaving the page cancels pending discovery and the reveal.</p>
+
+<p>The scanner prefers <code>merged.ini</code> in the mod folder. Otherwise it finds INIs recursively and reads them in path order. Each <code>[Key…]</code> section becomes an action card. Its condition appears beneath the action name when one is present. One action can have several <code>key =</code> or <code>back =</code> entries. The scanner parses each file on a worker thread and the view model adds its actions in batches of up to eight.</p>
+
+<p>Expand an action to see its shortcuts as keycaps. <strong>Add Shortcut</strong> and the pencil button open the shared shortcut modal. Press the recorder to capture keys, then choose <strong>Any</strong>, <strong>None</strong>, or <strong>Custom</strong> for modifiers. Custom groups Ctrl, Shift, and Alt with their separate left and right conditions. Cycle actions can have <strong>Next</strong> and <strong>Previous</strong> shortcuts. Re-recording only the keys preserves the existing INI modifier rules.</p>
+
+<p>The trash button opens a confirmation flyout for the selected shortcut. Confirming removes that binding line from the INI. An action whose last shortcut is removed shows <strong>No shortcuts added</strong> and remains available for rebinding. The writer preserves the file's encoding, line endings, and surrounding commands, and checks the file revision before replacing it. If another program changed the INI, reopen Mod Details to read the current revision.</p>
+
+<h4 id="mod-card-actions">Mod card Settings and link actions</h4>
+
+<p>In Browse, Selection, or Presets, right-click a mod card and choose <strong>Open in Settings</strong> to go directly to its Mod Details page. The navigation action carries the profile ID and resolved mod through the existing Settings route, so the breadcrumb leads back to that profile and its Mods list. The coordinators check the current route's path when they select the Settings and Game Profiles tabs programmatically. When the request starts outside Game Profiles, the outer frame supplies the entrance animation. Within Game Profiles, the inner frame slides according to the source and destination route depths.</p>
+
+<p>The card's <strong>Links</strong> submenu lists the mod folder's Internet shortcuts by display name with a chain-link icon. Select one to open its web address, or choose <strong>Create link</strong> to enter a display name and URL in the same app modal used for presets. Both entry points use the same link validation and <code>.url</code> files. The next time you open the submenu or Mod Details, it reads the new shortcut from the mod folder.</p>
+
+<h4 id="create-dialog-button-state">Initial state of Create buttons</h4>
+
+<p><strong>Create link</strong> and <strong>Create preset</strong> start with a disabled Create button while the required fields are empty. The stock WinUI <code>AccentButtonStyle</code> starts its presenter with the accent brush. Applying the disabled state could briefly show the accent color as the background transitioned, even with <code>IsEnabled="False"</code>.</p>
+
+<p><code>InitiallyDisabledAccentButtonStyle</code> in <code>App.xaml</code> starts the presenter with the disabled background, foreground, and border brushes. Its enabled, hover, and pressed states retain the themed accent colors and the 83 ms background transition.</p>
+
+<p>Add/Edit Shortcut and Change Mod Target use this style for <strong>Save</strong> when the initial shortcut or target change cannot be saved. All Tint Presets uses it for <strong>Apply</strong> when no swatch is initially selected, and Clear cached images uses it for <strong>Clear</strong> until a profile is selected. A button that opens enabled, such as the confirm button for a preset rename with a prefilled name, uses the stock accent style.</p>
+
+<h4 id="form-submission">Form submission and preset names</h4>
+
+<p>Form-backed modal and flyout buttons bind their enabled state to <code>FormGroup.CanSubmit</code>. A form can submit when its fields are valid and no submission is running. <code>SubmitAsync</code> guards against overlapping calls, revalidates before saving, and applies the configured reset or accept-changes behavior after a successful save. <code>SettingsFormFlyout</code> also disables the button before starting the action and closes the flyout after it succeeds.</p>
+
+<p><strong>Create Preset</strong>, <strong>New Preset</strong> from a mod card, and <strong>Rename Preset</strong> share a name form. Click and Enter use the same confirmation path, which disables the modal and starts closing it before calling <code>SubmitAsync</code>. Preset names must be unique within the active profile, ignoring case and surrounding whitespace. A rename excludes the preset being edited. The runtime repeats the uniqueness check before writing.</p>
+
+<p>The name modal uses the same live validation policy as settings flyouts. The validation bar spans the modal content width and aligns with the name field.</p>
+
+<h4 id="mod-rename-refresh">Mod card refresh after a rename</h4>
+
+<p>A profile path containing forward slashes can make Windows directory enumeration return paths with those separators. Metadata and target edits use a full Windows path for the rename. Comparing the two path strings directly let the cached entry at the old name survive alongside the renamed entry, even though the folder had moved.</p>
+
+<p>Before publishing <code>ParsedMods</code> for the active profile, the runtime resolves cached folder paths to full paths and compares them case-insensitively. It removes any cached entry for the source or destination and publishes one updated mod. To verify the fix, use an active profile whose mods path contains forward slashes, rename a mod twice, and check that Browse shows only the latest name.</p>
+
+<hr>
+
+<h2>3. Current UI Wiring Status</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Surface</th>
+      <th>Status</th>
+      <th>Details</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>AppSettingsPage</code></td>
+      <td><mark>UI Scaffolding</mark></td>
+      <td>Defines the <em>General</em>, <em>Appearance</em>, <em>Advanced</em>, and <em>About</em> cards. Code-behind initializes the selectors from saved preferences and applies changes to the window, card themes, and disk cache.</td>
+    </tr>
+    <tr>
+      <td><code>GameProfileDetailsPage</code></td>
+      <td><mark>Partially Wired</mark></td>
+      <td>Namespace cards open namespace details, and the Mods card opens <code>ModsPage</code>. Under <strong>Mods Folder → Manage</strong>, <strong>Open Folder</strong> uses the FolderOpen icon and opens File Explorer. <strong>Choose Different Folder</strong> uses the OpenLocal icon and opens the folder picker. The mod card context menu also uses FolderOpen for <strong>Open folder</strong>.</td>
+    </tr>
+    <tr>
+      <td><code>GameProfilesPage</code> &amp; Namespace Editors</td>
+      <td><strong>Active</strong></td>
+      <td>Profile create/delete/export/import, namespace management, section creation, icon upload, dimension values, and target keyword editing are wired end-to-end.</td>
+    </tr>
+  </tbody>
+</table>
+
+<b-callout color="yellow" icon="🚧" heading="Pending Callbacks in GameProfileDetailsPage.xaml.cs">
+  <p>In <code>GameProfileDetailsPage.xaml.cs</code>, the display-name editor and folder picker still await dialog wiring.</p>
+  <pre><code class="language-csharp">private void EditDisplayNameButton_Click(object sender, RoutedEventArgs e)
+{
+    // TODO: Launch your ContentDialog container to update input text safely
+}
+
+private void ChooseFolder_Click(object sender, RoutedEventArgs e)
+{
+    // ViewModel.SelectNewModsFolderAsync();
+}</code></pre>
+</b-callout>
