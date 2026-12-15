@@ -11,9 +11,11 @@ using Windows.UI;
 using Windows.UI.ViewManagement;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
+using WinUIModToggler.UI.Behaviors;
 using WinUIModToggler.UI.Services;
 using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.UI.Views.Controls.Common;
+using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.UI.Views.Pages.Settings;
 
@@ -29,7 +31,7 @@ public sealed partial class ColorPresetsPage : Page
     }
 
     private void Add_Click(object sender, RoutedEventArgs e) =>
-        ShowNameFlyout(AddPreset, "New color preset", "", name => _runtime.SaveColorPreset(CreatePreset(name)));
+        ShowNameFlyout(AddPreset, "New color preset", "Preset name", "", CreatePreset);
 
     private AppColorPreset CreatePreset(string name)
     {
@@ -43,12 +45,24 @@ public sealed partial class ColorPresetsPage : Page
         };
     }
 
-    private void LoadPresets()
+    private void LoadPresets(string? revealPresetId = null)
     {
         PresetList.Children.Clear();
         foreach (var preset in _runtime.GetColorPresets().Where(preset => preset.Id != AppColorPreset.DefaultId)
             .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase))
-            PresetList.Children.Add(BuildPreset(preset));
+        {
+            var card = BuildPreset(preset);
+            if (preset.Id == revealPresetId)
+                card.Loaded += RevealPreset;
+            PresetList.Children.Add(card);
+        }
+    }
+
+    private static void RevealPreset(object sender, RoutedEventArgs e)
+    {
+        var card = (SettingsExpander)sender;
+        card.Loaded -= RevealPreset;
+        card.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
     }
 
     private SettingsExpander BuildPreset(AppColorPreset preset)
@@ -63,10 +77,10 @@ public sealed partial class ColorPresetsPage : Page
         AutomationProperties.SetName(more, $"Options for {preset.Name}");
         ToolTipService.SetToolTip(more, "Preset options");
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        menu.Items.Add(MenuItem("Rename", "\uE70F", () => ShowNameFlyout(more, "Rename preset", preset.Name,
-            name => _runtime.SaveColorPreset(ReadPreset(preset.Id) with { Name = name }))));
-        menu.Items.Add(MenuItem("Duplicate", "\uE8C8", () => ShowNameFlyout(more, "Duplicate preset", "",
-            name => _runtime.SaveColorPreset(ReadPreset(preset.Id) with { Id = NewId(), Name = name }))));
+        menu.Items.Add(MenuItem("Rename", "\uE70F", () => ShowNameFlyout(more, "Rename preset", "Preset name", preset.Name,
+            name => ReadPreset(preset.Id) with { Name = name }, preset.Id)));
+        menu.Items.Add(MenuItem("Duplicate", "\uE8C8", () => ShowNameFlyout(more, "Duplicate preset", "New preset name", "",
+            name => ReadPreset(preset.Id) with { Id = NewId(), Name = name })));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Delete", "\uE74D", () => ShowDeleteFlyout(more, preset.Id)));
         more.Flyout = menu;
@@ -148,27 +162,52 @@ public sealed partial class ColorPresetsPage : Page
         }
     }
 
-    private void ShowNameFlyout(FrameworkElement anchor, string title, string initial, Action<string> save)
+    private void ShowNameFlyout(FrameworkElement anchor, string title, string header, string initial,
+        Func<string, AppColorPreset> makePreset, string? renamedPresetId = null)
     {
         var flyout = CreateFlyout(title, out var panel);
-        var name = new TextBox { Header = "Name", Text = initial };
+        var name = new TextBox { Header = header, Text = initial };
         var button = CreateAction("Save");
+        button.Style = (Style)Application.Current.Resources["InitiallyDisabledAccentButtonStyle"];
         var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false };
+        var required = Validators.Required("Enter a preset name.");
+        var unique = Validators.Unique(
+            () => _runtime.GetColorPresets().Where(preset => preset.Id != renamedPresetId).Select(preset => preset.Name),
+            "A color preset with this name already exists.");
+
+        bool ValidateName(bool showError)
+        {
+            string candidate = name.Text.Trim();
+            string? message = required(candidate) ?? unique(candidate);
+            button.IsEnabled = message is null;
+            error.Message = message is null ? "" : SettingsFlyoutInfoBarPolicy.FormatErrors([message]);
+            error.IsOpen = showError && message is not null;
+            return button.IsEnabled;
+        }
+
+        ValidateName(showError: false);
+        name.TextChanged += (_, _) => ValidateName(showError: true);
         panel.Children.Add(name);
         panel.Children.Add(error);
         panel.Children.Add(button);
         button.Click += (_, _) =>
         {
+            if (!button.IsEnabled || !ValidateName(showError: true))
+                return;
+
+            button.IsEnabled = false;
             try
             {
-                save(name.Text);
+                var preset = makePreset(name.Text.Trim());
+                _runtime.SaveColorPreset(preset);
+                flyout.Closed += (_, _) => LoadPresets(renamedPresetId is null ? preset.Id : null);
                 flyout.Hide();
-                LoadPresets();
             }
             catch (Exception ex)
             {
                 error.Message = ex.Message;
                 error.IsOpen = true;
+                button.IsEnabled = true;
             }
         };
         flyout.ShowAt(anchor);

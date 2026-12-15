@@ -1,6 +1,7 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -188,9 +189,12 @@ public sealed class SettingsFlyoutInfoBarPolicy : InfoBarPresentationPolicy
     {
         var activeErrors = form.Fields.Values
             .Where(f => f.IsInvalid && !string.IsNullOrWhiteSpace(f.InlineErrorMessage))
-            .Select(f => $"• {f.InlineErrorMessage}");
+            .Select(f => f.InlineErrorMessage!);
 
-        return ErrorHeader + Environment.NewLine +
-               string.Join(Environment.NewLine, activeErrors);
+        return FormatErrors(activeErrors);
     }
+
+    internal static string FormatErrors(IEnumerable<string> errors) =>
+        ErrorHeader + Environment.NewLine +
+        string.Join(Environment.NewLine, errors.Select(error => $"• {error}"));
 }
