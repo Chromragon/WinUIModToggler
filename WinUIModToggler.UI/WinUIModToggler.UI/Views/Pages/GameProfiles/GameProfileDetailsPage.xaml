@@ -106,7 +106,8 @@
                         HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE91B;}">
                         <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                             <Border Width="40" Height="40" CornerRadius="4"
-                                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    Visibility="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource NotNullToVisibilityConverter}}">
                                 <Image
                                     Source="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource ProfileCardIconConverter}}"
                                     Stretch="UniformToFill" />

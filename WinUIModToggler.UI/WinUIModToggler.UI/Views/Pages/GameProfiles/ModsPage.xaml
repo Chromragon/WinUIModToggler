@@ -106,7 +106,6 @@
                                             Height="40"
                                             VerticalAlignment="Center"
                                             CornerRadius="4"
-                                            Background="{ThemeResource LayerFillColorDefaultBrush}"
                                             Visibility="{x:Bind HasIcon, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Image
                                                 Stretch="UniformToFill"

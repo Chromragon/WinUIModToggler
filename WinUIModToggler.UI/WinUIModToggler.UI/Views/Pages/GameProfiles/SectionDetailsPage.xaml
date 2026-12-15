@@ -94,6 +94,7 @@
                                         Height="40"
                                         CornerRadius="4"
                                         Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                        Visibility="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource NotNullToVisibilityConverter}}"
                                         VerticalAlignment="Center">
                                         <Image
                                             Source="{x:Bind ViewModel.IconPath, Mode=OneWay, Converter={StaticResource SectionIconConverter}}"

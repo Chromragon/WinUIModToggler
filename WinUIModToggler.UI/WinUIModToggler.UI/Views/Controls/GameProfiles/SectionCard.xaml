@@ -16,7 +16,6 @@
                     <Border
                         x:Name="SectionIconBorder"
                         CornerRadius="4"
-                        Background="{ThemeResource LayerFillColorDefaultBrush}"
                         Visibility="Collapsed">
                         <Image
                             x:Name="SectionIcon"
