@@ -14,31 +14,9 @@
 
         <!-- Main Preset Content -->
         <Grid Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <!-- Missing Mods Passive InfoBar -->
-            <InfoBar
-                Grid.Row="0"
-                Margin="16,12,16,0"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.HasMissingMods, Mode=OneWay}"
-                Message="Some mods saved in this preset were not found in the Mods folder."
-                Severity="Warning"
-                Visibility="{x:Bind ViewModel.HasMissingMods, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <InfoBar.ActionButton>
-                    <Button
-                        Click="ReviewMissingModsButton_Click"
-                        Content="Review" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-
             <!-- Mods Grid -->
             <ScrollView
                 x:Name="ModsScrollView"
-                Grid.Row="1"
                 HorizontalContentAlignment="Center"
                 IsTabStop="True">
                 <ItemsRepeater
@@ -61,13 +39,11 @@
 
             <Canvas
                 x:Name="ModCardExits"
-                Grid.Row="1"
                 AutomationProperties.AccessibilityView="Raw"
                 IsHitTestVisible="False" />
 
             <!-- Empty State: No Presets -->
             <StackPanel
-                Grid.Row="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Spacing="6"
@@ -84,7 +60,6 @@
 
             <!-- Empty State: Selected Preset Empty -->
             <StackPanel
-                Grid.Row="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Spacing="6"
@@ -98,6 +73,22 @@
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="Right-click any mod card in Browse or Selection and add it under Presets." />
             </StackPanel>
+
+            <InfoBar
+                Margin="16,12,16,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasMissingMods, Mode=OneWay}"
+                Message="Some mods saved in this preset were not found in the Mods folder."
+                Severity="Warning"
+                Visibility="{x:Bind ViewModel.HasMissingMods, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <InfoBar.ActionButton>
+                    <Button
+                        Click="ReviewMissingModsButton_Click"
+                        Content="Review" />
+                </InfoBar.ActionButton>
+            </InfoBar>
         </Grid>
 
         <!-- Sidebar -->

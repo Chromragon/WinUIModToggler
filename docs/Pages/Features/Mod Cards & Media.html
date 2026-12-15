@@ -156,6 +156,10 @@
 
 <p>Selection shows enabled mods. Disabling a mod on disk therefore removes its card from the visible grid, and enabling it again brings the same card back. A prefix-only rename keeps the mod in its saved presets. <a href="Browse%20Page.html#tracking-section-order">Browse folder matching and grid order</a></p>
 
+<h3 id="presets-missing-mods-warning">Presets missing-mods warning</h3>
+
+<p>When the selected preset references folders that are missing from the Mods folder, Presets centers a compact warning over the top of the card grid. The warning sizes to its content. Showing or hiding it leaves the grid in place. Select <strong>Review</strong> to see the missing mods.</p>
+
 <h3 id="whole-grid-navigation">Whole-grid navigation</h3>
 
 <p><code>ModGridContentTransition</code> runs when the user switches game profiles on Selection, Browse, or Presets. Browse also uses it for namespace changes, section changes in Focused mode, and switching from Focused to Tracking. Presets uses it when the user chooses another preset. The transition affects the mod pane, including its empty state. The title bar and sidebar stay in place.</p>
