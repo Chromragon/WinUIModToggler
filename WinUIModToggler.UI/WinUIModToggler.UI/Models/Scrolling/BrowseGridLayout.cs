@@ -12,6 +12,9 @@ public readonly record struct BrowseGridLayout(
 {
     public double RowPitch => ItemHeight + VerticalSpacing;
 
+    public double WidthForColumns(int columns) =>
+        HorizontalMargin + columns * ItemWidth + (columns - 1) * HorizontalSpacing;
+
     public int CalculateColumns(double availableWidth)
     {
         double innerWidth = Math.Max(0, availableWidth - HorizontalMargin);

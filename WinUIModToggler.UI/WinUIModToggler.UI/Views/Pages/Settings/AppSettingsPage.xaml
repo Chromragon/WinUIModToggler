@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:themeModels="using:WinUIModToggler.AppRuntime.Models"
     xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:settingsControls="using:WinUIModToggler.UI.Views.Controls.Settings"
     xmlns:toolkitWinUI="using:CommunityToolkit.WinUI"
     mc:Ignorable="d">
 
@@ -71,6 +72,8 @@
 
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
+
+                    <settingsControls:LaunchWindowSizeCard />
 
                     <commonControls:SettingsCard
                         Header="App mode"

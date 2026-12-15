@@ -20,6 +20,21 @@ public sealed partial class AppRuntimeContext
     public AppMode AppMode => Enum.IsDefined(_preferences.AppMode) ? _preferences.AppMode : AppMode.System;
     public AppBackdrop AppBackdrop => Enum.IsDefined(_preferences.AppBackdrop) ? _preferences.AppBackdrop : AppBackdrop.Mica;
     public string? BackgroundColorPreset => _preferences.BackgroundColorPreset;
+    public LaunchWindowSize LaunchWindowSize => _preferences.LaunchWindowSize is { IsValid: true } saved
+        ? saved
+        : LaunchWindowSize.Default;
+
+    public void SetLaunchWindowSize(LaunchWindowSize size)
+    {
+        if (!size.IsValid)
+            throw new ArgumentOutOfRangeException(nameof(size));
+
+        lock (_preferencesGate)
+        {
+            if (_preferences.LaunchWindowSize != size)
+                SaveAppPreferences(_preferences with { LaunchWindowSize = size });
+        }
+    }
 
     public void SetAppMode(AppMode mode)
     {

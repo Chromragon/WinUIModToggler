@@ -45,6 +45,7 @@ public sealed partial class MainCoordinatorPage : Page
     private Action? _pendingGameProfileChange;
 
     internal FrameworkElement TitleBarDragRegion => TitleBarDragArea;
+    internal (double Width, double Height) PageViewportSize => (ContentFrame.ActualWidth, ContentFrame.ActualHeight);
 
     public MainCoordinatorPage()
     {

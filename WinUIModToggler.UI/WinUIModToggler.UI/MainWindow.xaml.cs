@@ -21,6 +21,10 @@ public sealed partial class MainWindow : Window
     private readonly WindowMaterialBackdrop _materialBackdrop = new();
     private bool _isClosed;
     private XamlRoot? _titleBarXamlRoot;
+    private LaunchWindowSize _restoredSize = LaunchWindowSize.Default;
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint windowHandle);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -38,7 +42,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         WindowCaptionAppearance.Attach(this, WindowRoot);
-        WindowPlacementHelper.Center(window: AppWindow, width: 1346, height: 952);
+        AppWindow.Changed += OnWindowSizeChanged;
 
         _modalService = App.Services.GetRequiredService<ModalService>();
         _modalService.AttachHost(ModalHost, ContentPresenter);
@@ -56,6 +60,55 @@ public sealed partial class MainWindow : Window
     }
 
     internal ElementTheme AppearanceTheme => WindowRoot.RequestedTheme;
+
+    internal double WindowScale
+    {
+        get
+        {
+            uint dpi = GetDpiForWindow(WindowNative.GetWindowHandle(this));
+            return dpi > 0 ? dpi / 96.0 : 1;
+        }
+    }
+
+    internal bool IsWindowRestored => AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored };
+
+    internal LaunchWindowSize CurrentWindowSize => IsWindowRestored ? ReadWindowSize() : _restoredSize;
+
+    internal void ApplyLaunchWindowSize(LaunchWindowSize size, bool atLaunch)
+    {
+        if (!atLaunch && AppWindow.Presenter is OverlappedPresenter presenter && !IsWindowRestored)
+            presenter.Restore(activateWindow: false);
+
+        WindowPlacementHelper.ApplySize(AppWindow, size, WindowScale, center: atLaunch);
+        _restoredSize = ReadWindowSize();
+    }
+
+    internal (double Width, double Height)? GetWindowChromeSize()
+    {
+        if (ContentPresenter.Content is not MainCoordinatorPage page)
+            return null;
+
+        var viewport = page.PageViewportSize;
+        if (viewport.Width <= 0 || viewport.Height <= 0)
+            return null;
+
+        double scale = WindowScale;
+        return (Math.Max(0, AppWindow.Size.Width / scale - viewport.Width),
+            Math.Max(0, AppWindow.Size.Height / scale - viewport.Height));
+    }
+
+    private LaunchWindowSize ReadWindowSize()
+    {
+        var size = AppWindow.Size;
+        double scale = WindowScale;
+        return new LaunchWindowSize((int)Math.Round(size.Width / scale), (int)Math.Round(size.Height / scale));
+    }
+
+    private void OnWindowSizeChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidSizeChange && IsWindowRestored)
+            _restoredSize = ReadWindowSize();
+    }
 
     internal void ApplyAppMode(AppMode mode)
     {
@@ -132,6 +185,7 @@ public sealed partial class MainWindow : Window
     {
         _isClosed = true;
         Activated -= OnWindowActivated;
+        AppWindow.Changed -= OnWindowSizeChanged;
         WindowRoot.Loaded -= WindowRoot_Loaded;
         if (_titleBarXamlRoot is { } root)
             root.Changed -= TitleBarXamlRoot_Changed;

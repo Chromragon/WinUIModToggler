@@ -2,13 +2,14 @@
     x:Class="WinUIModToggler.UI.Views.Pages.Main.PresetsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:scrolling="using:WinUIModToggler.UI.Models.Scrolling"
     xmlns:commmonControls="using:WinUIModToggler.UI.Views.Controls.Common"
     xmlns:viewModels="using:WinUIModToggler.ViewModels.Mods">
 
     <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="{x:Bind scrolling:ModGridMetrics.SidebarWidth}" />
         </Grid.ColumnDefinitions>
 
         <!-- Main Preset Content -->
