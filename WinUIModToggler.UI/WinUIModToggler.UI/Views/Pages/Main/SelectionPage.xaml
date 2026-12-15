@@ -45,10 +45,14 @@
                 IsHitTestVisible="False" />
 
             <StackPanel
+                x:Name="EmptySelectionMessage"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Spacing="6"
                 Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel.RenderTransform>
+                    <TranslateTransform x:Name="EmptySelectionOffset" />
+                </StackPanel.RenderTransform>
                 <TextBlock
                     HorizontalAlignment="Center"
                     Style="{ThemeResource SubtitleTextBlockStyle}"

@@ -18,7 +18,7 @@ internal sealed class ModGridContentTransition(
     // Match the forward EntranceNavigationTransitionInfo used by the tab frame.
     private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(150);
     private static readonly TimeSpan EntranceDuration = TimeSpan.FromMilliseconds(300);
-    private const double SlideDistance = 140;
+    internal const double EntranceSlideDistance = 140;
 
     private FrameworkElement? _surface;
     private Storyboard? _storyboard;
@@ -121,16 +121,20 @@ internal sealed class ModGridContentTransition(
             return;
         }
 
-        var slide = new TranslateTransform { Y = SlideDistance };
+        var slide = new TranslateTransform { Y = EntranceSlideDistance };
         surface.RenderTransform = slide;
         surface.Opacity = 1;
 
         var storyboard = new Storyboard();
-        storyboard.Children.Add(CreateAnimation(
-            slide, nameof(TranslateTransform.Y), SlideDistance, 0, EntranceDuration,
-            new KeySpline { ControlPoint1 = new Point(0.1, 0.9), ControlPoint2 = new Point(0.2, 1) }));
+        storyboard.Children.Add(CreateEntranceAnimation(slide));
         Play(storyboard, Cancel);
     }
+
+    internal static DoubleAnimationUsingKeyFrames CreateEntranceAnimation(
+        TranslateTransform slide, TimeSpan? duration = null) =>
+        CreateAnimation(
+            slide, nameof(TranslateTransform.Y), EntranceSlideDistance, 0, duration ?? EntranceDuration,
+            new KeySpline { ControlPoint1 = new Point(0.1, 0.9), ControlPoint2 = new Point(0.2, 1) });
 
     private void Play(Storyboard storyboard, Action completed)
     {

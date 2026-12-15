@@ -156,6 +156,10 @@
 
 <p>Selection shows enabled mods. Disabling a mod on disk therefore removes its card from the visible grid, and enabling it again brings the same card back. A prefix-only rename keeps the mod in its saved presets. <a href="Browse%20Page.html#tracking-section-order">Browse folder matching and grid order</a></p>
 
+<h3 id="selection-empty-state-entrance">Selection empty-state entrance</h3>
+
+<p>When <strong>Clear</strong> empties the Selection grid, <strong>No active mods</strong> appears after the outgoing cards finish shrinking. This includes the exit animation used when the grid was scrolled. The message first appears 140 layout units below center, matching the starting offset of the Presets transition, then slides into place in 200 ms. With system animations turned off, the message appears as soon as Selection is empty.</p>
+
 <h3 id="presets-missing-mods-warning">Presets missing-mods warning</h3>
 
 <p>When the selected preset references folders that are missing from the Mods folder, Presets centers a compact warning over the top of the card grid. The warning sizes to its content. Showing or hiding it leaves the grid in place. Select <strong>Review</strong> to see the missing mods.</p>

@@ -39,6 +39,7 @@ internal sealed partial class ModCardTransitionProvider(
     private bool _layoutChangeInProgress;
 
     internal Rect? Viewport { get; set; }
+    internal bool IsAnimating => _activeBatch is not null;
 
     internal void BeginViewportLayoutChange()
     {

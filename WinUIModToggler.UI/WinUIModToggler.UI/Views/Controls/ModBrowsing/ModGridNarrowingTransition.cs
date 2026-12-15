@@ -28,6 +28,8 @@ internal sealed class ModGridNarrowingTransition(
     private CompositionScopedBatch? _shrinkBatch;
     private HashSet<ModCardViewModel>? _heldModsDuringShrink;
 
+    internal bool IsRunning => _previousIndices is not null;
+
     public bool TryBegin()
     {
         if (_heldModsDuringShrink is not null)

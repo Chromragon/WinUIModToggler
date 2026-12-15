@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Reactive;
@@ -10,6 +12,7 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Windows.Foundation;
 using Windows.System;
+using Windows.UI.ViewManagement;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
@@ -41,6 +44,9 @@ public sealed partial class SelectionPage : Page
     private readonly ModGridShadowVisibility _shadowVisibility;
     private readonly ModGridNarrowingTransition _narrowingTransition;
     private readonly ModGridContentTransition _contentTransition;
+    private readonly Storyboard _emptySelectionEntrance;
+    private EventHandler<object>? _emptySelectionRendering;
+    private int _emptySelectionVersion;
 
     public SelectionPageViewModel ViewModel { get; }
 
@@ -48,6 +54,9 @@ public sealed partial class SelectionPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SelectionPageViewModel>();
         InitializeComponent();
+        _emptySelectionEntrance = new Storyboard();
+        _emptySelectionEntrance.Children.Add(
+            ModGridContentTransition.CreateEntranceAnimation(EmptySelectionOffset, TimeSpan.FromMilliseconds(200)));
 
         _scrollNavigation = new ModGridScrollNavigation(ModsScrollView, ResetKeyboardScrollState);
         _cardExits = new ModCardExitOverlay(ModsRepeater, ModCardExits);
@@ -117,12 +126,14 @@ public sealed partial class SelectionPage : Page
 
     internal void AnimateGameProfileChange(Action apply)
     {
+        CancelEmptySelectionEntrance();
         _scrollNavigation.Cancel();
         _contentTransition.StartProfileChange(apply, ResetModsScrollPosition);
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        CancelEmptySelectionEntrance();
         _contentTransition.Cancel();
         _narrowingTransition.Cancel();
         _cardExits.Reset();
@@ -170,7 +181,94 @@ public sealed partial class SelectionPage : Page
 
     private async void ClearMixButton_Click(object sender, RoutedEventArgs e)
     {
-        await ViewModel.ClearMixAndDisableAllAsync();
+        CancelEmptySelectionEntrance();
+        int version = _emptySelectionVersion;
+        bool animate = ViewModel.HasMods && new UISettings().AnimationsEnabled;
+        if (animate)
+        {
+            // Hide the message before the collection change can make it visible.
+            EmptySelectionMessage.Opacity = 0;
+            EmptySelectionOffset.Y = ModGridContentTransition.EntranceSlideDistance;
+        }
+
+        try
+        {
+            await ViewModel.ClearMixAndDisableAllAsync();
+        }
+        catch
+        {
+            if (version == _emptySelectionVersion)
+                CancelEmptySelectionEntrance();
+            throw;
+        }
+
+        if (!animate || version != _emptySelectionVersion)
+            return;
+
+        if (!ViewModel.IsEmpty || !IsLoaded || _contentTransition.IsProfileChangePending || _contentTransition.IsReplacing)
+        {
+            CancelEmptySelectionEntrance();
+            return;
+        }
+
+        WaitForEmptySelectionEntrance();
+    }
+
+    private void WaitForEmptySelectionEntrance()
+    {
+        bool hadLayoutFrame = false;
+        bool showedStartingFrame = false;
+        _emptySelectionRendering = (_, _) =>
+        {
+            if (!ViewModel.IsEmpty)
+            {
+                CancelEmptySelectionEntrance();
+                return;
+            }
+
+            // The repeater starts its pending removal transitions during rendering.
+            if (!hadLayoutFrame)
+            {
+                hadLayoutFrame = true;
+                return;
+            }
+
+            if (_narrowingTransition.IsRunning ||
+                ModsRepeater.ItemTransitionProvider is ModCardTransitionProvider { IsAnimating: true })
+            {
+                return;
+            }
+
+            // Show a frame at the full offset before the steep part of the easing curve.
+            if (!showedStartingFrame)
+            {
+                EmptySelectionMessage.Opacity = 1;
+                showedStartingFrame = true;
+                return;
+            }
+
+            StopWaitingForEmptySelectionEntrance();
+            _emptySelectionEntrance.Begin();
+        };
+        CompositionTarget.Rendering += _emptySelectionRendering;
+    }
+
+    private void CancelEmptySelectionEntrance()
+    {
+        _emptySelectionVersion++;
+        StopWaitingForEmptySelectionEntrance();
+        _emptySelectionEntrance.Stop();
+        EmptySelectionMessage.Opacity = 1;
+        EmptySelectionOffset.Y = 0;
+    }
+
+    private void StopWaitingForEmptySelectionEntrance()
+    {
+        if (_emptySelectionRendering is { } rendering)
+        {
+            CompositionTarget.Rendering -= rendering;
+            _emptySelectionRendering = null;
+        }
     }
 
     private async void RemoveMixLayerButton_Click(object sender, RoutedEventArgs e)
