@@ -67,7 +67,11 @@
                 ItemTemplate="{StaticResource GameProfileTemplate}"
                 SelectedItem="{x:Bind Selection.SelectedOption, Mode=OneWay}"
                 SelectionChanged="GameProfiles_SelectionChanged"
-                SelectionMode="Single" />
+                SelectionMode="Single">
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection />
+                </ListView.ItemContainerTransitions>
+            </ListView>
         </Flyout>
     </DropDownButton.Flyout>
 </DropDownButton>
