@@ -422,6 +422,7 @@ public sealed partial class AppRuntimeContext
             DeleteDirectoryWithRetry(targetProfile.ProfileFolderPath);
         }
 
+        ClearLaunchProfileReferences(profileId);
         _gameProfiles.OnNext(updatedProfiles);
     }
 
@@ -845,10 +846,14 @@ public sealed partial class AppRuntimeContext
             .Where(profile => profile.Settings.IsProfileEnabled)
             .ToList();
 
-        if (enabledGameProfiles.Count > 0)
-        {
-            SelectGameProfile(enabledGameProfiles[0]);
-        }
+        var preferences = _preferences;
+        var launchProfile = preferences.UseSpecificLaunchProfile
+            ? enabledGameProfiles.Find(profile => profile.Settings.ProfileId == preferences.LaunchProfileId)
+            : null;
+        launchProfile ??= enabledGameProfiles.Find(profile => profile.Settings.ProfileId == preferences.LastUsedProfileId);
+        launchProfile ??= enabledGameProfiles.FirstOrDefault();
+        if (launchProfile is not null)
+            SelectGameProfile(launchProfile);
     }
 
     // ===========================================================================
@@ -873,6 +878,7 @@ public sealed partial class AppRuntimeContext
         _selectedGameProfile.OnNext(gameProfile);
         SetActiveWatcher(gameProfile);
         var mods = ReloadMods(gameProfile);
+        RememberGameProfile(gameProfile);
         _profileSelectionMods.OnNext((gameProfile, mods));
     }
 

@@ -61,6 +61,8 @@
                     </commonControls:SettingsCard>
 
 
+                    <settingsControls:LaunchGameProfileCard />
+
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="Appearance" />
 
                     <settingsControls:LaunchWindowSizeCard />

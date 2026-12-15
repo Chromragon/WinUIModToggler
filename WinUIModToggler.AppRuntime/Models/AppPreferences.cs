@@ -28,6 +28,9 @@ public readonly record struct LaunchWindowSize(int Width, int Height)
 internal sealed record AppPreferences
 {
     public LaunchWindowSize LaunchWindowSize { get; set; } = LaunchWindowSize.Default;
+    public bool UseSpecificLaunchProfile { get; set; }
+    public string? LaunchProfileId { get; set; }
+    public string? LastUsedProfileId { get; set; }
     public bool CachePreviewsOnDisk { get; set; } = true;
     public AppMode AppMode { get; set; }
     public AppBackdrop AppBackdrop { get; set; }

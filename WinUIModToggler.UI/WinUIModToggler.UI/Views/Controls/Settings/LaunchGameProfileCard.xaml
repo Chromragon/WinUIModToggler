@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="WinUIModToggler.UI.Views.Controls.Settings.LaunchGameProfileCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:commonControls="using:WinUIModToggler.UI.Views.Controls.Common"
+    xmlns:models="using:WinUIModToggler.AppRuntime.Models"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    IsTabStop="False">
+    <commonControls:SettingsCard Header="Game profile at launch">
+        <commonControls:SettingsCard.HeaderIcon>
+            <FontIcon Glyph="&#xE7FC;" />
+        </commonControls:SettingsCard.HeaderIcon>
+        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <TextBlock x:Name="LaunchProfileLabel" MaxWidth="240" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <Button Content="Edit" AutomationProperties.Name="Edit game profile at launch">
+                <Button.Flyout>
+                    <Flyout x:Name="LaunchProfileFlyout" Opening="LaunchProfileFlyout_Opening" Placement="BottomEdgeAlignedRight">
+                        <StackPanel Style="{StaticResource SettingsFlyoutStackPanelStyle}">
+                            <TextBlock Text="Edit game profile at launch" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <toolkit:Segmented x:Name="LaunchProfileMode" SelectionMode="Single"
+                                               HorizontalAlignment="Stretch" SizeChanged="LaunchProfileMode_SizeChanged"
+                                               AutomationProperties.Name="Game profile at launch mode">
+                                <toolkit:SegmentedItem x:Name="LastUsedMode" Content="Last used" />
+                                <toolkit:SegmentedItem x:Name="SpecificProfileMode" Content="Specific profile" />
+                            </toolkit:Segmented>
+                            <ComboBox x:Name="LaunchProfilePicker" Header="Game profile" PlaceholderText="Select a profile"
+                                      HorizontalAlignment="Stretch" MaxDropDownHeight="248" Visibility="Collapsed">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:GameProfile">
+                                        <TextBlock Text="{x:Bind Settings.DisplayName}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <InfoBar x:Name="LaunchProfileError" Severity="Error" IsClosable="False" />
+                            <Button x:Name="SaveLaunchProfile" Content="Save" HorizontalAlignment="Right"
+                                    Style="{StaticResource InitiallyDisabledAccentButtonStyle}" Click="SaveLaunchProfile_Click" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+    </commonControls:SettingsCard>
+</UserControl>

@@ -48,6 +48,8 @@
 
 <p><code>AppSettings.json</code> stores workspace-specific app preferences for <code>appMode</code>, <code>appBackdrop</code>, <code>lightCardThemeId</code>, <code>darkCardThemeId</code>, and <code>cachePreviewsOnDisk</code>. It also stores editable <code>colorPresets</code> and their app-wide selections in <code>lightColorPresetId</code> and <code>darkColorPresetId</code>. Workspaces with no saved appearance preferences start with system mode, Mica, and the built-in Default color preset, which has no tint. The two bundled card themes and their assets are shipped under <code>Assets/CardThemes/</code> beside the app binaries. Editable copies live under the workspace's <code>Card Themes/</code> directory.</p>
 
+<p><code>AppSettings.json</code> also stores <code>useSpecificLaunchProfile</code>, <code>launchProfileId</code>, and <code>lastUsedProfileId</code>. A workspace without a saved launch mode uses Last used. Profile references use stable IDs, so renaming a profile preserves its launch settings. <a href="Features/Game%20Profiles%20%26%20Settings.html#game-profile-at-launch">Game profile at launch and fallback order</a></p>
+
 <h3><code>Presets/&lt;profileId&gt;/</code></h3>
 
 <p><code>UserWorkspaceStorage</code> uses the profile ID from <code>GameProfile.json</code> as the directory name. <code>Presets.json</code> stores saved presets and their mod folder names with the disabled prefix stripped. <code>MixState.json</code> stores the ordered preset and manual layers and the last expected enabled set. Each layer has its own <code>id</code>, so repeated applications of a preset remain distinct. Older mix files receive layer IDs when they are loaded. The live folder names reflect which mods are actually enabled.</p>

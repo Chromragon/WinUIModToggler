@@ -37,6 +37,12 @@
 
 <p>The default workspace is <code>%USERPROFILE%\ModToggler\Workspace</code>. The app records a moved or selected location in <code>%USERPROFILE%\ModToggler\WorkspaceLocation.json</code>. <code>AppSettings.json</code> stays inside the workspace, so appearance, disk-cache preferences, and default card themes travel with it. <a href="../File%20Structure.html">Workspace layout and legacy location</a></p>
 
+<h3 id="game-profile-at-launch">App Settings · General · Game profile at launch</h3>
+
+<p>The card shows <strong>Last used</strong> or the saved profile's display name. Select <strong>Edit</strong> to choose between <strong>Last used</strong> and <strong>Specific profile</strong>. Specific profile shows a dropdown of enabled profiles. Saving applies the preference on the next launch.</p>
+
+<p>At launch, the app tries the saved specific profile if enabled, then the last used profile if enabled, then the first enabled profile. If none are enabled, the app opens with no active profile. Disabling a saved specific profile keeps the preference and marks its name <strong>(disabled)</strong> on the card. Re-enabling it restores that launch choice. Deleting it in the app resets the setting to <strong>Last used</strong>.</p>
+
 <h3 id="app-appearance">App Settings · Appearance</h3>
 
 <ul>

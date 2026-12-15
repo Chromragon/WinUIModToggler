@@ -23,6 +23,71 @@ public sealed partial class AppRuntimeContext
         ? saved
         : LaunchWindowSize.Default;
 
+    public (bool UseSpecificProfile, string? ProfileId) LaunchGameProfile
+    {
+        get
+        {
+            var preferences = _preferences;
+            return (preferences.UseSpecificLaunchProfile, preferences.LaunchProfileId);
+        }
+    }
+
+    public void SetLaunchGameProfile(string? profileId)
+    {
+        lock (_preferencesGate)
+        {
+            if (profileId is not null && !_gameProfiles.Value.Any(profile =>
+                    profile.Settings.ProfileId == profileId && profile.Settings.IsProfileEnabled))
+                throw new InvalidOperationException("Choose an enabled game profile.");
+
+            var updated = _preferences with
+            {
+                UseSpecificLaunchProfile = profileId is not null,
+                LaunchProfileId = profileId ?? _preferences.LaunchProfileId
+            };
+            if (updated != _preferences)
+                SaveAppPreferences(updated);
+        }
+    }
+
+    private void RememberGameProfile(GameProfile profile)
+    {
+        lock (_preferencesGate)
+        {
+            if (profile.Settings.IsProfileEnabled && _preferences.LastUsedProfileId != profile.Settings.ProfileId)
+                SaveLaunchProfileHistory(_preferences with { LastUsedProfileId = profile.Settings.ProfileId });
+        }
+    }
+
+    private void ClearLaunchProfileReferences(string profileId)
+    {
+        lock (_preferencesGate)
+        {
+            bool clearSpecific = _preferences.LaunchProfileId == profileId;
+            bool clearLastUsed = _preferences.LastUsedProfileId == profileId;
+            if (clearSpecific || clearLastUsed)
+                SaveLaunchProfileHistory(_preferences with
+                {
+                    UseSpecificLaunchProfile = _preferences.UseSpecificLaunchProfile && !clearSpecific,
+                    LaunchProfileId = clearSpecific ? null : _preferences.LaunchProfileId,
+                    LastUsedProfileId = clearLastUsed ? null : _preferences.LastUsedProfileId
+                });
+        }
+    }
+
+    private void SaveLaunchProfileHistory(AppPreferences preferences)
+    {
+        try
+        {
+            SaveAppPreferences(preferences);
+        }
+        catch (Exception ex) when (ex is WorkspaceDataException or IOException or UnauthorizedAccessException)
+        {
+            _preferences = preferences;
+            Debug.WriteLine($"Couldn't save launch profile history: {ex.Message}");
+        }
+    }
+
     public void SetLaunchWindowSize(LaunchWindowSize size)
     {
         if (!size.IsValid)
