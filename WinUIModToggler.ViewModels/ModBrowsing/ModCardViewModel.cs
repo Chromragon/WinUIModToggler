@@ -149,16 +149,27 @@ public sealed partial class ModCardViewModel : ObservableObject
         }
     }
 
-    internal void RefreshModel(ResolvedMod model)
+    internal void RefreshModel(ResolvedMod model, bool preserveUnchangedPreviews = false)
     {
+        var previous = Model;
         Model = model;
-        RefreshState();
+        if (preserveUnchangedPreviews &&
+            (previous.Mod.ModName != model.Mod.ModName || previous.Mod.Author != model.Mod.Author ||
+             previous.Mod.Version != model.Mod.Version || previous.TargetDisplayName != model.TargetDisplayName ||
+             previous.NamespaceRoutingKeyword != model.NamespaceRoutingKeyword))
+        {
+            OnPropertyChanged(nameof(Model));
+        }
+
+        RefreshState(manualChange: false, preserveUnchangedPreviews);
     }
 
     // Scoped to the synchronous property notification. Recycled views never inherit a pending fade.
     public bool IsManualActivationChange { get; private set; }
 
-    public void RefreshState(bool manualChange = false)
+    public void RefreshState(bool manualChange = false) => RefreshState(manualChange, preserveUnchangedPreviews: false);
+
+    private void RefreshState(bool manualChange, bool preserveUnchangedPreviews)
     {
         IsManualActivationChange = manualChange;
         try
@@ -170,11 +181,15 @@ public sealed partial class ModCardViewModel : ObservableObject
         {
             IsManualActivationChange = false;
         }
-        RefreshPreviewImagePaths();
+        RefreshPreviewImagePaths(preserveUnchangedPreviews);
     }
 
-    internal void RefreshPreviewImagePaths() =>
-        UpdatePreviewImagePaths(_runtime.FindPreviewImages(Model.Mod));
+    internal void RefreshPreviewImagePaths(bool preserveUnchangedPreviews = false)
+    {
+        var paths = _runtime.FindPreviewImages(Model.Mod);
+        if (!preserveUnchangedPreviews || !PreviewImagePaths.SequenceEqual(paths, StringComparer.Ordinal))
+            UpdatePreviewImagePaths(paths);
+    }
 
     public void UpdatePreviewImagePaths(IReadOnlyList<string> paths)
     {

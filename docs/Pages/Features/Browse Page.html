@@ -55,6 +55,8 @@
 
 <p>The Tracking grid groups cards by resolved section key and follows the sidebar's section order before filtering. Managed sections are ordered by display name. Inferred sections are ordered by target name, with <strong>No Target</strong> last. Cards retain their relative order within each section. Dimension filters narrow both views, while section search narrows the sidebar.</p>
 
+<p>When the same profile reloads and the current namespace is still available, Browse updates its card collection in place and keeps the grid at its current position. It matches exact folder paths first. For unmatched cards, a one-to-one change of the profile's disabled prefix within the same parent folder keeps the card and updates its path, previews, and enabled state. Other additions, removals, and moves use the existing card transitions.</p>
+
 <p>Previously, the grid's raw routing-keyword order could separate cards in the same section. For example, retargeting an Aino mod to Aether can write <code>TravelerBoy</code> in its folder name. The card now appears with the other Aether cards near the top, and selecting Aether in the sidebar jumps to the first card in that group. <a href="Game%20Profiles%20%26%20Settings.html#change-mod-target">Changing a mod's target</a></p>
 
 <h3>Live dimension filtering</h3>
@@ -78,7 +80,7 @@
 <ol>
   <li><code>BrowsePageViewModel</code> counts the matches in <code>_allMods</code> with <code>FilterMod</code> and compares that number with <code>Mods.Count</code>. <code>ModFiltersApplying</code> publishes whether the result is narrower just before the collection changes.</li>
   <li><code>HandleFiltersApplying()</code> starts <code>ModGridNarrowingTransition</code> for narrowing more than half a layout unit below the top. It cancels any pending scroll jump. The shared transition path captures the offset and visible card positions through <code>ModCardExitOverlay</code>.</li>
-  <li><code>Mods.RefreshFilter()</code> and <code>Sections.RefreshFilter()</code> update the existing <code>AdvancedCollectionView</code> instances. <code>ModFiltersApplied</code> then updates the tracked sections without centering the sidebar selection. Namespace, mode, and focused-section changes use the separate content-refresh path. Sidebar search refreshes only the section view.</li>
+  <li>Browse reconciles the visible cards with the filtered results and refreshes the sidebar's <code>AdvancedCollectionView</code>. The card repeater receives individual collection changes. <code>ModFiltersApplied</code> then updates the tracked sections without centering the sidebar selection. Namespace, mode, and focused-section changes use the separate content-refresh path. Sidebar search refreshes only the section view.</li>
 </ol>
 
 <h4 id="scrolled-narrowing">Narrowing while scrolled down</h4>

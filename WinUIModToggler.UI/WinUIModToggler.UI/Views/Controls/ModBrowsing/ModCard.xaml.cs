@@ -278,6 +278,12 @@ public sealed partial class ModCard : UserControl
             ReferenceEquals(sender, _previewOperationViewModel))
             return;
 
+        if (e.PropertyName == nameof(ModCardViewModel.Model))
+        {
+            UpdateBindingValues(_subscribedVm, refreshPreviewImages: false);
+            return;
+        }
+
         if (e.PropertyName == nameof(ModCardViewModel.IsEnabled) ||
             e.PropertyName == nameof(ModCardViewModel.IsDisabled) ||
             e.PropertyName == nameof(ModCardViewModel.PreviewImagePaths) ||

@@ -141,9 +141,13 @@ public sealed partial class BrowsePage : Page
 
         ViewModel.BrowseContentRefreshed
             .Where(_ => !_contentTransition.IsApplying)
-            .Do(_ => CancelBrowseContentTransition())
+            .Do(resetScroll =>
+            {
+                if (resetScroll)
+                    CancelBrowseContentTransition();
+            })
             .ObserveOnWinUI()
-            .Subscribe(_ => HandleBrowseContentRefreshed())
+            .Subscribe(HandleBrowseContentRefreshed)
             .DisposeWith(_disposables);
 
         ViewModel.ModFiltersApplying
@@ -202,13 +206,16 @@ public sealed partial class BrowsePage : Page
         _contentTransition.StartProfileChange(apply, HandleBrowseContentRefreshed);
     }
 
-    private void HandleBrowseContentRefreshed()
+    private void HandleBrowseContentRefreshed() => HandleBrowseContentRefreshed(resetScroll: true);
+
+    private void HandleBrowseContentRefreshed(bool resetScroll)
     {
         _narrowingTransition.Cancel();
         if (ViewModel.BrowseMode == BrowseMode.Focused)
         {
             SyncFocusedSectionSelection();
-            ResetModsScrollPosition();
+            if (resetScroll)
+                ResetModsScrollPosition();
             return;
         }      
 
@@ -216,7 +223,8 @@ public sealed partial class BrowsePage : Page
         {
             StopSectionTracking();
 
-            ResetModsScrollPosition();
+            if (resetScroll)
+                ResetModsScrollPosition();
 
             UpdateSectionTracking(
                 forceSidebarScroll: false,

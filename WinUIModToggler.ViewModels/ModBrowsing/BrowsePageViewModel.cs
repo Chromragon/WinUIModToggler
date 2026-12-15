@@ -30,7 +30,8 @@ public sealed partial class BrowsePageViewModel : ObservableObject
     public partial CardTheme CurrentCardTheme { get; private set; } = null!;
 
     private readonly ObservableCollection<ModCardViewModel> _allMods = [];
-    public AdvancedCollectionView Mods { get; }
+    // The repeater receives moves directly. AdvancedCollectionView emits a reset for moves.
+    public ObservableCollection<ModCardViewModel> Mods { get; } = [];
 
     private readonly ObservableCollection<BrowseSectionViewModel> _allSections = [];
     public AdvancedCollectionView Sections { get; }
@@ -49,14 +50,15 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private GameProfile _gameProfile;
 
-    private readonly Subject<Unit> _browseContentRefreshed = new();
+    private readonly Subject<bool> _browseContentRefreshed = new();
     private readonly Subject<bool> _modFiltersApplying = new();
     private readonly Subject<Unit> _modFiltersApplied = new();
 
     public IObservable<bool> ModFiltersApplying => _modFiltersApplying.AsObservable();
     public IObservable<Unit> ModFiltersApplied => _modFiltersApplied.AsObservable();
 
-    public IObservable<Unit> BrowseContentRefreshed =>
+    // True when switching content should also return the grid to the top.
+    public IObservable<bool> BrowseContentRefreshed =>
         _browseContentRefreshed.AsObservable();
 
     private IReadOnlyList<ResolvedMod> _currentNamespaceMods = [];
@@ -76,11 +78,6 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         _runtime = runtime;
         _uiScheduler = uiScheduler;
 
-        Mods = new AdvancedCollectionView(_allMods)
-        {
-            Filter = FilterMod
-        };
-
         Sections = new AdvancedCollectionView(_allSections)
         {
             Filter = FilterSection
@@ -90,7 +87,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             .Subscribe(_ =>
             {
                 _modFiltersApplying.OnNext(_allMods.Count(FilterMod) < Mods.Count);
-                Mods.RefreshFilter();
+                SyncVisibleModCards();
                 Sections.RefreshFilter();
                 _modFiltersApplied.OnNext(Unit.Default);
             });
@@ -178,7 +175,9 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         }
     }
 
-    private void ChangeNamespace(SelectionOption<string>? option)
+    private void ChangeNamespace(SelectionOption<string>? option) => RefreshNamespace(option, updateCardsInPlace: false);
+
+    private void RefreshNamespace(SelectionOption<string>? option, bool updateCardsInPlace)
     {
         string? namespaceKeyword = option?.Value;
         if (!string.Equals(_currentNamespaceKeyword, namespaceKeyword, StringComparison.OrdinalIgnoreCase))
@@ -220,7 +219,13 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             namespaceDefinition,
             _currentNamespaceMods);
 
-        RefreshVisibleMods();
+        if (updateCardsInPlace && FocusedSectionKey is { } focusedKey &&
+            !_currentNamespaceMods.Any(mod => string.Equals(GetSectionKey(mod), focusedKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            FocusedSectionKey = null;
+        }
+
+        RefreshVisibleMods(updateCardsInPlace);
     }
 
     private void ClearMods()
@@ -256,7 +261,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             FocusedSectionKey = null;
         }
 
-        var previousSelection = NamespaceSelection.SelectedOption?.Value;
+        var previousOption = NamespaceSelection.SelectedOption;
 
         CurrentCardTheme = _runtime.GetCardThemeForProfile(profile);
 
@@ -269,6 +274,15 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        if (!isProfileChanged && previousOption is not null &&
+            namespaceKeywords.Contains(previousOption.Value, StringComparer.OrdinalIgnoreCase))
+        {
+            SyncNamespaceOptions(namespaceKeywords);
+            RefreshNamespace(previousOption, updateCardsInPlace: true);
+            LoadingState = LoadingState.Success;
+            return;
+        }
 
         // Rebuild the options without treating the temporary null as a namespace change.
         NamespaceSelection.SetSelectedOption(null);
@@ -285,7 +299,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         var selectedOption = NamespaceSelection.Options.FirstOrDefault(
             x => string.Equals(
                 x.Value,
-                previousSelection,
+                previousOption?.Value,
                 StringComparison.OrdinalIgnoreCase))
             ?? NamespaceSelection.Options.FirstOrDefault();
 
@@ -301,22 +315,51 @@ public sealed partial class BrowsePageViewModel : ObservableObject
         LoadingState = LoadingState.Success;
     }
 
-    private void RefreshModCards(IEnumerable<ResolvedMod> namespaceMods)
+    private void SyncNamespaceOptions(IReadOnlyList<string> keywords)
     {
-        _allMods.Clear();
-
-        foreach (var mod in namespaceMods)
+        var options = NamespaceSelection.Options;
+        var currentKeywords = keywords.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (int index = options.Count - 1; index >= 0; index--)
         {
-            _allMods.Add(new ModCardViewModel(
-                mod,
-                _runtime,
-                onToggleRequested: ToggleModAsync,
-                cardTheme: CurrentCardTheme)
-            {
-                CardPage = ModCardPage.Browse
-            });
+            if (!currentKeywords.Contains(options[index].Value))
+                options.RemoveAt(index);
+        }
+
+        for (int index = 0; index < keywords.Count; index++)
+        {
+            string keyword = keywords[index];
+            if (index >= options.Count || !string.Equals(options[index].Value, keyword, StringComparison.OrdinalIgnoreCase))
+                options.Insert(index, new StringSelectionOption(keyword, keyword));
         }
     }
+
+    private void RefreshModCards(IEnumerable<ResolvedMod> namespaceMods, bool updateInPlace)
+    {
+        if (updateInPlace)
+        {
+            ModCardCollection.SyncInOrder(_allMods, namespaceMods, CurrentCardTheme, CreateModCard,
+                preserveUnchangedPreviews: true, disabledFolderPrefix: _gameProfile.Settings.DisabledFolderPrefix);
+        }
+        else
+        {
+            _allMods.Clear();
+            Mods.Clear();
+
+            foreach (var mod in namespaceMods)
+                _allMods.Add(CreateModCard(mod));
+        }
+
+        SyncVisibleModCards();
+    }
+
+    private void SyncVisibleModCards() =>
+        ModCardCollection.SyncOrder(Mods, _allMods.Where(FilterMod).ToArray());
+
+    private ModCardViewModel CreateModCard(ResolvedMod mod) =>
+        new(mod, _runtime, onToggleRequested: ToggleModAsync, cardTheme: CurrentCardTheme)
+        {
+            CardPage = ModCardPage.Browse
+        };
 
     private Task ToggleModAsync(ModCardViewModel targetCard)
     {
@@ -435,18 +478,11 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     public ModCardViewModel? GetFirstModForSection(string sectionKey)
     {
-        return Mods
-            .Cast<ModCardViewModel>()
-            .FirstOrDefault(x => string.Equals(x.SectionKey, sectionKey, StringComparison.OrdinalIgnoreCase));
+        return Mods.FirstOrDefault(x => string.Equals(x.SectionKey, sectionKey, StringComparison.OrdinalIgnoreCase));
     }
 
-    private bool FilterMod(object item)
-    {
-        if (item is not ModCardViewModel mod)
-            return false;
-
-        return Filters.MatchesDimensions(mod.Model.SectionDefinition?.Dimensions);
-    }
+    private bool FilterMod(ModCardViewModel mod) =>
+        Filters.MatchesDimensions(mod.Model.SectionDefinition?.Dimensions);
 
     public BrowseSectionViewModel? GetSectionByKey(string sectionKey)
     {
@@ -468,7 +504,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
             RefreshVisibleMods();
     }
 
-    private void RefreshVisibleMods()
+    private void RefreshVisibleMods(bool updateCardsInPlace = false)
     {
         if (BrowseMode == BrowseMode.Tracking)
         {
@@ -478,11 +514,11 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                 sectionOrder.TryAdd(_allSections[index].Key, index);
 
             RefreshModCards(_currentNamespaceMods.OrderBy(mod =>
-                sectionOrder.GetValueOrDefault(GetSectionKey(mod), int.MaxValue)));
+                sectionOrder.GetValueOrDefault(GetSectionKey(mod), int.MaxValue)), updateCardsInPlace);
         }
         else if (FocusedSectionKey is null)
         {
-            RefreshModCards([]);
+            RefreshModCards([], updateCardsInPlace);
         }
         else
         {
@@ -493,11 +529,11 @@ public sealed partial class BrowsePageViewModel : ObservableObject
                     StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-            RefreshModCards(focusedMods);
+            RefreshModCards(focusedMods, updateCardsInPlace);
         }
 
         OnPropertyChanged(nameof(ShowSectionPickerPrompt));
-        _browseContentRefreshed.OnNext(Unit.Default);
+        _browseContentRefreshed.OnNext(!updateCardsInPlace);
     }
 
     private static string GetSectionKey(ResolvedMod mod)
