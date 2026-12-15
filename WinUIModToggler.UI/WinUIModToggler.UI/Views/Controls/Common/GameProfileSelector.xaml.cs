@@ -1,4 +1,5 @@
 using CommunityToolkit.WinUI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using WinUIModToggler.UI.Utilities;
@@ -21,6 +22,14 @@ public sealed partial class GameProfileSelector : DropDownButton
     public GameProfileSelector()
     {
         InitializeComponent();
+        RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => UpdateSurfaceState());
+        IsEnabledChanged += (_, _) => UpdateSurfaceState();
+    }
+
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        UpdateSurfaceState();
     }
 
     private void GameProfiles_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -61,17 +70,27 @@ public sealed partial class GameProfileSelector : DropDownButton
     private void GameFlyout_Opening(object? sender, object e)
     {
         _flyoutOpen = true;
+        UpdateSurfaceState();
         UpdateContentOpacity();
     }
 
     private void GameFlyout_Closed(object? sender, object e)
     {
         _flyoutOpen = false;
+        UpdateSurfaceState();
         UpdateContentOpacity();
 
         var request = _pendingProfileRequest;
         _pendingProfileRequest = null;
         request?.Invoke();
+    }
+
+    private void UpdateSurfaceState()
+    {
+        string state = !IsEnabled ? "SurfaceDisabled"
+            : _flyoutOpen || IsPointerOver ? "SurfaceHighlighted"
+            : "SurfaceNormal";
+        VisualStateManager.GoToState(this, state, useTransitions: false);
     }
 
     private void UpdateContentOpacity()
