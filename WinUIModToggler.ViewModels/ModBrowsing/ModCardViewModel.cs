@@ -161,7 +161,8 @@ public sealed partial class ModCardViewModel : ObservableObject
             OnPropertyChanged(nameof(Model));
         }
 
-        RefreshState(manualChange: false, preserveUnchangedPreviews);
+        bool refreshPreviews = !preserveUnchangedPreviews || CardPage != ModCardPage.Selection || !model.Mod.IsDisabled;
+        RefreshState(manualChange: false, preserveUnchangedPreviews, refreshPreviews);
     }
 
     // Scoped to the synchronous property notification. Recycled views never inherit a pending fade.
@@ -169,7 +170,7 @@ public sealed partial class ModCardViewModel : ObservableObject
 
     public void RefreshState(bool manualChange = false) => RefreshState(manualChange, preserveUnchangedPreviews: false);
 
-    private void RefreshState(bool manualChange, bool preserveUnchangedPreviews)
+    private void RefreshState(bool manualChange, bool preserveUnchangedPreviews, bool refreshPreviews = true)
     {
         IsManualActivationChange = manualChange;
         try
@@ -181,7 +182,8 @@ public sealed partial class ModCardViewModel : ObservableObject
         {
             IsManualActivationChange = false;
         }
-        RefreshPreviewImagePaths(preserveUnchangedPreviews);
+        if (refreshPreviews)
+            RefreshPreviewImagePaths(preserveUnchangedPreviews);
     }
 
     internal void RefreshPreviewImagePaths(bool preserveUnchangedPreviews = false)

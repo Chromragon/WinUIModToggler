@@ -148,7 +148,13 @@
 
 <h2 id="mod-card-grid-transitions">4. Mod Card Grid Transitions</h2>
 
-<p>Browse, Selection, and Presets share <code>ModCardItemTemplate</code> and use <code>UniformGridLayout</code> inside a virtualized <code>ItemsRepeater</code>. Each page installs <code>ModCardTransitionProvider</code> after initializing the repeater. Browse dimension filters and Selection mix changes call <code>AdvancedCollectionView.RefreshFilter()</code>, which emits individual removals and insertions in the existing view. Presets uses <code>ModCardCollection.Sync()</code> to update its observable collection and reuse view models with matching folder paths. <a href="https://github.com/CommunityToolkit/Windows/blob/a6b4dc451c0e54dd29f58743894a956100e7f713/components/Collections/src/AdvancedCollectionView/AdvancedCollectionView.cs">Toolkit filter implementation</a></p>
+<p>Browse, Selection, and Presets share <code>ModCardItemTemplate</code> and use <code>UniformGridLayout</code> inside a virtualized <code>ItemsRepeater</code>. Each page installs <code>ModCardTransitionProvider</code> after initializing the repeater. The three grids use observable collections that send individual insertions, removals, and moves to the repeater.</p>
+
+<h3 id="incremental-mod-card-reload">Incremental reload in Selection and Presets</h3>
+
+<p>When the active profile's mod folders are rescanned, Selection updates its enabled-card list in place. Presets updates the current preset's cards in place. Both reserve exact folder-path matches first. Among the remaining folders, a one-to-one change of the profile's disabled prefix under the same parent directory keeps the card and updates its path and enabled state. Presets checks both scans for duplicate folder variants, since its membership list shows one card per normalized folder name.</p>
+
+<p>Selection shows enabled mods. Disabling a mod on disk therefore removes its card from the visible grid, and enabling it again brings the same card back. A prefix-only rename keeps the mod in its saved presets. <a href="Browse%20Page.html#tracking-section-order">Browse folder matching and grid order</a></p>
 
 <h3 id="whole-grid-navigation">Whole-grid navigation</h3>
 

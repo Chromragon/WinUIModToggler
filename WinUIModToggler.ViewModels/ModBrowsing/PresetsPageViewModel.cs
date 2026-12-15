@@ -58,6 +58,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
     private List<ModPreset> _rawPresets = [];
     private List<PresetListItemViewModel> _allPresets = [];
     private string? _lastLoadedPresetId;
+    private HashSet<string> _ambiguousModNames = new(StringComparer.OrdinalIgnoreCase);
     private string? _pendingSelectPresetId;
 
     public ObservableCollection<PresetListItemViewModel> Presets { get; } = [];
@@ -318,6 +319,7 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         if (_currentProfile is null || SelectedPreset is null)
         {
             Mods.Clear();
+            _ambiguousModNames.Clear();
             NotifySelectedPresetDetailsChanged();
             return;
         }
@@ -325,11 +327,19 @@ public sealed partial class PresetsPageViewModel : ObservableObject
         string disabledPrefix = _currentProfile.Settings.DisabledFolderPrefix;
         var resolvedMods = _runtime.ResolveMods(_currentMods, _currentProfile);
         var byNormalized = new Dictionary<string, ResolvedMod>(StringComparer.OrdinalIgnoreCase);
+        var ambiguousModNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var resolved in resolvedMods)
         {
             string norm = SelectionMixEngine.GetNormalizedFolderName(resolved.Mod, disabledPrefix);
-            byNormalized.TryAdd(norm, resolved);
+            if (!byNormalized.TryAdd(norm, resolved))
+                ambiguousModNames.Add(norm);
         }
+
+        // Presets show one card per normalized name. Check both full snapshots
+        // so a duplicate hidden by preset matching cannot look like a rename.
+        var ambiguousAcrossReload = _ambiguousModNames;
+        ambiguousAcrossReload.UnionWith(ambiguousModNames);
+        _ambiguousModNames = ambiguousModNames;
 
         var matched = new List<ResolvedMod>();
         foreach (string norm in SelectedPreset.ModNames)
@@ -350,7 +360,9 @@ public sealed partial class PresetsPageViewModel : ObservableObject
             onRemoveFromPresetRequested: RemoveModFromSelectedPresetAsync)
         {
             CardPage = ModCardPage.Presets
-        });
+        }, preserveUnchangedPreviews: !switchedPreset,
+           disabledFolderPrefix: switchedPreset ? null : disabledPrefix,
+           ambiguousFolderNames: ambiguousAcrossReload);
 
         NotifySelectedPresetDetailsChanged();
 

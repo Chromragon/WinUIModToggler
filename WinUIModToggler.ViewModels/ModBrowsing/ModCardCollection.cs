@@ -25,11 +25,15 @@ internal static class ModCardCollection
         ObservableCollection<ModCardViewModel> cards,
         IEnumerable<ResolvedMod> mods,
         CardTheme cardTheme,
-        Func<ResolvedMod, ModCardViewModel> createCard) =>
+        Func<ResolvedMod, ModCardViewModel> createCard,
+        bool preserveUnchangedPreviews = false,
+        string? disabledFolderPrefix = null,
+        IReadOnlySet<string>? ambiguousFolderNames = null) =>
         SyncInOrder(cards, mods
             .OrderBy(mod => mod.NamespaceRoutingKeyword, StringComparer.OrdinalIgnoreCase)
             .ThenBy(mod => mod.TargetDisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(mod => mod.Mod.ModName, StringComparer.OrdinalIgnoreCase), cardTheme, createCard);
+            .ThenBy(mod => mod.Mod.ModName, StringComparer.OrdinalIgnoreCase), cardTheme, createCard,
+            preserveUnchangedPreviews, disabledFolderPrefix, ambiguousFolderNames);
 
     public static void SyncInOrder(
         ObservableCollection<ModCardViewModel> cards,
@@ -37,7 +41,8 @@ internal static class ModCardCollection
         CardTheme cardTheme,
         Func<ResolvedMod, ModCardViewModel> createCard,
         bool preserveUnchangedPreviews = false,
-        string? disabledFolderPrefix = null)
+        string? disabledFolderPrefix = null,
+        IReadOnlySet<string>? ambiguousFolderNames = null)
     {
         var incoming = mods.ToArray();
         var existingByPath = cards.ToLookup(card => card.FolderPath, StringComparer.Ordinal);
@@ -56,7 +61,7 @@ internal static class ModCardCollection
         }
 
         if (!string.IsNullOrWhiteSpace(disabledFolderPrefix))
-            MatchPrefixRenames(cards, incoming, matches, retainedCards, disabledFolderPrefix);
+            MatchPrefixRenames(cards, incoming, matches, retainedCards, disabledFolderPrefix, ambiguousFolderNames);
 
         var nextCards = new List<ModCardViewModel>(incoming.Length);
         for (int index = 0; index < incoming.Length; index++)
@@ -84,7 +89,8 @@ internal static class ModCardCollection
         IReadOnlyList<ResolvedMod> incoming,
         ModCardViewModel?[] matches,
         HashSet<ModCardViewModel> retainedCards,
-        string disabledFolderPrefix)
+        string disabledFolderPrefix,
+        IReadOnlySet<string>? ambiguousFolderNames)
     {
         // Reserve exact matches first, then pair only one-to-one unmatched paths.
         string GetPathWithoutPrefix(ParsedMod mod) => Path.Combine(
@@ -99,7 +105,8 @@ internal static class ModCardCollection
         foreach (var group in newPaths)
         {
             var oldGroup = oldPaths[group.Key];
-            if (group.Count() != 1 || oldGroup.Count() != 1)
+            if (group.Count() != 1 || oldGroup.Count() != 1 ||
+                ambiguousFolderNames?.Contains(Path.GetFileName(group.Key)) == true)
                 continue;
 
             int index = group.First();
