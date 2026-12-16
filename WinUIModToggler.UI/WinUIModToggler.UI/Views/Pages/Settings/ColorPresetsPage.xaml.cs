@@ -1,11 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using ColorPickerButton = CommunityToolkit.WinUI.Controls.ColorPickerButton;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using System;
+using System.Collections.ObjectModel;
 using System.Linq;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -22,6 +25,7 @@ namespace WinUIModToggler.UI.Views.Pages.Settings;
 public sealed partial class ColorPresetsPage : Page
 {
     private readonly AppRuntimeContext _runtime = App.Services.GetRequiredService<AppRuntimeContext>();
+    private readonly ObservableCollection<SettingsExpander> _presetCards = [];
 
     public ColorPresetsPage()
     {
@@ -45,30 +49,71 @@ public sealed partial class ColorPresetsPage : Page
         };
     }
 
-    private void LoadPresets(string? revealPresetId = null)
+    private IOrderedEnumerable<AppColorPreset> GetEditablePresets() =>
+        _runtime.GetColorPresets().Where(preset => preset.Id != AppColorPreset.DefaultId)
+            .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    private void LoadPresets()
     {
-        PresetList.Children.Clear();
-        foreach (var preset in _runtime.GetColorPresets().Where(preset => preset.Id != AppColorPreset.DefaultId)
-            .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase))
+        _presetCards.Clear();
+        foreach (var preset in GetEditablePresets())
+            _presetCards.Add(BuildPreset(preset));
+    }
+
+    private SettingsExpander? FindPresetCard(string id) =>
+        _presetCards.FirstOrDefault(card => Equals(card.Tag, id));
+
+    private void UpdatePresetCard(AppColorPreset preset, bool reveal)
+    {
+        EnablePresetEditTransitions();
+        int newIndex = GetEditablePresets().TakeWhile(item => item.Id != preset.Id).Count();
+        var card = FindPresetCard(preset.Id);
+        if (card is null)
         {
-            var card = BuildPreset(preset);
-            if (preset.Id == revealPresetId)
-                card.Loaded += RevealPreset;
-            PresetList.Children.Add(card);
+            card = BuildPreset(preset);
+            _presetCards.Insert(newIndex, card);
+        }
+        else
+        {
+            card.Header = preset.Name;
+            if (card.HeaderContent is Button more)
+                AutomationProperties.SetName(more, $"Options for {preset.Name}");
+
+            int oldIndex = _presetCards.IndexOf(card);
+            if (oldIndex != newIndex)
+                _presetCards.Move(oldIndex, newIndex);
+        }
+
+        if (reveal)
+        {
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!IsLoaded || !_presetCards.Contains(card))
+                    return;
+
+                if (card.IsLoaded)
+                    card.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
+                else
+                    PresetList.ScrollIntoView(card);
+            });
         }
     }
 
-    private static void RevealPreset(object sender, RoutedEventArgs e)
+    private void EnablePresetEditTransitions()
     {
-        var card = (SettingsExpander)sender;
-        card.Loaded -= RevealPreset;
-        card.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
+        var transitions = PresetList.ItemContainerTransitions;
+        if (transitions.Any(transition => transition is AddDeleteThemeTransition))
+            return;
+
+        // Let the initial rows appear before enabling animations for edits.
+        transitions.Insert(0, new AddDeleteThemeTransition());
+        transitions.Insert(1, new ContentThemeTransition());
     }
 
     private SettingsExpander BuildPreset(AppColorPreset preset)
     {
         var body = new StackPanel();
-        var card = new SettingsExpander { Header = preset.Name, ExpandedContent = body };
+        var card = new SettingsExpander { Tag = preset.Id, MaxWidth = 1064, Header = preset.Name, ExpandedContent = body };
         var more = new Button
         {
             Width = 36, Height = 32, Padding = new Thickness(0),
@@ -77,7 +122,7 @@ public sealed partial class ColorPresetsPage : Page
         AutomationProperties.SetName(more, $"Options for {preset.Name}");
         ToolTipService.SetToolTip(more, "Preset options");
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        menu.Items.Add(MenuItem("Rename", "\uE70F", () => ShowNameFlyout(more, "Rename preset", "Preset name", preset.Name,
+        menu.Items.Add(MenuItem("Rename", "\uE70F", () => ShowNameFlyout(more, "Rename preset", "Preset name", ReadPreset(preset.Id).Name,
             name => ReadPreset(preset.Id) with { Name = name }, preset.Id)));
         menu.Items.Add(MenuItem("Duplicate", "\uE8C8", () => ShowNameFlyout(more, "Duplicate preset", "New preset name", "",
             name => ReadPreset(preset.Id) with { Id = NewId(), Name = name })));
@@ -202,7 +247,7 @@ public sealed partial class ColorPresetsPage : Page
             {
                 var preset = makePreset(name.Text.Trim());
                 _runtime.SaveColorPreset(preset);
-                flyout.Closed += (_, _) => LoadPresets(renamedPresetId is null ? preset.Id : null);
+                flyout.Closed += (_, _) => UpdatePresetCard(preset, reveal: renamedPresetId is null);
                 flyout.Hide();
             }
             catch (Exception ex)
@@ -224,11 +269,25 @@ public sealed partial class ColorPresetsPage : Page
         panel.Children.Add(delete);
         delete.Click += (_, _) =>
         {
-            if (TrySave(() => _runtime.DeleteColorPreset(id)))
+            if (!delete.IsEnabled)
+                return;
+
+            delete.IsEnabled = false;
+            if (!TrySave(() => _runtime.DeleteColorPreset(id)))
             {
-                flyout.Hide();
-                LoadPresets();
+                delete.IsEnabled = true;
+                return;
             }
+
+            flyout.Closed += (_, _) =>
+            {
+                if (FindPresetCard(id) is { } card)
+                {
+                    EnablePresetEditTransitions();
+                    _presetCards.Remove(card);
+                }
+            };
+            flyout.Hide();
         };
         flyout.ShowAt(anchor);
     }

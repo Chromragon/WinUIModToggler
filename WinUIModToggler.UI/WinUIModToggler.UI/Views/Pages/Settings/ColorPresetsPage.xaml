@@ -26,9 +26,17 @@
             <Setter Property="IsAlphaEnabled" Value="False" />
         </Style>
     </Page.Resources>
-    <ScrollViewer Margin="0,8,0,0">
-        <Grid Padding="24,16,24,24">
-            <StackPanel MaxWidth="1064" Spacing="{StaticResource SettingsCardSpacing}">
+    <ListView
+        x:Name="PresetList"
+        Margin="0,8,0,0"
+        Padding="24,16,24,24"
+        HorizontalAlignment="Stretch"
+        IsItemClickEnabled="False"
+        ItemsSource="{x:Bind _presetCards}"
+        SelectionMode="None"
+        ShowsScrollingPlaceholders="False">
+        <ListView.Header>
+            <StackPanel MaxWidth="1064" Margin="0,0,0,4" Spacing="{StaticResource SettingsCardSpacing}">
                 <commonControls:SettingsCard Header="Add Color Preset"
                                              HeaderIcon="{toolkitWinUI:FontIcon Glyph=&#xE710;}"
                                              Padding="14,12,16,12"
@@ -37,8 +45,32 @@
                 </commonControls:SettingsCard>
                 <InfoBar x:Name="PageFeedback" Severity="Error"
                          Visibility="{x:Bind PageFeedback.IsOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                <StackPanel x:Name="PresetList" Spacing="{StaticResource SettingsCardSpacing}" />
             </StackPanel>
-        </Grid>
-    </ScrollViewer>
+        </ListView.Header>
+
+        <ListView.ItemsPanel>
+            <ItemsPanelTemplate>
+                <ItemsStackPanel>
+                    <ItemsStackPanel.Transitions>
+                        <RepositionThemeTransition IsStaggeringEnabled="False" />
+                    </ItemsStackPanel.Transitions>
+                </ItemsStackPanel>
+            </ItemsPanelTemplate>
+        </ListView.ItemsPanel>
+
+        <ListView.ItemContainerTransitions>
+            <TransitionCollection>
+                <ReorderThemeTransition />
+                <RepositionThemeTransition IsStaggeringEnabled="False" />
+            </TransitionCollection>
+        </ListView.ItemContainerTransitions>
+
+        <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+            </Style>
+        </ListView.ItemContainerStyle>
+    </ListView>
 </Page>
