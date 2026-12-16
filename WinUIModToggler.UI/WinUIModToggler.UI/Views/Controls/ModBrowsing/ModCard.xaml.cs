@@ -326,8 +326,17 @@ public sealed partial class ModCard : UserControl
 
     public void ApplyStyle(CardTheme style)
     {
-        _currentStyle = style;
-        RebuildVisualTree(style);
+        if (IsPreview)
+        {
+            RebuildVisualTree(style);
+            return;
+        }
+
+        CardThemeRecovery.Apply(style, selected =>
+        {
+            RebuildVisualTree(selected);
+            return selected;
+        }, isCard: true);
     }
 
     public void RebuildVisualTree(CardTheme style)

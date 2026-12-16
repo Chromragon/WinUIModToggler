@@ -46,24 +46,19 @@
 
 <h2>2. Dependency Injection &amp; Startup Sequence</h2>
 
-<p><code>App.xaml.cs</code> wires <code>Microsoft.Extensions.DependencyInjection</code>, creates <code>MainWindow</code> with <code>ExtendsContentIntoTitleBar</code> and <code>TitleBarHeightOption.Tall</code>, then loads the workspace preferences and profiles off the UI thread. Before activating the window it centers it at the saved <a href="Features/Game%20Profiles%20%26%20Settings.html#launch-window-size">launch size</a>, which defaults to 1346 × 952 DIP.</p>
+<p><code>App.xaml.cs</code> creates the window and inspects the workspace off the UI thread. The recovery dialog runs before the main pages are created, so it can offer a retry without starting a profile or its folder watcher. After the workspace opens, the app applies its saved <a href="Features/Game%20Profiles%20%26%20Settings.html#launch-window-size">launch size</a> and appearance and loads the main frame.</p>
 
-<pre><code class="language-csharp">protected override async void OnLaunched(LaunchActivatedEventArgs args)
-{
-    MainWindow = new MainWindow();
+<h3 id="startup-recovery">Startup recovery</h3>
 
-    await InitializeApplicationAsync();
+<p><a href="Features/Game%20Profiles%20%26%20Settings.html#startup-recovery">Recovery actions for workspace, settings, and profile errors</a></p>
 
-    MainWindow.Activate();
-}
+<p>When a workspace cannot open, retry after repairing the path or permissions, choose another workspace, or choose <strong>Create new workspace…</strong>. The app creates a <code>Mod Toggler Workspace</code> folder inside the selected location and adds a numeric suffix if the name is taken. New workspaces start with default app settings and starter color presets.</p>
 
-private async Task InitializeApplicationAsync()
-{
-    var runtimeContext = Services.GetRequiredService&lt;AppRuntimeContext&gt;();
+<p>If an existing workspace is missing <code>AppSettings.json</code>, the file recovery dialog lets you open its folder, retry, or create default settings. If the file is invalid, restoring defaults saves a backup beside it. Both actions include starter color presets.</p>
 
-    // Offload heavy directory/file scanning to a background thread
-    await Task.Run(() =&gt; runtimeContext.Initialize());
-}</code></pre>
+<p>Startup checks profile definitions, presets, and selection state before activating a game. The recovery dialog shows one broken profile at a time. Retry rereads the data, and <strong>Ignore for this session</strong> skips the profile until the next launch. <strong>Delete profile…</strong> opens a confirmation for moving that profile's folder to the Recycle Bin. The operation targets only the identified folder under <code>Game Profiles</code> and requires Windows to recycle it. If no usable profile can start after recovery, the app opens Game Profiles settings.</p>
+
+<p>Unreadable card themes are skipped during catalog load. An unavailable selected theme uses the built-in theme for the current app mode. A recoverable error in grid layout or card rendering switches the affected theme to built-in cards for the session. Before initially applying a custom theme, the app writes a recovery marker for the workspace under <code>%LOCALAPPDATA%\ModToggler\ThemeRecovery</code> and clears it after rendering. If an attempt is interrupted, the next launch opens with built-in card themes and offers <strong>Retry custom themes</strong>. For a manual recovery launch from an unpackaged build, close the app and run <code>WinUIModToggler.UI.exe --safe-mode</code>.</p>
 
 <h3 id="startup-single-instance">Repeat launches</h3>
 

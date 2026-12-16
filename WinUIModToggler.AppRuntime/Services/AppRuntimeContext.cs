@@ -84,6 +84,8 @@ public sealed partial class AppRuntimeContext
     private readonly Subject<(string ThemeId, string FolderPath)> _cardThemeSaved = new();
     private readonly Subject<(string ThemeId, string AssetPath)> _cardThemeAssetChanged = new();
     private IReadOnlyDictionary<string, CardTheme>? _cardThemesCache;
+    private readonly ConcurrentDictionary<string, byte> _failedCardThemes = new(StringComparer.OrdinalIgnoreCase);
+    private volatile bool _builtInCardThemesOnly;
 
     public IObservable<(string ThemeId, string FolderPath)> CardThemeSaved => _cardThemeSaved.AsObservable();
     public IObservable<(string ThemeId, string AssetPath)> CardThemeAssetChanged => _cardThemeAssetChanged.AsObservable();
@@ -99,32 +101,61 @@ public sealed partial class AppRuntimeContext
 
     public CardTheme GetGlobalCardTheme(bool isLight)
     {
+        if (_builtInCardThemesOnly)
+            return GetBuiltInCardTheme(isLight);
+
         var themes = GetCardThemes();
         var preferences = _preferences;
         string? themeId = isLight ? preferences.LightCardThemeId : preferences.DarkCardThemeId;
         if (!string.IsNullOrWhiteSpace(themeId) && themes.TryGetValue(themeId, out var selected))
-            return selected;
+            return GetRenderableCardTheme(selected, isLight);
 
         // Keep the workspace's editable legacy default as the initial dark choice.
         if (!isLight && themeId is null && themes.TryGetValue(CardTheme.LegacyDefaultId, out var legacy))
-            return legacy;
+            return GetRenderableCardTheme(legacy, isLight);
 
-        return themes[isLight ? CardTheme.DefaultLightId : CardTheme.DefaultDarkId];
+        return GetBuiltInCardTheme(isLight);
     }
 
     public CardTheme GetCardThemeForProfile(GameProfile? profile)
     {
         bool isLight = _isLightMode;
+        if (_builtInCardThemesOnly)
+            return GetBuiltInCardTheme(isLight);
+
         string? themeId = profile?.Settings.GetCardThemeOverride(isLight);
-        if (!string.IsNullOrWhiteSpace(themeId) && GetCardThemes().TryGetValue(themeId, out var theme))
+        if (!string.IsNullOrWhiteSpace(themeId))
         {
-            return theme;
+            return GetCardThemes().TryGetValue(themeId, out var theme)
+                ? GetRenderableCardTheme(theme, isLight)
+                : GetBuiltInCardTheme(isLight);
         }
 
         return GetGlobalCardTheme(isLight);
     }
 
     public CardTheme GetCurrentCardTheme() => GetCardThemeForProfile(CurrentGameProfile);
+
+    private CardTheme GetBuiltInCardTheme(bool isLight) =>
+        GetCardThemes()[isLight ? CardTheme.DefaultLightId : CardTheme.DefaultDarkId];
+
+    public CardTheme GetRenderableCardTheme(CardTheme theme) => GetRenderableCardTheme(theme, _isLightMode);
+
+    private CardTheme GetRenderableCardTheme(CardTheme theme, bool isLight) =>
+        !theme.IsBuiltIn && (_builtInCardThemesOnly || _failedCardThemes.ContainsKey(theme.Id))
+            ? GetBuiltInCardTheme(isLight)
+            : theme;
+
+    public bool RejectCardTheme(string themeId) => _failedCardThemes.TryAdd(themeId, 0);
+
+    public void RefreshCardThemeSelection() => _cardThemeSelectionChanged.OnNext(Unit.Default);
+
+    public void RetryCustomCardThemes()
+    {
+        _builtInCardThemesOnly = false;
+        _failedCardThemes.Clear();
+        RefreshCardThemeSelection();
+    }
 
     public CardTheme LoadCardThemeForEditing(string themeId)
     {
@@ -157,6 +188,7 @@ public sealed partial class AppRuntimeContext
         {
             [saved.Id] = saved
         };
+        _failedCardThemes.TryRemove(saved.Id, out _);
         return saved;
     }
 
@@ -833,12 +865,17 @@ public sealed partial class AppRuntimeContext
                 .ToList());
     }
 
-    public void Initialize()
+    public IReadOnlyList<StartupProblem> Initialize(StartupWorkspace workspace, bool builtInCardThemesOnly)
     {
-        LoadAppPreferences();
+        if (workspace.SettingsProblem is not null)
+            throw new InvalidOperationException("Resolve the app settings error before starting the workspace.");
+
+        _preferences = workspace.Preferences;
+        _cardThemesCache = workspace.Themes;
+        _builtInCardThemesOnly = builtInCardThemesOnly;
         PublishCardThemes();
 
-        var gameProfiles = UserWorkspaceStorage.LoadGameProfiles();
+        var gameProfiles = workspace.Profiles.ToList();
 
         _gameProfiles.OnNext(gameProfiles);
 
@@ -852,8 +889,27 @@ public sealed partial class AppRuntimeContext
             : null;
         launchProfile ??= enabledGameProfiles.Find(profile => profile.Settings.ProfileId == preferences.LastUsedProfileId);
         launchProfile ??= enabledGameProfiles.FirstOrDefault();
-        if (launchProfile is not null)
-            SelectGameProfile(launchProfile);
+        var problems = new List<StartupProblem>();
+        while (launchProfile is not null)
+        {
+            try
+            {
+                SelectGameProfile(launchProfile, remember: !workspace.HasIgnoredProfiles && workspace.ProfileProblems.Count == 0 && problems.Count == 0);
+                break;
+            }
+            catch (Exception ex) when (StartupProblem.IsDataFailure(ex))
+            {
+                problems.Add(StartupProblem.FromException(
+                    launchProfile.Settings.DisplayName, launchProfile.ProfileFolderPath, ex));
+                ClearSelectedGame();
+                gameProfiles.Remove(launchProfile);
+                enabledGameProfiles.Remove(launchProfile);
+                _gameProfiles.OnNext(gameProfiles.ToList());
+                launchProfile = enabledGameProfiles.FirstOrDefault();
+            }
+        }
+
+        return problems;
     }
 
     // ===========================================================================
@@ -873,12 +929,15 @@ public sealed partial class AppRuntimeContext
         SelectGameProfile(gameProfile);
     }
 
-    public void SelectGameProfile(GameProfile gameProfile)
+    public void SelectGameProfile(GameProfile gameProfile) => SelectGameProfile(gameProfile, remember: true);
+
+    private void SelectGameProfile(GameProfile gameProfile, bool remember)
     {
         _selectedGameProfile.OnNext(gameProfile);
         SetActiveWatcher(gameProfile);
         var mods = ReloadMods(gameProfile);
-        RememberGameProfile(gameProfile);
+        if (remember)
+            RememberGameProfile(gameProfile);
         _profileSelectionMods.OnNext((gameProfile, mods));
     }
 
@@ -912,9 +971,20 @@ public sealed partial class AppRuntimeContext
                 return [];
             }
 
-            var result = ModScanner.ScanMods(gameProfile);
             var presets = UserWorkspaceStorage.LoadPresets(gameProfile.Settings.ProfileId);
             var mixState = UserWorkspaceStorage.LoadMixState(gameProfile.Settings.ProfileId);
+            var result = ModScanner.ScanMods(gameProfile);
+            if (!Directory.Exists(gameProfile.Settings.ModsFolderPath))
+            {
+                // A disconnected or unconfigured mods folder has no disk state to reconcile.
+                _mixState = mixState;
+                _presets.OnNext(presets);
+                _parsedMods.OnNext([]);
+                _unresolvedMods.OnNext([]);
+                _mixSnapshot.OnNext(SelectionMixSnapshot.Empty);
+                return [];
+            }
+
             var resolvedMods = ModResolver.Resolve(result.ParsedMods, gameProfile);
 
             var eval = ReconcileMixWithDisk(gameProfile, result.ParsedMods, resolvedMods, presets, mixState, out bool mixChanged);
@@ -957,6 +1027,7 @@ public sealed partial class AppRuntimeContext
     private void SetActiveWatcher(GameProfile? gameProfile)
     {
         _watcherSubscription?.Dispose();
+        _watcherSubscription = null;
 
         if (gameProfile is null)
         {
@@ -964,6 +1035,9 @@ public sealed partial class AppRuntimeContext
             _unresolvedMods.OnNext([]);
             return;
         }
+
+        if (!Directory.Exists(gameProfile.Settings.ModsFolderPath))
+            return;
 
         _watcherSubscription = ModFolderWatcher.Watch(gameProfile.Settings.ModsFolderPath)
             .WithLatestFrom(

@@ -45,9 +45,7 @@ public sealed partial class MainWindow : Window
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
 
-        ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        WindowCaptionAppearance.Attach(this, WindowRoot);
         AppWindow.Changed += OnWindowSizeChanged;
 
         _modalService = App.Services.GetRequiredService<ModalService>();
@@ -68,12 +66,34 @@ public sealed partial class MainWindow : Window
             App.Services.GetRequiredService<CardThemeEditorService>().RefreshInheritedPreviewAppearance();
         });
         Palette.SystemColors.ColorValuesChanged += SystemColors_Changed;
+        WindowRoot.Loaded += WindowRoot_Loaded;
+    }
 
-        var page = new MainCoordinatorPage();
+    internal void OpenMainContent(AppRoute? startupRoute)
+    {
+        ExtendsContentIntoTitleBar = true;
+        WindowCaptionAppearance.Attach(this, WindowRoot);
+        var page = new MainCoordinatorPage(startupRoute);
         ContentPresenter.Content = page;
         SetTitleBar(page.TitleBarDragRegion);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        WindowRoot.Loaded += WindowRoot_Loaded;
+        if (WindowRoot.XamlRoot is { } root)
+            UpdateTitleBarInsets(root);
+        page.SetTitleBarActive(_isActive.Value);
+    }
+
+    internal void ShowStartupNotice(string title, string message, bool retryThemes = false)
+    {
+        StartupNotice.Title = title;
+        StartupNotice.Message = message;
+        RetryThemesButton.Visibility = retryThemes ? Visibility.Visible : Visibility.Collapsed;
+        StartupNotice.IsOpen = true;
+    }
+
+    private void RetryThemes_Click(object sender, RoutedEventArgs e)
+    {
+        StartupNotice.IsOpen = false;
+        CardThemeRecovery.Retry();
     }
 
     internal ElementTheme AppearanceTheme => WindowRoot.RequestedTheme;

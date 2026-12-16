@@ -14,32 +14,99 @@ public static class WorkspaceLocation
 
     public static string CurrentPath { get; private set; } = DefaultPath;
 
-    public static string? Initialize()
+    public static string GetLaunchPath()
     {
-        string? warning = null;
+        WorkspaceLocationSettings? saved;
         try
         {
-            if (File.Exists(LocationFile))
-            {
-                var saved = UserWorkspaceStorage.LoadJson<WorkspaceLocationSettings>(LocationFile);
-                CurrentPath = GetExistingWorkspace(saved.WorkspacePath);
-                return null;
-            }
-
-            if (!Directory.Exists(DefaultPath) && Directory.Exists(Path.Combine(LegacyPath, ProfilesFolder)))
-            {
-                CurrentPath = LegacyPath;
-                return null;
-            }
+            saved = UserWorkspaceStorage.LoadOptionalJson<WorkspaceLocationSettings>(LocationFile);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or WorkspaceDataException)
+        catch (WorkspaceDataException ex)
         {
-            warning = $"Couldn't open the saved workspace. The default workspace is open instead. {ex.Message}";
+            throw new WorkspaceDataException("Invalid saved workspace location", ex.Path, ex.Detail ?? ex.Message, ex);
         }
 
-        CurrentPath = DefaultPath;
-        Directory.CreateDirectory(Path.Combine(DefaultPath, ProfilesFolder));
-        return warning;
+        if (saved is not null)
+        {
+            if (string.IsNullOrWhiteSpace(saved.WorkspacePath))
+                throw new WorkspaceDataException("The saved workspace path is empty.", LocationFile);
+            return saved.WorkspacePath;
+        }
+
+        if (!Directory.Exists(DefaultPath) && Directory.Exists(Path.Combine(LegacyPath, ProfilesFolder)))
+            return LegacyPath;
+
+        return GetDefaultLaunchPath();
+    }
+
+    private static string GetDefaultLaunchPath()
+    {
+        if (!Directory.Exists(DefaultPath))
+        {
+            Directory.CreateDirectory(HomePath);
+            return CreateWorkspaceFolder(HomePath, Path.GetFileName(DefaultPath), useAvailableName: false);
+        }
+        return DefaultPath;
+    }
+
+    public static string CreateWorkspace(string parentPath)
+    {
+        string parent = NormalizePath(parentPath);
+        EnsureStandardDirectoryPath(parent);
+        return CreateWorkspaceFolder(parent, "Mod Toggler Workspace", useAvailableName: true);
+    }
+
+    private static string CreateWorkspaceFolder(string parent, string workspaceName, bool useAvailableName)
+    {
+        string staging = Path.Combine(parent, $".ModToggler-{Guid.NewGuid():N}");
+        string profiles = Path.Combine(staging, ProfilesFolder);
+        Directory.CreateDirectory(staging);
+        try
+        {
+            Directory.CreateDirectory(profiles);
+            UserWorkspaceStorage.WriteDefaultAppPreferences(staging);
+            for (int number = 1; ; number++)
+            {
+                string name = number == 1 ? workspaceName : $"{workspaceName} ({number})";
+                string destination = Path.Combine(parent, name);
+                try
+                {
+                    Directory.Move(staging, destination);
+                    return destination;
+                }
+                catch (IOException) when (Path.Exists(destination))
+                {
+                    if (!useAvailableName)
+                        return destination;
+
+                    // Reserve the next name without merging with an existing folder.
+                }
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    File.Delete(UserWorkspaceStorage.AppPreferencesPath(staging));
+                    if (Directory.Exists(profiles))
+                        Directory.Delete(profiles);
+                    Directory.Delete(staging);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine($"Couldn't remove the workspace staging folder: {ex.Message}");
+            }
+        }
+    }
+
+    public static void UseAtLaunch(StartupWorkspace workspace, bool rememberLocation)
+    {
+        if (rememberLocation)
+            SaveLocation(workspace.Path);
+        CurrentPath = workspace.Path;
     }
 
     internal static string? PrepareChange(string destination, bool move)
@@ -230,14 +297,34 @@ public static class WorkspaceLocation
     {
         path = NormalizePath(path);
         if (SamePath(path, HomePath))
-            throw new IOException("Select the workspace folder inside this location.");
-        if (!Directory.Exists(Path.Combine(path, ProfilesFolder)))
-            throw new IOException($"No Mod Toggler workspace was found at {path}.");
+            throw new WorkspaceDataException("Select the workspace folder inside this location", path);
+        if (!IsDirectory(path))
+            throw new WorkspaceDataException("Workspace folder not found", path);
+        if (!IsDirectory(Path.Combine(path, ProfilesFolder)))
+            throw new WorkspaceDataException("Invalid workspace location", path, "The folder is missing the required workspace structure.");
 
         return path;
     }
 
-    private static void EnsureStandardDirectoryPath(string path)
+    private static bool IsDirectory(string path)
+    {
+        try
+        {
+            return File.GetAttributes(path).HasFlag(FileAttributes.Directory);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    public static StartupProblem DescribeLaunchError(string path, Exception exception, bool creatingWorkspace) =>
+        exception is WorkspaceDataException data
+            ? new("Workspace", data.Path, data.Message.TrimEnd('.'), data.Detail)
+            : new("Workspace", path, creatingWorkspace ? "Couldn't create a workspace here" : "Workspace location is unavailable",
+                exception.Message);
+
+    internal static void EnsureStandardDirectoryPath(string path)
     {
         for (DirectoryInfo? directory = new(path); directory is not null; directory = directory.Parent)
         {

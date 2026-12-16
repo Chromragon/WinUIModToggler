@@ -2,7 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using System;
-
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using WinUIModToggler.AppRuntime.Services;
 using WinUIModToggler.UI.Services;
@@ -18,7 +19,6 @@ namespace WinUIModToggler.UI
     public partial class App : Application
     {
 
-        internal static string? WorkspaceFeedback { get; set; }
         public static MainWindow MainWindow { get; private set; }
         public static IServiceProvider Services { get; private set; }
 
@@ -33,13 +33,21 @@ namespace WinUIModToggler.UI
 
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
-            WorkspaceFeedback = await Task.Run(WorkspaceLocation.Initialize);
             MainWindow = new MainWindow();
-            await InitializeApplicationAsync();
-            MainWindow.Activate();
+            var recovery = new StartupRecovery(MainWindow, Services.GetRequiredService<ModalService>());
+            var workspace = await recovery.PrepareWorkspaceAsync();
+            if (workspace is null)
+            {
+                MainWindow.Close();
+                return;
+            }
 
-            if (WorkspaceFeedback is not null)
-                Services.GetRequiredService<AppNavigationService>().NavigateTo(AppRoute.AppSettings);
+            string? interruptedTheme = await Task.Run(() => CardThemeRecovery.GetInterruptedTheme(workspace.Path));
+            bool safeMode = interruptedTheme is not null ||
+                Environment.GetCommandLineArgs().Contains("--safe-mode", StringComparer.OrdinalIgnoreCase) ||
+                (args.Arguments ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Contains("--safe-mode", StringComparer.OrdinalIgnoreCase);
+            await InitializeApplicationAsync(workspace, safeMode, interruptedTheme, recovery.HadProfileRecovery);
         }
 
         internal static void ReloadForWorkspace()
@@ -48,16 +56,36 @@ namespace WinUIModToggler.UI
             throw new InvalidOperationException($"Couldn't reload the app automatically ({failure}). Close it and open it again to use the new workspace.");
         }
 
-        private async Task InitializeApplicationAsync()
+        private async Task InitializeApplicationAsync(StartupWorkspace workspace, bool safeMode, string? interruptedTheme,
+            bool hadProfileRecovery)
         {
             var runtimeContext = Services.GetRequiredService<AppRuntimeContext>();
 
-            // Offload heavy directory/file scanning to a background thread
-            await Task.Run(() => runtimeContext.Initialize());
+            var launchProblems = await Task.Run(() => runtimeContext.Initialize(workspace, safeMode));
             MainWindow.ApplyLaunchWindowSize(runtimeContext.LaunchWindowSize, atLaunch: true);
             MainWindow.ApplyAppMode(runtimeContext.AppMode);
             MainWindow.ApplyAppBackdrop(runtimeContext.AppBackdrop);
             MainWindow.ApplyColorPreset();
+            bool openGameProfiles = runtimeContext.CurrentGameProfile is null &&
+                (hadProfileRecovery || launchProblems.Count > 0);
+            MainWindow.OpenMainContent(openGameProfiles ? AppRoute.GameProfiles : null);
+            MainWindow.Activate();
+
+            var notices = new List<string>();
+            if (safeMode)
+            {
+                notices.Add(string.IsNullOrWhiteSpace(interruptedTheme)
+                    ? "The app started with built-in card themes."
+                    : $"The last attempt to render {interruptedTheme} was interrupted. The app started with built-in card themes.");
+            }
+            if (workspace.ThemeProblems.Count > 0)
+                notices.Add($"Couldn't load card themes: {string.Join(", ", workspace.ThemeProblems.Select(problem => problem.Name))}.");
+            if (launchProblems.Count > 0)
+                notices.Add($"Couldn't activate {string.Join(", ", launchProblems.Select(problem => problem.Name))}. These profiles were skipped.");
+
+            if (notices.Count > 0)
+                MainWindow.ShowStartupNotice(safeMode ? "Card theme recovery" : "Workspace opened with warnings",
+                    string.Join("\n", notices), retryThemes: safeMode);
         }
 
         private void ConfigureServices(IServiceCollection services)

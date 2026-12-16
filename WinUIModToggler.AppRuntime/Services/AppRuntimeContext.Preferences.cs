@@ -194,16 +194,4 @@ public sealed partial class AppRuntimeContext
         _preferences = preferences;
     }
 
-    private void LoadAppPreferences()
-    {
-        try
-        {
-            _preferences = UserWorkspaceStorage.LoadAppPreferences();
-            AddStarterColorPresets();
-        }
-        catch (Exception ex) when (ex is WorkspaceDataException or IOException or UnauthorizedAccessException)
-        {
-            Debug.WriteLine($"Couldn't load app settings: {ex.Message}");
-        }
-    }
 }

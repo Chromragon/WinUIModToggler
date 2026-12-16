@@ -13,23 +13,6 @@ public sealed partial class AppRuntimeContext
     public IObservable<Unit> ColorPresetsChanged => _colorPresetsChanged;
     public IReadOnlyList<AppColorPreset> GetColorPresets() => [DefaultColorPreset, .. _preferences.ColorPresets];
 
-    private void AddStarterColorPresets()
-    {
-        if (_preferences.StarterColorPresetsAdded)
-            return;
-
-        var existing = _preferences.ColorPresets;
-        var names = existing.Select(preset => preset.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var ids = existing.Select(preset => preset.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Keep the starters available for this session even if the workspace cannot save.
-        _preferences = _preferences with
-        {
-            ColorPresets = [.. existing, .. StarterColorPresets.All.Where(preset => !ids.Contains(preset.Id) && !names.Contains(preset.Name))],
-            StarterColorPresetsAdded = true
-        };
-        UserWorkspaceStorage.SaveAppPreferences(_preferences);
-    }
-
     public AppColorPreset GetColorPreset(bool isLight)
     {
         var settings = _preferences;

@@ -47,8 +47,15 @@ public sealed partial class MainCoordinatorPage : Page
     internal FrameworkElement TitleBarDragRegion => TitleBarDragArea;
     internal (double Width, double Height) PageViewportSize => (ContentFrame.ActualWidth, ContentFrame.ActualHeight);
 
-    public MainCoordinatorPage()
+    private readonly AppRoute? _startupRoute;
+
+    public MainCoordinatorPage() : this(null)
     {
+    }
+
+    internal MainCoordinatorPage(AppRoute? startupRoute)
+    {
+        _startupRoute = startupRoute;
         ViewModel = App.Services.GetRequiredService<MainPageViewModel>();
         NavService = App.Services.GetRequiredService<AppNavigationService>();
 
@@ -90,6 +97,8 @@ public sealed partial class MainCoordinatorPage : Page
 
         SubscribeToNavigation();
         SubscribeToPreviewWarmup();
+        if (_startupRoute is { } target)
+            NavService.NavigateTo(target);
     }
 
     private void GameProfileSelector_ProfileRequested(object? sender, StringSelectionOption? option)

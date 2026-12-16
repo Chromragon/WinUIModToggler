@@ -16,6 +16,7 @@ using Windows.UI.ViewManagement;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.UI.Extensions;
 using WinUIModToggler.UI.Models.Scrolling;
+using WinUIModToggler.UI.Services;
 using WinUIModToggler.UIPrimitives.Extensions;
 using WinUIModToggler.UI.Views.Controls.ModBrowsing;
 using WinUIModToggler.ViewModels.Mods;
@@ -297,9 +298,11 @@ public sealed partial class SelectionPage : Page
 
     private void ApplyCardThemeToLayout(CardTheme style)
     {
-        var root = style.Root;
-        _shadowVisibility.UpdateTheme(root);
-        _gridLayout = ModGridMetrics.Apply(ModsRepeater, root);
+        _gridLayout = CardThemeRecovery.Apply(style, selected =>
+        {
+            _shadowVisibility.UpdateTheme(selected.Root);
+            return ModGridMetrics.Apply(ModsRepeater, selected.Root);
+        });
     }
 
     private void HandleModsFilterRefreshing(bool animateNarrowing)

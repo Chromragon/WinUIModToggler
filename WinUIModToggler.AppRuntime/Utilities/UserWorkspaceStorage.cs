@@ -44,17 +44,30 @@ internal static class UserWorkspaceStorage
     public static string GamesFolderPath => 
         Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Game Profiles");
 
-    private static string AppPreferencesPath(string? workspacePath = null) =>
+    internal static string AppPreferencesPath(string? workspacePath = null) =>
         Path.Combine(workspacePath ?? AppEnvironmentService.ModTogglerDataPath, "AppSettings.json");
 
-    public static AppPreferences LoadAppPreferences(string? workspacePath = null)
+    public static AppPreferences? LoadAppPreferences(string? workspacePath = null)
     {
         string path = AppPreferencesPath(workspacePath);
-        return File.Exists(path) ? LoadJson<AppPreferences>(path) : new AppPreferences();
+        var preferences = LoadOptionalJson<AppPreferences>(path);
+        if (preferences is null)
+            return null;
+
+        if (preferences.ColorPresets is null || preferences.ColorPresets.Any(preset =>
+            preset is null || string.IsNullOrWhiteSpace(preset.Id) || string.IsNullOrWhiteSpace(preset.Name)))
+        {
+            throw new WorkspaceDataException("The color presets in app settings are invalid.", path);
+        }
+        return preferences;
     }
 
     public static void SaveAppPreferences(AppPreferences preferences) =>
         SaveJsonAtomically(AppPreferencesPath(), preferences);
+
+    internal static void WriteDefaultAppPreferences(string workspacePath, bool overwrite = false) =>
+        SaveJsonAtomically(AppPreferencesPath(workspacePath),
+            new AppPreferences { ColorPresets = [.. StarterColorPresets.All] }, overwrite);
 
     public static List<GameProfile> LoadGameProfiles(string? workspacePath = null)
     {
@@ -76,8 +89,18 @@ internal static class UserWorkspaceStorage
     public static GameProfile LoadGameConfigWorkspace(
     string gameProfileFolderPath)
     {
-        GameProfileSettings settings = LoadJson<GameProfileSettings>(
-            Path.Combine(gameProfileFolderPath, "GameProfile.json"));
+        string profilePath = Path.Combine(gameProfileFolderPath, "GameProfile.json");
+        GameProfileSettings settings = LoadJson<GameProfileSettings>(profilePath);
+        if (string.IsNullOrWhiteSpace(settings.ProfileId) || settings.ProfileId is "." or ".." ||
+            settings.ProfileId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new WorkspaceDataException("The game profile ID is invalid.", profilePath);
+        }
+        if (settings.ModsFolderPath is null || settings.DisabledFolderPrefix is null ||
+            settings.DisplayName is null || settings.PrimaryNamespaceRoutingKeyword is null)
+        {
+            throw new WorkspaceDataException("A required game profile setting is null.", profilePath);
+        }
 
         string namespacesFolderPath = Path.Combine(
             gameProfileFolderPath,
@@ -105,14 +128,20 @@ internal static class UserWorkspaceStorage
             }
 
             string dimensionsPath = Path.Combine(namespaceFolderPath, "Dimensions.json");
-            List<DimensionDefinition> dimensions = File.Exists(dimensionsPath)
-                ? LoadJson<List<DimensionDefinition>>(dimensionsPath)
-                : [];
+            List<DimensionDefinition> dimensions = LoadOptionalJson<List<DimensionDefinition>>(dimensionsPath) ?? [];
+            if (dimensions.Any(dimension => dimension is null || dimension.Values is null ||
+                dimension.Values.Any(value => value is null)))
+            {
+                throw new WorkspaceDataException("A dimension or its values are null.", dimensionsPath);
+            }
 
             string sectionsPath = Path.Combine(namespaceFolderPath, "Sections.json");
-            List<SectionDefinition> sections = File.Exists(sectionsPath)
-                ? LoadJson<List<SectionDefinition>>(sectionsPath)
-                : [];
+            List<SectionDefinition> sections = LoadOptionalJson<List<SectionDefinition>>(sectionsPath) ?? [];
+            if (sections.Any(section => section is null || section.Dimensions is null || section.Targets is null ||
+                section.Targets.Any(target => target is null || target.Keywords is null)))
+            {
+                throw new WorkspaceDataException("A section or its targets are invalid.", sectionsPath);
+            }
 
             namespaces.Add(new NamespaceDefinition
             {
@@ -167,15 +196,32 @@ internal static class UserWorkspaceStorage
 
     internal static T LoadJson<T>(string path)
     {
-        if (!File.Exists(path))
+        try
+        {
+            return DeserializeJson<T>(path, File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             throw new WorkspaceDataException(
                 "Required ModTogglerData file was not found.",
-                path);
+                path, innerException: ex);
         }
+    }
 
-        string json = File.ReadAllText(path);
+    internal static T? LoadOptionalJson<T>(string path) where T : class
+    {
+        try
+        {
+            return DeserializeJson<T>(path, File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
 
+    private static T DeserializeJson<T>(string path, string json)
+    {
         try
         {
             T? result = JsonSerializer.Deserialize<T>(
@@ -190,7 +236,7 @@ internal static class UserWorkspaceStorage
         catch (JsonException ex)
         {
             throw new WorkspaceDataException(
-                "ModTogglerData file contains invalid JSON.",
+                $"{Path.GetFileName(path)} contains invalid JSON.",
                 path,
                 CreateJsonErrorDetail(ex),
                 ex);
@@ -215,13 +261,13 @@ internal static class UserWorkspaceStorage
         File.WriteAllText(path, json);
     }
 
-    internal static void SaveJsonAtomically<T>(string path, T data)
+    internal static void SaveJsonAtomically<T>(string path, T data, bool overwrite = true)
     {
         string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
         try
         {
             SaveJson(temporaryPath, data);
-            File.Move(temporaryPath, path, overwrite: true);
+            File.Move(temporaryPath, path, overwrite);
         }
         finally
         {
@@ -238,10 +284,14 @@ internal static class UserWorkspaceStorage
             return [];
 
         string path = Path.Combine(GetProfilePresetsDirectory(profileId, workspacePath), "Presets.json");
-        if (!File.Exists(path))
-            return [];
-
-        return LoadJson<List<ModPreset>>(path);
+        var presets = LoadOptionalJson<List<ModPreset>>(path) ?? [];
+        if (presets.Any(preset => preset is null || string.IsNullOrWhiteSpace(preset.Id) ||
+            preset.ModNormalizedFolderNames is null) ||
+            presets.Select(preset => preset.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != presets.Count)
+        {
+            throw new WorkspaceDataException("The presets file contains invalid presets or duplicate IDs.", path);
+        }
+        return presets;
     }
 
     public static void SavePresets(string profileId, List<ModPreset> presets)
@@ -260,10 +310,13 @@ internal static class UserWorkspaceStorage
             return new GameProfileMixState();
 
         string path = Path.Combine(GetProfilePresetsDirectory(profileId, workspacePath), "MixState.json");
-        if (!File.Exists(path))
-            return new GameProfileMixState();
-
-        return LoadJson<GameProfileMixState>(path);
+        var mix = LoadOptionalJson<GameProfileMixState>(path) ?? new GameProfileMixState();
+        if (mix.Layers is null || mix.LastExpectedEnabledMods is null ||
+            mix.Layers.Any(layer => layer is null || layer.AddedMods is null || layer.RemovedMods is null))
+        {
+            throw new WorkspaceDataException("The selection state contains invalid layers.", path);
+        }
+        return mix;
     }
 
     public static void SaveMixState(string profileId, GameProfileMixState mixState)

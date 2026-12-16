@@ -23,7 +23,8 @@ internal static class CardThemeStorage
         return File.Exists(legacyPath) ? legacyPath : null;
     }
 
-    public static IReadOnlyDictionary<string, CardTheme> LoadAll()
+    public static IReadOnlyDictionary<string, CardTheme> LoadAll(
+        string? themesPath = null, Action<StartupProblem>? reportProblem = null)
     {
         var themes = new Dictionary<string, CardTheme>(StringComparer.OrdinalIgnoreCase)
         {
@@ -31,19 +32,34 @@ internal static class CardThemeStorage
             [CardTheme.DefaultDarkId] = LoadBuiltInTheme(CardTheme.DefaultDarkId, "Default Dark", "DefaultDark")
         };
 
-        Directory.CreateDirectory(AppEnvironmentService.CardThemesFolderPath);
+        themesPath ??= AppEnvironmentService.CardThemesFolderPath;
+        string[] directories;
+        try
+        {
+            directories = Directory.GetDirectories(themesPath);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return themes;
+        }
+        catch (Exception ex) when (reportProblem is not null && StartupProblem.IsDataFailure(ex))
+        {
+            reportProblem(StartupProblem.FromException("Card themes", themesPath, ex));
+            return themes;
+        }
 
-        foreach (var dir in Directory.GetDirectories(AppEnvironmentService.CardThemesFolderPath))
+        foreach (var dir in directories)
         {
             try
             {
                 var theme = LoadFromDirectory(dir);
-                if (!theme.IsBuiltIn)
-                    themes[theme.Id] = theme;
+                if (string.IsNullOrWhiteSpace(theme.Id) || !themes.TryAdd(theme.Id, theme))
+                    throw new InvalidDataException("The card theme ID is missing, reserved, or duplicated.");
             }
-            catch
+            catch (Exception ex) when (StartupProblem.IsDataFailure(ex))
             {
-                // Skip invalid directories
+                reportProblem?.Invoke(StartupProblem.FromException(
+                    Path.GetFileName(dir), FindManifestPath(dir) ?? Path.Combine(dir, ManifestFileName), ex));
             }
         }
 

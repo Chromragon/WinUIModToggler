@@ -282,9 +282,11 @@ public sealed partial class PresetsPage : Page
 
     private void ApplyCardThemeToLayout(CardTheme style)
     {
-        var root = style.Root;
-        _shadowVisibility.UpdateTheme(root);
-        _gridLayout = ModGridMetrics.Apply(ModsRepeater, root);
+        _gridLayout = CardThemeRecovery.Apply(style, selected =>
+        {
+            _shadowVisibility.UpdateTheme(selected.Root);
+            return ModGridMetrics.Apply(ModsRepeater, selected.Root);
+        });
     }
 
     private void ResetModsScrollPosition()

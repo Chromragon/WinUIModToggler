@@ -35,7 +35,6 @@ internal sealed record AppPreferences
     public AppMode AppMode { get; set; }
     public AppBackdrop AppBackdrop { get; set; }
     public AppColorPreset[] ColorPresets { get; set; } = [];
-    public bool StarterColorPresetsAdded { get; set; }
     public string? LightColorPresetId { get; set; }
     public string? DarkColorPresetId { get; set; }
     public string? LightCardThemeId { get; set; }

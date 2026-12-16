@@ -19,6 +19,18 @@
             Visibility="Collapsed" />
         <Border x:Name="BackgroundTint" IsHitTestVisible="False" />
         <ContentPresenter x:Name="ContentPresenter" />
+        <InfoBar
+            x:Name="StartupNotice"
+            MaxWidth="640"
+            Margin="12,100,12,0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Severity="Warning">
+            <InfoBar.ActionButton>
+                <Button x:Name="RetryThemesButton" Click="RetryThemes_Click" Content="Retry custom themes"
+                        Visibility="Collapsed" />
+            </InfoBar.ActionButton>
+        </InfoBar>
         <localControls:ModalHost x:Name="ModalHost" />
     </Grid>
 </Window>

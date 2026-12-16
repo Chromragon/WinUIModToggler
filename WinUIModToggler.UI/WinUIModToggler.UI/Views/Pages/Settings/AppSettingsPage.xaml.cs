@@ -40,14 +40,9 @@ public sealed partial class AppSettingsPage : Page
         SyncColorPresets();
         CachePreviewsToggle.IsOn = _diskCache.PreviewsEnabled;
         CachePreviewsToggle.Toggled += CachePreviewsToggle_Toggled;
-        Loaded += async (_, _) =>
+        Loaded += (_, _) =>
         {
             _themeSubscription ??= _runtime.CardThemes.ObserveOnWinUI().Subscribe(_ => SyncCardThemeSelectors());
-            if (App.WorkspaceFeedback is { } notice)
-            {
-                App.WorkspaceFeedback = null;
-                await ShowWorkspaceProblemAsync("Couldn't open the saved workspace", notice);
-            }
         };
         Unloaded += (_, _) =>
         {
