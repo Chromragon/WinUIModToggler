@@ -145,6 +145,12 @@
                 SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=OneWay}"
                 SelectionChanged="PresetsList_SelectionChanged"
                 SelectionMode="Single">
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection>
+                        <AddDeleteThemeTransition />
+                        <ReorderThemeTransition />
+                    </TransitionCollection>
+                </ListView.ItemContainerTransitions>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:PresetListItemViewModel">
                         <Grid Padding="2,8" ColumnSpacing="4">
