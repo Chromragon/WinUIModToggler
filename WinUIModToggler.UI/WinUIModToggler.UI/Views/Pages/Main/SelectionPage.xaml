@@ -72,6 +72,23 @@
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1,0,0,0"
             IsTabStop="True">
+            <Grid.Resources>
+                <Style x:Key="SidebarHeaderStyle" TargetType="Grid">
+                    <Setter Property="MinHeight" Value="40" />
+                    <Setter Property="Padding" Value="12,0" />
+                    <Setter Property="Margin" Value="0,0,0,8" />
+                    <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Setter Property="BorderThickness" Value="0,0,0,1" />
+                </Style>
+                <Style x:Key="SidebarHeaderTextStyle" TargetType="TextBlock">
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="CharacterSpacing" Value="60" />
+                    <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Style>
+            </Grid.Resources>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -81,28 +98,23 @@
 
             <!-- 1. Layers -->
             <StackPanel Grid.Row="0">
-                <Grid Padding="12,12,12,8">
+                <Grid Style="{StaticResource SidebarHeaderStyle}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Style="{ThemeResource BodyStrongTextBlockStyle}"
-                        Text="Layers" />
+                    <TextBlock Style="{StaticResource SidebarHeaderTextStyle}" Text="LAYERS" />
 
                     <Button
                         Grid.Column="1"
                         Padding="8,4"
+                        VerticalAlignment="Center"
                         Click="ClearMixButton_Click"
+                        Content="Clear"
                         IsEnabled="{x:Bind ViewModel.CanClearMix, Mode=OneWay}"
-                        ToolTipService.ToolTip="Clear layers and disable all mods">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="Clear" />
-                        </StackPanel>
-                    </Button>
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="Clear layers and disable all mods" />
                 </Grid>
 
                 <Grid Height="220" Margin="0,0,0,12">
@@ -196,16 +208,14 @@
                 Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
             <!-- 2. Presets Header & Search -->
-            <StackPanel
-                Grid.Row="2"
-                Padding="12,12,12,8"
-                Spacing="8">
-                <TextBlock
-                    Style="{ThemeResource BodyStrongTextBlockStyle}"
-                    Text="Presets" />
+            <StackPanel Grid.Row="2">
+                <Grid Style="{StaticResource SidebarHeaderStyle}">
+                    <TextBlock Style="{StaticResource SidebarHeaderTextStyle}" Text="PRESETS" />
+                </Grid>
 
                 <commmonControls:SearchTextBox
                     x:Name="PresetSearchTextBox"
+                    Margin="12,0,12,8"
                     PlaceholderText="Search presets..."
                     Text="{x:Bind ViewModel.PresetSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
