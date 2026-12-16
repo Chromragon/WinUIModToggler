@@ -149,7 +149,7 @@ public enum CardLabelBindingSource
     Version
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CardTextLineBounds>))]
 public enum CardTextLineBounds
 {
     Full = 0,
