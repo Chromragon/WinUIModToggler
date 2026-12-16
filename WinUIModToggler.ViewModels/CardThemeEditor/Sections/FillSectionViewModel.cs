@@ -15,8 +15,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
         new(CardBrushType.SolidColor, "Solid Color"),
         new(CardBrushType.LinearGradient, "Linear Gradient"),
         new(CardBrushType.ThemeResource, "Theme Resource"),
-        new(CardBrushType.Pattern, "Pattern (Stripes)"),
-        new(CardBrushType.BackdropBlur, "Backdrop Blur")
+        new(CardBrushType.Pattern, "Pattern (Stripes)")
     ];
 
     private static readonly BrushTypeOption[] BorderBrushTypes =
@@ -89,11 +88,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
     public partial int StripeDirectionIndex { get; set; }
 
     [ObservableProperty]
-    public partial double BlurAmount { get; set; }
-
-    public double MaxBlurAmount => CardBrushDefinition.MaxBlurAmount;
-
-    [ObservableProperty]
     public partial double OpacityPercent { get; set; } = 100.0;
 
     public FillSectionViewModel(
@@ -113,6 +107,7 @@ public sealed partial class FillSectionViewModel : ObservableObject
         var type = brush.Type switch
         {
             CardBrushType.ThemeResource when brush.ThemeKey == CardThemeBrushKey.None => CardBrushType.None,
+            CardBrushType.BackdropBlur => CardBrushType.None,
             CardBrushType.DiagonalStripes => CardBrushType.Pattern,
             _ => brush.Type
         };
@@ -131,7 +126,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
         PatternBackgroundColorHex = string.IsNullOrWhiteSpace(brush.PatternBackgroundColorHex) ? "#1B1B1B" : brush.PatternBackgroundColorHex;
         PatternStripeColorHex = string.IsNullOrWhiteSpace(brush.PatternStripeColorHex) ? "#222222" : brush.PatternStripeColorHex;
         PatternStripeSpacing = brush.PatternStripeSpacing > 0 ? brush.PatternStripeSpacing : 7.0;
-        BlurAmount = brush.BlurAmount;
         OpacityPercent = Math.Round(brush.Opacity * 100.0, 0);
         UpdatePatternOpacityFields();
 
@@ -307,15 +301,6 @@ public sealed partial class FillSectionViewModel : ObservableObject
             return;
 
         _brush.PatternStripeSpacing = value;
-        _onChanged();
-    }
-
-    partial void OnBlurAmountChanged(double value)
-    {
-        if (_suppressUpdates || !double.IsFinite(value))
-            return;
-
-        _brush.BlurAmount = value;
         _onChanged();
     }
 

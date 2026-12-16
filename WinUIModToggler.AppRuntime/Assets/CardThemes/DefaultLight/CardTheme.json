@@ -931,7 +931,7 @@
                           "blurAmount": 5
                         },
                         "isBold": true,
-                        "isItalic": true,
+                        "isItalic": false,
                         "enableCharacterEllipsis": false,
                         "truncation": 2,
                         "maxCharacters": 16,

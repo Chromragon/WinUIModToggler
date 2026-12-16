@@ -64,7 +64,6 @@
             TintColor="Black"
             TintOpacity=".6" />
 
-            <media:BackdropBlurBrush Amount="5.0" x:Key="CardOverlayBackgroundAcrylic" />
 
 
             <Style

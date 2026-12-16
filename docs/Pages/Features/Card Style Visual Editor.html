@@ -114,11 +114,11 @@
 
 <p>Rows keep their place while you drag a position. The renderer sorts stops by position when drawing. Older gradients can have a brush-wide opacity multiplier. The editor displays each stop's effective opacity and folds the multiplier into the stops when editing opacity or leaving the gradient brush. Opening the layer alone leaves saved values intact.</p>
 
-<h4 id="theme-brushes">Theme resources and blur</h4>
+<h4 id="theme-brushes">Theme resources</h4>
 
 <p>The <strong>Theme resource</strong> brush picker offers Card background, Layer fill, Card border, Primary text, Secondary text, and Accent. Choose <strong>None</strong> under <strong>Brush type</strong>. If a saved theme already uses a legacy resource, that brush keeps its value and the picker still shows it. A legacy Theme resource set to None appears as Brush type None.</p>
 
-<p>Choose <strong>Backdrop Blur</strong> as the fill's brush type to blur the content behind that layer. <strong>Blur Amount</strong> defaults to 5, accepts values from 0 to 250, and is saved with the theme. A value of 0 disables the blur. To improve text contrast over a preview, place a translucent fill above the blur and below the text.</p>
+<p>Backdrop Blur was removed because it could slow down rendering. Brushes saved as Backdrop Blur appear as None in the editor and render as transparent.</p>
 
 <h3 id="preview-visibility-conditions">Layer visibility conditions</h3>
 
@@ -183,7 +183,7 @@
 
 <p>Image, text, icon, frame, and stack layers put <strong>Margin</strong> directly after <strong>Visibility Conditions</strong>. Frames and stacks follow it with <strong>Padding</strong>. Size and Alignment come next, followed by the element’s own settings. On stacks, Auto Layout and Content Alignment follow Alignment.</p>
 <p><strong>Image Source</strong> contains Asset and Stretch. If the theme has no image assets, the picker is disabled and shows <strong>No image assets</strong>. It refreshes after importing or deleting assets. The Asset label stays readable. Corner Radius is the final image section.</p>
-<p>In <strong>Fill</strong>, Brush Type takes the full row. Theme Resource places Opacity beside Theme Brush, and Backdrop Blur places it beside Blur Amount.</p>
+<p>In <strong>Fill</strong>, Brush Type takes the full row. Theme Resource places Opacity beside Theme Brush.</p>
 
 
 

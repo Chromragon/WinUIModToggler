@@ -74,7 +74,7 @@ public enum CardBrushType
     LinearGradient,
     ThemeResource,
     DiagonalStripes, // Retain the value used by older themes.
-    BackdropBlur,
+    BackdropBlur, // Retain the saved value. Legacy blur renders as transparent.
     Pattern
 }
 

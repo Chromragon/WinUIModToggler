@@ -81,7 +81,6 @@
 
                                                     <TextBox
                                                         Header="Theme Display Name"
-                                                        PlaceholderText="e.g., Compact, Minimal"
                                                         Text="{x:Bind ViewModel.CreateCardThemeForm.Fields.DisplayName.Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                     <ComboBox

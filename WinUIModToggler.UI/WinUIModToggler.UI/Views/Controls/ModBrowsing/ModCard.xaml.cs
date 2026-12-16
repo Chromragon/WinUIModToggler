@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
-using CommunityToolkit.WinUI.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI;
@@ -1230,6 +1229,7 @@ public sealed partial class ModCard : UserControl
         switch (brushDef.Type)
         {
             case CardBrushType.None:
+            case CardBrushType.BackdropBlur:
                 return new SolidColorBrush(Colors.Transparent);
 
             case CardBrushType.SolidColor:
@@ -1286,17 +1286,6 @@ public sealed partial class ModCard : UserControl
 
                 return new SolidColorBrush(Colors.Transparent);
             }
-
-            case CardBrushType.BackdropBlur:
-                if (brushDef.BlurAmount <= 0 || brushDef.Opacity <= 0)
-                    return new SolidColorBrush(Colors.Transparent);
-
-                return new BackdropBlurBrush
-                {
-                    Amount = brushDef.BlurAmount,
-                    FallbackColor = Colors.Transparent,
-                    Opacity = Math.Clamp(brushDef.Opacity, 0.0, 1.0)
-                };
 
             case CardBrushType.DiagonalStripes:
             case CardBrushType.Pattern:

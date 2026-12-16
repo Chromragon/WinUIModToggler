@@ -204,27 +204,6 @@
                     </StackPanel>
                 </toolkitControls:Case>
 
-                <toolkitControls:Case Value="BackdropBlur">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="96" />
-                        </Grid.ColumnDefinitions>
-
-                        <editorControls:NumericDragField
-                            Header="Blur Amount"
-                            Value="{x:Bind ViewModel.BlurAmount, Mode=TwoWay}"
-                            Minimum="0"
-                            Maximum="{x:Bind ViewModel.MaxBlurAmount}" />
-                        <editorControls:NumericDragField
-                            Grid.Column="1"
-                            Header="Opacity"
-                            Suffix="%"
-                            Minimum="0"
-                            Maximum="100"
-                            Value="{x:Bind ViewModel.OpacityPercent, Mode=TwoWay}" />
-                    </Grid>
-                </toolkitControls:Case>
                 <toolkitControls:Case Value="DiagonalStripes">
                     <editorControls:NumericDragField
                         Header="Opacity"
