@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Utilities;
 
@@ -39,17 +38,7 @@ public sealed partial class AppRuntimeContext
         }
 
         _gameProfiles.OnNext(_gameProfiles.Value.ToList());
-        if (CurrentGameProfile?.Settings.ProfileId == profileId)
-        {
-            try
-            {
-                ReloadMods(profile);
-            }
-            catch (Exception ex) when (StartupProblem.IsDataFailure(ex))
-            {
-                Debug.WriteLine($"Couldn't refresh mods after renaming a namespace: {ex.Message}");
-            }
-        }
+        RefreshActiveProfileMods(profile);
     }
 
     private static void RenameNamespace(GameProfile profile, NamespaceDefinition original, string newKeyword,

@@ -631,9 +631,13 @@ public sealed partial class AppRuntimeContext
     public void SetPrimaryNamespace(string profileId, string routingKeyword)
     {
         var profile = GetGameProfile(profileId);
+        if (profile.Settings.PrimaryNamespaceRoutingKeyword == routingKeyword)
+            return;
+
         profile.Settings.PrimaryNamespaceRoutingKeyword = routingKeyword;
         SaveProfileToDisk(profile);
         _gameProfiles.OnNext(_gameProfiles.Value.ToList());
+        RefreshActiveProfileMods(profile);
     }
 
     public SectionDefinition CreateSection(string profileId, string routingKeyword, string displayName)
@@ -965,6 +969,21 @@ public sealed partial class AppRuntimeContext
     // ===========================================================================
     // 📂 MOD PROCESSING & DISK WATCHERS
     // ===========================================================================
+
+    private void RefreshActiveProfileMods(GameProfile profile)
+    {
+        if (!ReferenceEquals(CurrentGameProfile, profile))
+            return;
+
+        try
+        {
+            ReloadMods(profile);
+        }
+        catch (Exception ex) when (StartupProblem.IsDataFailure(ex))
+        {
+            Debug.WriteLine($"Couldn't refresh mods for '{profile.Settings.DisplayName}': {ex.Message}");
+        }
+    }
 
     private IReadOnlyList<ParsedMod> ReloadMods(GameProfile? gameProfile)
     {
