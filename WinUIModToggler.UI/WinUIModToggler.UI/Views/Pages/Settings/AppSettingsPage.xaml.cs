@@ -24,6 +24,7 @@ public sealed partial class AppSettingsPage : Page
     private readonly ModalService _modal = App.Services.GetRequiredService<ModalService>();
 
     private IDisposable? _themeSubscription;
+    private IDisposable? _colorPresetSubscription;
     private bool _syncingThemeSelectors;
     private bool _syncingColorPresets;
 
@@ -43,11 +44,15 @@ public sealed partial class AppSettingsPage : Page
         Loaded += (_, _) =>
         {
             _themeSubscription ??= _runtime.CardThemes.ObserveOnWinUI().Subscribe(_ => SyncCardThemeSelectors());
+            _colorPresetSubscription ??= _runtime.ColorPresetsChanged.ObserveOnWinUI().Subscribe(_ => SyncColorPresets());
+            SyncColorPresets();
         };
         Unloaded += (_, _) =>
         {
             _themeSubscription?.Dispose();
             _themeSubscription = null;
+            _colorPresetSubscription?.Dispose();
+            _colorPresetSubscription = null;
         };
     }
 
@@ -208,15 +213,20 @@ public sealed partial class AppSettingsPage : Page
         _syncingColorPresets = true;
         try
         {
-            var presets = _runtime.GetColorPresets().ToArray();
-            LightColorPresetSelector.ItemsSource = presets;
-            DarkColorPresetSelector.ItemsSource = presets;
-            LightColorPresetSelector.SelectedItem = _runtime.GetColorPreset(isLight: true);
-            DarkColorPresetSelector.SelectedItem = _runtime.GetColorPreset(isLight: false);
+            SyncSelector(LightColorPresetSelector, isLight: true);
+            SyncSelector(DarkColorPresetSelector, isLight: false);
         }
         finally
         {
             _syncingColorPresets = false;
+        }
+
+        void SyncSelector(ComboBox selector, bool isLight)
+        {
+            var presets = _runtime.GetColorPresets(isLight).ToArray();
+            if (selector.ItemsSource is not AppColorPreset[] current || !current.SequenceEqual(presets))
+                selector.ItemsSource = presets;
+            selector.SelectedItem = _runtime.GetColorPreset(isLight);
         }
     }
 

@@ -131,6 +131,7 @@ public sealed partial class ColorPresetsPage : Page
         more.Flyout = menu;
         card.HeaderContent = more;
 
+        AddAvailability(body, preset);
         bool light = ActualTheme == ElementTheme.Light;
         var systemColors = new UISettings();
         AddSwatch(body, preset, "Background tint", AppColorPalette.ResolveTint,
@@ -147,6 +148,51 @@ public sealed partial class ColorPresetsPage : Page
             (p, color) => p with { OverrideLayer = AppColorPalette.Hex(color), OverrideLayerAlpha = color.A },
             description: "For layers that replace conflicting mods");
         return card;
+    }
+
+    private void AddAvailability(Panel body, AppColorPreset preset)
+    {
+        ColorPresetAvailability[] modes = [ColorPresetAvailability.Light, ColorPresetAvailability.Dark, ColorPresetAvailability.Both];
+        var selector = new ComboBox { Width = 180 };
+        AutomationProperties.SetName(selector, "Available in");
+        foreach (var mode in modes)
+            selector.Items.Add(mode.ToString());
+        selector.SelectedIndex = Array.IndexOf(modes, preset.Availability);
+
+        var row = new SettingsCard
+        {
+            Header = "Available in", MinHeight = 52, Padding = new Thickness(58, 8, 44, 8),
+            BorderThickness = new Thickness(0, 1, 0, 0), CornerRadius = new CornerRadius(0),
+            CardContent = selector
+        };
+        body.Children.Add(row);
+
+        selector.SelectionChanged += (_, _) =>
+        {
+            if (selector.SelectedIndex < 0)
+                return;
+
+            var current = ReadPreset(preset.Id);
+            var availability = modes[selector.SelectedIndex];
+            if (availability == current.Availability)
+                return;
+
+            (bool AppSettingReset, int ProfilesReset) reset = default;
+            if (!TrySave(() => reset = _runtime.SaveColorPreset(current with { Availability = availability })))
+            {
+                selector.SelectedIndex = Array.IndexOf(modes, current.Availability);
+                return;
+            }
+
+            string affectedMode = availability == ColorPresetAvailability.Dark ? "Light" : "Dark";
+            row.Description = (reset.AppSettingReset, reset.ProfilesReset > 0) switch
+            {
+                (true, true) => $"{affectedMode} mode uses Default in App Settings. Affected profiles use the app setting.",
+                (true, false) => $"{affectedMode} mode now uses Default in App Settings.",
+                (false, true) => $"Affected profiles now use the app setting for {affectedMode.ToLowerInvariant()} mode.",
+                _ => string.Empty
+            };
+        };
     }
 
     private void AddSwatch(Panel body, AppColorPreset preset, string title, Func<AppColorPreset, Color> read,

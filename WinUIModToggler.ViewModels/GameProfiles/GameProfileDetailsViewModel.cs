@@ -238,24 +238,27 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
 
     private void SyncColorPresetSelections()
     {
-        if (_profile is null)
+        if (_profile is not { } profile)
             return;
-
-        var presets = _runtime.GetColorPresets()
-            .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(preset => (preset.Id, preset.Name)).ToArray();
 
         _syncingColorPresets = true;
         try
         {
-            SyncAppearanceSelection(LightColorPresetSelection, presets, _runtime.GetColorPreset(true).Name,
-                _profile.Settings.GetColorPresetOverride(true));
-            SyncAppearanceSelection(DarkColorPresetSelection, presets, _runtime.GetColorPreset(false).Name,
-                _profile.Settings.GetColorPresetOverride(false));
+            SyncMode(LightColorPresetSelection, isLight: true);
+            SyncMode(DarkColorPresetSelection, isLight: false);
         }
         finally
         {
             _syncingColorPresets = false;
+        }
+
+        void SyncMode(Selection<StringSelectionOption> selection, bool isLight)
+        {
+            var presets = _runtime.GetColorPresets(isLight)
+                .OrderBy(preset => preset.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(preset => (preset.Id, preset.Name)).ToArray();
+            SyncAppearanceSelection(selection, presets, _runtime.GetColorPreset(isLight).Name,
+                profile.Settings.GetColorPresetOverride(isLight));
         }
     }
 
