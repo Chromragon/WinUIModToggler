@@ -12,7 +12,7 @@ using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
-public sealed partial class DimensionsPageViewModel : ObservableObject, IDisposable
+public sealed partial class DimensionsPageViewModel : ObservableObject
 {
     // ==========================================
     // 📥 Injected Runtime Dependencies

@@ -16,7 +16,7 @@ using WinUIModToggler.UIPrimitives.Models;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
-public sealed partial class SectionDetailsPageViewModel : ObservableObject, IDisposable
+public sealed partial class SectionDetailsPageViewModel : ObservableObject
 {
     // ==========================================
     // 📥 Injected Runtime Dependencies

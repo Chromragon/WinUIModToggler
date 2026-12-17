@@ -13,7 +13,7 @@ using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
-public sealed partial class ModDetailsPageViewModel : ObservableObject, IDisposable
+public sealed partial class ModDetailsPageViewModel : ObservableObject
 {
     private static readonly TimeSpan KeybindsRevealDelay = TimeSpan.FromMilliseconds(350);
 
