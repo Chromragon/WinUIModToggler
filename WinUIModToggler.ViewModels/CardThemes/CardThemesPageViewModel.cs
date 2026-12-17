@@ -44,7 +44,8 @@ public sealed partial class CardThemesPageViewModel : ObservableObject, IDisposa
             Filter = item => item is CardThemeListItemViewModel { IsBuiltIn: false }
         };
         BaseThemes = new AdvancedCollectionView(_allCardThemes);
-        var sortByName = new SortDescription(nameof(CardThemeListItemViewModel.DisplayName), SortDirection.Ascending);
+        var sortByName = new SortDescription<CardThemeListItemViewModel>(
+            nameof(CardThemeListItemViewModel.DisplayName), SortDirection.Ascending);
         CardThemes.SortDescriptions.Add(sortByName);
         BaseThemes.SortDescriptions.Add(sortByName);
 

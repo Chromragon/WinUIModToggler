@@ -105,7 +105,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject, 
 
         Namespaces = new AdvancedCollectionView(_allNamespaces);
         Namespaces.SortDescriptions.Add(
-            new SortDescription(
+            new SortDescription<NamespaceListItemViewModel>(
                 nameof(NamespaceListItemViewModel.RoutingKeyword),
                 SortDirection.Ascending));
 

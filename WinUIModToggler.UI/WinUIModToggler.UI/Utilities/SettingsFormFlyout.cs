@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Threading.Tasks;
 using WinUIModToggler.UIPrimitives.Forms;
@@ -44,7 +45,7 @@ public static class SettingsFormFlyout
         }
     }
 
-    public static Task<bool> SubmitAsync<TFields>(
+    public static Task<bool> SubmitAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TFields>(
         FormGroup<TFields, Unit> form, Flyout flyout, Button submitButton, InfoBar error)
         where TFields : class
     {

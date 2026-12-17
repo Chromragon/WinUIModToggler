@@ -69,7 +69,7 @@ public sealed partial class NamespaceDetailsPageViewModel : ObservableObject, ID
 
         Sections = new AdvancedCollectionView(_allSections);
         Sections.SortDescriptions.Add(
-            new SortDescription(
+            new SortDescription<SectionListItemViewModel>(
                 nameof(SectionListItemViewModel.DisplayName),
                 SortDirection.Ascending));
 

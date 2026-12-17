@@ -236,7 +236,7 @@ public static partial class CardThemePackage
         using var reader = new StreamReader(stream);
         var json = reader.ReadToEnd();
 
-        var theme = JsonSerializer.Deserialize<CardTheme>(json, UserWorkspaceStorage.JsonOptions);
+        var theme = JsonSerializer.Deserialize(json, UserWorkspaceStorage.GetJsonTypeInfo<CardTheme>());
         if (theme is null)
         {
             throw new InvalidDataException($"Could not parse {CardThemeStorage.ManifestFileName} from the archive.");

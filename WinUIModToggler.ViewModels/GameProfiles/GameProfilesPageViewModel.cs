@@ -54,7 +54,7 @@ public sealed partial class GameProfilesPageViewModel : ObservableObject
         GameProfiles = new AdvancedCollectionView(_allGameProfiles, true);
 
         GameProfiles.SortDescriptions.Add(
-            new SortDescription(
+            new SortDescription<GameProfileListItemViewModel>(
                 nameof(GameProfileListItemViewModel.DisplayName),
                 SortDirection.Ascending));
 

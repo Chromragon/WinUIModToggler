@@ -114,7 +114,7 @@ public static class GameProfilePackage
         using var reader = new StreamReader(stream, Encoding.UTF8);
         string json = reader.ReadToEnd();
 
-        return JsonSerializer.Deserialize<GameProfileSettings>(json, UserWorkspaceStorage.JsonOptions)
+        return JsonSerializer.Deserialize(json, UserWorkspaceStorage.GetJsonTypeInfo<GameProfileSettings>())
             ?? throw new InvalidDataException("GameProfile.json is empty or invalid.");
     }
 

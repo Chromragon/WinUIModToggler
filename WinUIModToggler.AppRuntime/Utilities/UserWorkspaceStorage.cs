@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using WinUIModToggler.AppRuntime.Models;
 using WinUIModToggler.AppRuntime.Services;
 
@@ -25,7 +26,7 @@ internal partial class AppJsonContext : JsonSerializerContext
 
 internal static class UserWorkspaceStorage
 {
-    internal static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly AppJsonContext JsonContext = new(new JsonSerializerOptions
     {
         // 💡 Encoder Note: We use 'UnsafeRelaxedJsonEscaping' to allow raw non-ASCII text 
         // (e.g., Cyrillic 'Элемент', Chinese '元素') to save directly to disk instead of 
@@ -36,10 +37,11 @@ internal static class UserWorkspaceStorage
         PropertyNameCaseInsensitive = true,
         WriteIndented = true,
         // 🎯 Enforces lowercase keys (e.g., "key", "displayName") to match your target format
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        // 🔑 Fix: Tell System.Text.Json where to find compile-time type metadata
-        TypeInfoResolver = AppJsonContext.Default
-    };
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
+
+    internal static JsonTypeInfo<T> GetJsonTypeInfo<T>() =>
+        (JsonTypeInfo<T>)JsonContext.Options.GetTypeInfo(typeof(T));
 
     public static string GamesFolderPath => 
         Path.Combine(AppEnvironmentService.ModTogglerDataPath, "Game Profiles");
@@ -224,9 +226,7 @@ internal static class UserWorkspaceStorage
     {
         try
         {
-            T? result = JsonSerializer.Deserialize<T>(
-                json,
-                JsonOptions);
+            T? result = JsonSerializer.Deserialize(json, GetJsonTypeInfo<T>());
 
             return result
                 ?? throw new WorkspaceDataException(
@@ -243,22 +243,14 @@ internal static class UserWorkspaceStorage
         }
     }
 
-    internal static string SerializeJson<T>(T data)
-    {
-        return JsonSerializer.Serialize(
-            data,
-            JsonOptions);
-    }
+    internal static string SerializeJson<T>(T data) =>
+        JsonSerializer.Serialize(data, GetJsonTypeInfo<T>());
 
     internal static void SaveJson<T>(
         string path,
         T data)
     {
-        string json = JsonSerializer.Serialize(
-            data,
-            JsonOptions);
-
-        File.WriteAllText(path, json);
+        File.WriteAllText(path, SerializeJson(data));
     }
 
     internal static void SaveJsonAtomically<T>(string path, T data, bool overwrite = true)

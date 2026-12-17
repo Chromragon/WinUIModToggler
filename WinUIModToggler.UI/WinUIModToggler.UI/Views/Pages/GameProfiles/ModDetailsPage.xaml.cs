@@ -99,7 +99,8 @@ public sealed partial class ModDetailsPage : Page
     private async void EditVersionConfirm_Click(object sender, RoutedEventArgs e) =>
         await SettingsFormFlyout.SubmitAsync(ViewModel.EditVersionForm, EditVersionFlyout, (Button)sender, VersionSaveError);
 
-    private static void OpenMetadataEditor<TFields>(
+    private static void OpenMetadataEditor<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(
+        System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] TFields>(
         FormGroup<TFields, Unit> form, FormField<string> field, string? value,
         Flyout flyout, Button anchor, InfoBar error)
         where TFields : class

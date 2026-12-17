@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reactive;
 using System.Reflection;
@@ -9,7 +10,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace WinUIModToggler.UIPrimitives.Forms;
 
-public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFormGroup
+public sealed partial class FormGroup<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TFields, TResult>
+    : ObservableObject, IFormGroup
     where TFields : class
 {
     private readonly Dictionary<string, IFormField> _fields = [];
@@ -155,14 +157,16 @@ public sealed partial class FormGroup<TFields, TResult> : ObservableObject, IFor
 
 public static class FormGroup
 {
-    public static FormGroupBuilder<TFields> Create<TFields>(TFields fields)
+    public static FormGroupBuilder<TFields> Create<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TFields>(
+        TFields fields)
         where TFields : class
     {
         return new FormGroupBuilder<TFields>(fields);
     }
 }
 
-public sealed class FormGroupBuilder<TFields>(TFields fields)
+public sealed class FormGroupBuilder<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TFields>(
+    TFields fields)
     where TFields : class
 {
     private bool _resetOnSubmit;
@@ -205,7 +209,7 @@ public sealed class FormGroupBuilder<TFields>(TFields fields)
     }
 }
 
-public sealed class ConfiguredFormGroupBuilder<TFields, TResult>(
+public sealed class ConfiguredFormGroupBuilder<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TFields, TResult>(
     TFields fields,
     Func<TFields, Task<TResult>> submitAction,
     bool resetOnSubmit,
