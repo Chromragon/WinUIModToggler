@@ -1,4 +1,6 @@
 using System;
+using System.Reactive;
+using WinUIModToggler.UIPrimitives.Forms;
 
 namespace WinUIModToggler.ViewModels.GameProfiles;
 
@@ -16,6 +18,7 @@ public sealed class NamespaceListItemViewModel
     // ⚡ Actions
     // ==========================================
     public Action DeleteNamespace { get; }
+    public FormGroup<RenameNamespaceFields, Unit> RenameForm { get; }
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -24,11 +27,13 @@ public sealed class NamespaceListItemViewModel
         string routingKeyword,
         int sectionsCount,
         int dimensionsCount,
+        FormGroup<RenameNamespaceFields, Unit> renameForm,
         Action<string>? deleteNamespace = null)
     {
         RoutingKeyword = routingKeyword;
         SectionsCount = sectionsCount;
         DimensionsCount = dimensionsCount;
+        RenameForm = renameForm;
         DeleteNamespace = () => deleteNamespace?.Invoke(RoutingKeyword);
     }
 }

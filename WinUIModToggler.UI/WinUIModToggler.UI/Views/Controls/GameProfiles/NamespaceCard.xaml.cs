@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
+using WinUIModToggler.UI.Utilities;
 using WinUIModToggler.ViewModels.GameProfiles;
 
 namespace WinUIModToggler.UI.Views.Controls.GameProfiles;
@@ -50,6 +51,18 @@ public sealed partial class NamespaceCard : UserControl
         Card.Header = vm.RoutingKeyword;
         RoutingKeywordText.Text = vm.RoutingKeyword;
         SummaryText.Text = vm.Summary;
+    }
+
+    private void RenameFlyout_Opened(object? sender, object e)
+    {
+        ViewModel?.RenameForm.Reset();
+        RenameSaveError.IsOpen = false;
+    }
+
+    private async void RenameConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } vm)
+            await SettingsFormFlyout.SubmitAsync(vm.RenameForm, RenameFlyout, (Button)sender, RenameSaveError);
     }
 
     private void DeleteNamespace_Click(object sender, RoutedEventArgs e)

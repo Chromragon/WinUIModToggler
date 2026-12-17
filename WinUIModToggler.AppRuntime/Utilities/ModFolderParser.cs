@@ -141,6 +141,24 @@ internal static class ModFolderParser
                 StringComparison.Ordinal);
     }
 
+    internal static string ReplaceNamespaceTag(string normalizedName, string currentKeyword, string newKeyword)
+    {
+        var tag = NamespaceRegex.Match(normalizedName).Groups["namespace"];
+        if (!tag.Success || !string.Equals(tag.Value.Trim(), currentKeyword, StringComparison.OrdinalIgnoreCase))
+            return normalizedName;
+
+        return string.Concat(normalizedName.AsSpan(0, tag.Index), newKeyword,
+            normalizedName.AsSpan(tag.Index + tag.Length));
+    }
+
+    internal static string? GetNameWithoutNamespaceTag(string normalizedName, string keyword)
+    {
+        var match = NamespaceRegex.Match(normalizedName);
+        return match.Success && string.Equals(match.Groups["namespace"].Value.Trim(), keyword, StringComparison.OrdinalIgnoreCase)
+            ? match.Groups["rest"].Value.TrimStart()
+            : null;
+    }
+
     public static string StripDisabledPrefix(
         string folderName,
         string disabledPrefix)

@@ -93,7 +93,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
     private readonly ObservableCollection<NamespaceListItemViewModel> _allNamespaces = [];
     public AdvancedCollectionView Namespaces { get; }
 
-    public FormGroup<AddNamespaceFields, NamespaceListItemViewModel> AddNamespaceForm { get; }
+    public FormGroup<NamespaceKeywordFields, NamespaceListItemViewModel> AddNamespaceForm { get; }
 
     // ==========================================
     // 🏗️ Lifecycle Constructor & Initialization
@@ -128,25 +128,34 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
             })
             .Build();
 
-        var fields = new AddNamespaceFields
-        {
-            RoutingKeyword = new FormField<string>(
-                string.Empty,
-                Validators.Required("Routing keyword cannot be blank."),
-                Validators.NoLeadingOrTrailingSpaces("Routing keyword cannot start or end with spaces."),
-                Validators.ValidRoutingKeyword(
-                    "Routing keyword contains characters or names that cannot be used in folder names.",
-                    "Routing keyword cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming)."),
-                Validators.Unique(
-                    () => _allNamespaces.Select(n => n.RoutingKeyword),
-                    "A namespace with this routing keyword already exists."))
-        };
-
         AddNamespaceForm = FormGroup
-            .Create(fields)
+            .Create(new NamespaceKeywordFields { RoutingKeyword = CreateNamespaceKeywordField() })
             .OnSubmit(f => Task.FromResult(CreateNamespace(f.RoutingKeyword.Value)))
             .ResetOnSubmit()
             .Build();
+    }
+
+    private FormField<string> CreateNamespaceKeywordField(string? currentKeyword = null) =>
+        new(
+            currentKeyword ?? string.Empty,
+            Validators.Required("Routing keyword cannot be blank."),
+            Validators.NoLeadingOrTrailingSpaces("Routing keyword cannot start or end with spaces."),
+            Validators.ValidRoutingKeyword(
+                "Routing keyword contains characters or names that cannot be used in folder names.",
+                "Routing keyword cannot contain '[', ']', '(', ')', or '-' (reserved for mod folder naming)."),
+            value => _runtime.GetNamespaceKeywordConflict(GameProfileId, value, currentKeyword));
+
+    private NamespaceListItemViewModel CreateNamespaceRow(NamespaceDefinition ns)
+    {
+        string keyword = ns.RoutingKeyword;
+        var renameForm = FormGroup.Create(new RenameNamespaceFields
+            {
+                RoutingKeyword = CreateNamespaceKeywordField(keyword)
+            })
+            .OnSubmit(fields => _runtime.RenameNamespaceAsync(GameProfileId, keyword, fields.RoutingKeyword.Value,
+                fields.UpdateModReferences.Value))
+            .Build();
+        return new NamespaceListItemViewModel(keyword, ns.Sections.Count, ns.Dimensions.Count, renameForm, DeleteNamespace);
     }
 
     public void Initialize(string gameProfileId)
@@ -325,20 +334,13 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
 
             if (existing is null)
             {
-                _allNamespaces.Add(new NamespaceListItemViewModel(
-                    ns.RoutingKeyword,
-                    ns.Sections.Count,
-                    ns.Dimensions.Count,
-                    DeleteNamespace));
+                _allNamespaces.Add(CreateNamespaceRow(ns));
             }
-            else if (existing.SectionsCount != ns.Sections.Count || existing.DimensionsCount != ns.Dimensions.Count)
+            else if (existing.RoutingKeyword != ns.RoutingKeyword ||
+                existing.SectionsCount != ns.Sections.Count || existing.DimensionsCount != ns.Dimensions.Count)
             {
                 int index = _allNamespaces.IndexOf(existing);
-                _allNamespaces[index] = new NamespaceListItemViewModel(
-                    ns.RoutingKeyword,
-                    ns.Sections.Count,
-                    ns.Dimensions.Count,
-                    DeleteNamespace);
+                _allNamespaces[index] = CreateNamespaceRow(ns);
             }
         }
 
@@ -346,7 +348,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
         for (int i = PrimaryNamespaceSelection.Options.Count - 1; i >= 0; i--)
         {
             var opt = PrimaryNamespaceSelection.Options[i];
-            if (!profile.Namespaces.Any(n => string.Equals(n.RoutingKeyword, opt.Value, StringComparison.OrdinalIgnoreCase)))
+            if (!profile.Namespaces.Any(n => n.RoutingKeyword == opt.Value))
             {
                 PrimaryNamespaceSelection.Options.RemoveAt(i);
             }
@@ -385,11 +387,7 @@ public sealed partial class GameProfileDetailsPageViewModel : ObservableObject
 
         var item = _allNamespaces.FirstOrDefault(
             n => string.Equals(n.RoutingKeyword, ns.RoutingKeyword, StringComparison.OrdinalIgnoreCase))
-            ?? new NamespaceListItemViewModel(
-                ns.RoutingKeyword,
-                ns.Sections.Count,
-                ns.Dimensions.Count,
-                DeleteNamespace);
+            ?? CreateNamespaceRow(ns);
 
         return item;
     }
@@ -461,7 +459,13 @@ public sealed class EditProfileNameFields
     public required FormField<string> DisplayName { get; init; }
 }
 
-public sealed class AddNamespaceFields
+public sealed class NamespaceKeywordFields
 {
     public required FormField<string> RoutingKeyword { get; init; }
+}
+
+public sealed class RenameNamespaceFields
+{
+    public required FormField<string> RoutingKeyword { get; init; }
+    public FormField<bool> UpdateModReferences { get; } = new(true);
 }

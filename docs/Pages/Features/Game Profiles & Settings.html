@@ -128,12 +128,18 @@
       <li>Exports/imports portable <code>.modtoggler</code> ZIP packages (<code>GameProfilePackage</code>), clearing local <code>ModsFolderPath</code> and resetting <code>IsProfileEnabled = false</code> for safe sharing.</li>
     </ul>
   </li>
-  <li><strong><code>GameProfileDetailsPage</code>:</strong> The Primary Namespace picker sets <code>PrimaryNamespaceRoutingKeyword</code>. The Namespaces expander lists managed namespaces with section and dimension counts. It supports creation and deletion, and each namespace card opens <code>NamespaceDetailsPage</code>. New namespaces start with <code>Assets/</code>, <code>Dimensions.json</code>, and <code>Sections.json</code>.</li>
+  <li><strong><code>GameProfileDetailsPage</code>:</strong> The Primary Namespace picker sets <code>PrimaryNamespaceRoutingKeyword</code>. The Namespaces expander lists managed namespaces with section and dimension counts. It supports creation, renaming, and deletion, and each namespace card opens <code>NamespaceDetailsPage</code>. New namespaces start with <code>Assets/</code>, <code>Dimensions.json</code>, and <code>Sections.json</code>.</li>
   <li><strong><code>NamespaceDetailsPage</code>:</strong> Live section search, section icons, target counts, section deletion, and validated section creation (<code>CreateSection</code> automatically creates a <code>"default"</code> target seeded with the section display name).</li>
   <li><strong><code>SectionDetailsPage</code>:</strong> Edits section <code>DisplayName</code>, uploads/removes lowercase section icons via <code>GameProfileAssets</code>, assigns dimension values from <code>Dimensions.json</code>, and manages <code>Targets</code> + <code>Keywords</code> tags with suggestions drawn across the profile.</li>
 </ul>
 
 <p>Section Details synchronizes target rows by target ID and keyword rows by keyword. Editing or deleting a keyword leaves its target expander open because the target row stays in the collection.</p>
+
+<h3 id="rename-namespace">Rename a namespace</h3>
+
+<p>Open <strong>Game Profile Details &rarr; Namespaces</strong> and select <strong>Rename namespace</strong> on the row. Enter the new routing keyword. The rename preserves the namespace's sections, dimensions, and assets. If it was the Primary Namespace, the picker follows the rename and untagged mod folders continue to route to it.</p>
+
+<p><strong>Update mod folders and preset references</strong> is checked by default. It replaces the old explicit namespace tag in enabled and disabled mod folder names and updates saved preset and Selection references for the profile. Clear it to keep the existing folder names and references, including any explicit tags that will still use the old keyword. The namespace uses the new routing keyword in either case.</p>
 
 <h3 id="profile-and-section-icons">Profile and section icons</h3>
 

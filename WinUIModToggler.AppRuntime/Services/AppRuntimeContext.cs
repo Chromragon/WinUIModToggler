@@ -541,15 +541,28 @@ public sealed partial class AppRuntimeContext
             .First(c => string.Equals(c.RoutingKeyword, routingKeyword, StringComparison.OrdinalIgnoreCase));
     }
 
+    public string? GetNamespaceKeywordConflict(string profileId, string keyword, string? currentKeyword = null)
+    {
+        var profile = _gameProfiles.Value.FirstOrDefault(p => p.Settings.ProfileId == profileId);
+        if (profile is null)
+            return null;
+
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        keyword = keyword.Trim();
+
+        return profile.Namespaces.Any(ns => comparer.Equals(ns.RoutingKeyword, keyword) &&
+            !comparer.Equals(ns.RoutingKeyword, currentKeyword))
+            ? "A namespace with this routing keyword already exists."
+            : null;
+    }
+
     public NamespaceDefinition CreateNamespace(string profileId, string routingKeyword)
     {
         var profile = GetGameProfile(profileId);
         var cleanedKeyword = routingKeyword.Trim();
 
-        if (profile.Namespaces.Any(n => string.Equals(n.RoutingKeyword, cleanedKeyword, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException($"Namespace '{cleanedKeyword}' already exists in profile '{profile.Settings.DisplayName}'.");
-        }
+        if (GetNamespaceKeywordConflict(profileId, cleanedKeyword) is { } error)
+            throw new InvalidOperationException(error);
 
         var namespaceFolderPath = Path.Combine(profile.ProfileFolderPath, "Namespaces", cleanedKeyword);
         Directory.CreateDirectory(namespaceFolderPath);
@@ -985,6 +998,7 @@ public sealed partial class AppRuntimeContext
                 return [];
             }
 
+            RepairPrimaryNamespaceReferences(gameProfile, result.ParsedMods, presets, mixState);
             var resolvedMods = ModResolver.Resolve(result.ParsedMods, gameProfile);
 
             var eval = ReconcileMixWithDisk(gameProfile, result.ParsedMods, resolvedMods, presets, mixState, out bool mixChanged);
