@@ -28,6 +28,15 @@ public sealed partial class AppSettingsPage : Page
     private bool _syncingThemeSelectors;
     private bool _syncingColorPresets;
 
+    private string AppVersion
+    {
+        get
+        {
+            var version = global::Windows.ApplicationModel.Package.Current.Id.Version;
+            return $"Version {version.Major}.{version.Minor}.{version.Build}";
+        }
+    }
+
     public AppSettingsPage()
     {
         InitializeComponent();

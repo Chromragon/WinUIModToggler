@@ -209,25 +209,11 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="About" />
 
-                    <commonControls:SettingsExpander Description="(c) 2023. All rights reserved." Header="Community Toolkit Gallery">
-                        <commonControls:SettingsExpander.HeaderContent>
-                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Version 8.0.0" />
-                        </commonControls:SettingsExpander.HeaderContent>
-                        <StackPanel>
-                            <commonControls:SettingsCard MinHeight="52" Padding="16,8" BorderThickness="0,1,0,0" CornerRadius="0">
-                                <commonControls:SettingsCard.HeaderContent>
-                                    <StackPanel Orientation="Vertical">
-                                        <HyperlinkButton Content="Link 1" />
-                                        <HyperlinkButton Content="Link 2" />
-                                        <HyperlinkButton Content="Link 3" />
-                                    </StackPanel>
-                                </commonControls:SettingsCard.HeaderContent>
-                            </commonControls:SettingsCard>
-                        </StackPanel>
-                    </commonControls:SettingsExpander>
-
-                    <HyperlinkButton Margin="0,8,0,0" Content="Send feedback" />
-
+                    <commonControls:SettingsCard Header="Mod Toggler" Description="© 2026">
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind AppVersion}" />
+                    </commonControls:SettingsCard>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
