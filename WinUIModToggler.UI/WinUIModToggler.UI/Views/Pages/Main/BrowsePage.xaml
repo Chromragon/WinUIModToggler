@@ -118,10 +118,10 @@
                     SelectedIndex="{x:Bind ViewModel.BrowseMode, Mode=OneWay, Converter={StaticResource BrowseModeToSelectedIndexConverter}}"
                     SelectionChanged="OnBrowseModeSelectionChanged">
                     <controls:SegmentedItem
-                        Content="Tracking"
+                        Content="Track"
                         Icon="{ui:FontIcon Glyph=&#xE762;}" />
                     <controls:SegmentedItem
-                        Content="Focused"
+                        Content="Focus"
                         Icon="{ui:FontIcon Glyph=&#xE734;}" />
                 </controls:Segmented>
             </Grid>
