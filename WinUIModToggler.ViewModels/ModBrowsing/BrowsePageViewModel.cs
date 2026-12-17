@@ -49,7 +49,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private IReadOnlyList<ResolvedMod> _resolvedMods = [];
 
-    private GameProfile _gameProfile;
+    private GameProfile? _gameProfile;
 
     private readonly Subject<bool> _browseContentRefreshed = new();
     private readonly Subject<bool> _modFiltersApplying = new();
@@ -231,7 +231,7 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private void ClearMods()
     {
-        _gameProfile = null!;
+        _gameProfile = null;
         _resolvedMods = [];
         _currentNamespaceMods = [];
         _allSections.Clear();
@@ -336,10 +336,10 @@ public sealed partial class BrowsePageViewModel : ObservableObject
 
     private void RefreshModCards(IEnumerable<ResolvedMod> namespaceMods, bool updateInPlace)
     {
-        if (updateInPlace)
+        if (updateInPlace && _gameProfile is { } profile)
         {
             ModCardCollection.SyncInOrder(_allMods, namespaceMods, CurrentCardTheme, CreateModCard,
-                preserveUnchangedPreviews: true, disabledFolderPrefix: _gameProfile.Settings.DisabledFolderPrefix);
+                preserveUnchangedPreviews: true, disabledFolderPrefix: profile.Settings.DisabledFolderPrefix);
         }
         else
         {

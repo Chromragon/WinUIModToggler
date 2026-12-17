@@ -35,13 +35,13 @@ public sealed partial class CardThemeEditorViewModel : ObservableObject
 
     public event Action? StyleChanged;
 
-    public CardThemeEditorViewModel(AppRuntimeContext runtime, string? themeId = null)
+    public CardThemeEditorViewModel(AppRuntimeContext runtime, string themeId)
     {
         _runtime = runtime;
         LoadStyle(themeId);
     }
 
-    public void LoadStyle(string? themeId = null)
+    public void LoadStyle(string themeId)
     {
         CurrentStyle = _runtime.LoadCardThemeForEditing(themeId);
         StyleDisplayName = CurrentStyle.DisplayName;
