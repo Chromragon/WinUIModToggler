@@ -27,6 +27,8 @@ public sealed partial class MainCoordinatorPage : Page
 
     public AppNavigationService NavService { get; }
 
+    private static readonly bool EnablePreviewWarmup = true;
+
     private static readonly NavigationMap NavigationMap = new(
         new Dictionary<AppRoute, string>
         {
@@ -157,7 +159,7 @@ public sealed partial class MainCoordinatorPage : Page
             .Do(_ => cache.SyncActiveProfile())
             .Select(selection =>
             {
-                if (selection.Profile is not { } profile || selection.Mods.Count == 0)
+                if (!EnablePreviewWarmup || selection.Profile is not { } profile || selection.Mods.Count == 0)
                     return Observable.Empty<Unit>();
 
                 return nextRender.SelectMany(_ => Observable.FromAsync(cancellationToken =>

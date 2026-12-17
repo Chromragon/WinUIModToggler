@@ -136,6 +136,8 @@
 
 <h3 id="profile-preview-warmup">Preview warm-up at startup and profile switches</h3>
 
+<p>The <code>EnablePreviewWarmup</code> flag in <code>MainCoordinatorPage</code> is on by default. Turning it off skips background warm-up. Cards still request their own previews, and profile changes still release the previous profile's memory cache.</p>
+
 <p><code>AppRuntimeContext.ProfileSelectionMods</code> publishes the selected profile together with the results of its completed mod scan. <code>MainCoordinatorPage</code> waits for the next render before starting <code>WarmProfilePreviewsAsync()</code>. A newer completed selection replaces the previous run, including a selection that clears the current game. Page unload also cancels the run.</p>
 
 <p>Changing or clearing the active profile releases the preview dictionary's bitmap references. Cards already fading out keep the images assigned to their XAML controls. A decode already in progress can finish on its original bitmap. The incoming profile gets a fresh memory cache and can reuse its disk PNGs. Section and game profile icon caches keep their existing lifetime.</p>
