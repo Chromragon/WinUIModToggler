@@ -2,10 +2,13 @@
 
 <p>The Card Theme Visual Editor lets users design, preview, and persist JSON-based <code>CardTheme</code> skins (stored as <code>CardTheme.json</code>) without editing XAML by hand. Open it from <strong>Settings → Card Themes</strong> in a separate <code>CardThemeEditorWindow</code>.</p>
 
-<p>Select an editable theme in Card Themes to open its editor window. To customize <strong>Default Light</strong> or <strong>Default Dark</strong>, choose it under <strong>Start from</strong> when creating a theme. Use <strong>Duplicate</strong> on an editable theme to make a copy. Each new theme gets its own manifest and asset files. The built-in source folders live under <code>WinUIModToggler.AppRuntime/Assets/CardThemes</code> in the project.</p>
+<p>Select an editable theme in Card Themes to open its editor window. To customize a built-in theme, choose it under <strong>Start from</strong> when creating a theme. Use <strong>Duplicate</strong> on an editable theme to make a copy. Each new theme gets its own manifest and asset files. The built-in source folders live under <code>WinUIModToggler.AppRuntime/Assets/CardThemes</code> in the project.</p>
+
+<h3 id="dark-themes">Dark themes</h3>
+<p><strong>Default Dark</strong> keeps the <code>builtin-dark</code> ID and pairs a navy background with a blue active border. <strong>Slate Dark</strong> uses blue-gray tones and <strong>Ink Dark</strong> uses near-black grays. Both use a yellow-to-lime active border. The three dark themes use a 53 DIP footer with a bullet between the target and author.</p>
 
 <h3 id="default-light">Default Light</h3>
-<p>The bundled theme uses the Light 5 design and keeps the ID <code>builtin-light</code>. Existing app and profile selections pick up the updated design. Previously duplicated themes keep their own files.</p>
+<p>Default Light uses a 51 DIP footer with a <code>|</code> separator. The bundled theme uses the Light 5 design and keeps the ID <code>builtin-light</code>. Existing app and profile selections pick up the updated design. Previously duplicated themes keep their own files.</p>
 <p>The card uses Segoe UI, a blue-gray outer border (<code>#B7C6DC</code>) and a lighter inner border (<code>#D2DBEA</code>). The shadow follows the card body. The active border breathes between <code>#329DEB</code> and <code>#4964D5</code>. Previous and Next sit 8 DIPs from their respective card edges.</p>
 <p>The footer and namespace badge each have a translucent base and an opaque background for cards without a preview. The badge appears only for non-primary namespaces outside Browse. Its shadow appears only without a preview. The striped placeholder keeps its cross and Empty label through the first pasted preview’s fade-in.</p>
 

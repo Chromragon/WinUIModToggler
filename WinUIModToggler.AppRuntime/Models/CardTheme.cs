@@ -8,11 +8,15 @@ public sealed class CardTheme
     internal const string LegacyDefaultId = "default";
     public const string DefaultLightId = "builtin-light";
     public const string DefaultDarkId = "builtin-dark";
+    public const string SlateDarkId = "builtin-slate-dark";
+    public const string InkDarkId = "builtin-ink-dark";
 
     [JsonIgnore]
     public bool IsBuiltIn =>
         string.Equals(Id, DefaultLightId, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(Id, DefaultDarkId, StringComparison.OrdinalIgnoreCase);
+        string.Equals(Id, DefaultDarkId, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Id, SlateDarkId, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Id, InkDarkId, StringComparison.OrdinalIgnoreCase);
 
     public string Id { get; set; } = LegacyDefaultId;
     public string DisplayName { get; set; } = "Default";

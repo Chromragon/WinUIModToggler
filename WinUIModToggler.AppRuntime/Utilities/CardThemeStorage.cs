@@ -29,7 +29,9 @@ internal static class CardThemeStorage
         var themes = new Dictionary<string, CardTheme>(StringComparer.OrdinalIgnoreCase)
         {
             [CardTheme.DefaultLightId] = LoadBuiltInTheme(CardTheme.DefaultLightId, "Default Light", "DefaultLight"),
-            [CardTheme.DefaultDarkId] = LoadBuiltInTheme(CardTheme.DefaultDarkId, "Default Dark", "DefaultDark")
+            [CardTheme.DefaultDarkId] = LoadBuiltInTheme(CardTheme.DefaultDarkId, "Default Dark", "DefaultDark"),
+            [CardTheme.SlateDarkId] = LoadBuiltInTheme(CardTheme.SlateDarkId, "Slate Dark", "SlateDark"),
+            [CardTheme.InkDarkId] = LoadBuiltInTheme(CardTheme.InkDarkId, "Ink Dark", "InkDark")
         };
 
         themesPath ??= AppEnvironmentService.CardThemesFolderPath;
