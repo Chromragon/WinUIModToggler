@@ -1,46 +1,41 @@
 <h1>Mod Toggler</h1>
 
-<p>Mod Toggler is a desktop application I originally developed to manage my own collection of Genshin Impact mods.</p>
-
 <p>If you're familiar with enabling and disabling mods by adding or removing the <code>DISABLED</code> prefix from folder names, Mod Toggler works on the same principle.</p>
 
-<p>The idea is to provide a visual interpretation layer over your existing Mods folder. The application reads folder names to determine what each mod affects, organizes them into categories, and allows you to switch between them through a graphical interface.</p>
+<p>I built Mod Toggler for my own collection of Genshin Impact mods. It reads the folder names in your <code>Mods</code> folder and groups the mods for you. If you have several outfits for Furina, you can compare their previews and click the one you want to use.</p>
 
-<p>You can continue managing your mods through File Explorer, and changes made outside the application are reflected automatically.</p>
-
-<p>Mod Toggler works alongside your existing mod loader. It doesn't inject anything into the game or modify game executables.</p>
+<p>You can keep using File Explorer as you always have. Mod Toggler picks up changes automatically. When you switch mods, it renames the folders in place. It doesn't delete them or move them into other folders.</p>
 
 <h2>Getting started</h2>
 
 <ol>
   <li>Install Mod Toggler from the Microsoft Store.</li>
-  <li>Download the Genshin Impact game profile provided below.</li>
+  <li>Download the Genshin Impact game profile.</li>
   <li>Open <strong>Settings → Game Profiles → Add Game Profile</strong> and import the downloaded profile.</li>
   <li>Specify your existing Mods folder and activate the profile.</li>
   <li>Open <strong>Browse</strong> to see your collection.</li>
 </ol>
 
-<p>Depending on how your existing mod folders are named, you may need to rename some of them before they appear in the application.</p>
+<p>Mod Toggler can only recognize mod folders whose names follow the naming convention (see the next section). You can rename them yourself in File Explorer or open <strong>Settings → Game Profiles → Genshin Impact → Unresolved mod folders</strong>. There you can see why a folder wasn't recognized and use <strong>Resolve</strong> to fill in the details and rename it.</p>
 
 <h2>Folder naming convention</h2>
 
 <p>Mod Toggler uses folder names to identify and organize mods. The general naming convention looks like this.</p>
 
-<pre><code class="language-txt">[Namespace] Target (Author) - Mod Name v1.0</code></pre>
+<pre><code class="language-txt">[Namespace] Target (Author) - Mod Name</code></pre>
 
 <p>Here's how a Furina outfit might be named.</p>
 
-<pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress v1.0</code></pre>
+<pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress</code></pre>
 
 <ul>
   <li><strong>Namespace</strong> — the category the mod belongs to.</li>
-  <li><strong>Target</strong> — the character, weapon, or other object the mod affects.</li>
-  <li><strong>Author</strong> — the creator of the mod.</li>
+  <li><strong>Target</strong> — the label Mod Toggler uses to decide which mods are alternatives to each other.</li>
+  <li><strong>Author</strong> — the creator of the mod (optional).</li>
   <li><strong>Mod Name</strong> — the name displayed on the mod card.</li>
-  <li><strong>Version</strong> — the version of the mod.</li>
 </ul>
 
-<p>Author and version are optional.</p>
+<p>If you want to keep track of versions, you can add a version number at the end of the folder name, as in <code>Summer Dress v1.0</code>.</p>
 
 <p>A typical Mods folder might look like this.</p>
 
@@ -53,19 +48,19 @@
 ├── [Misc] TileGUI
 └── [Misc] Custom Loading Screen</code></pre>
 
+<p>Both outfits in this example use <code>Furina</code> as their target. If you enable Winter Coat, Mod Toggler disables Summer Dress. It uses the target you assigned to make that decision. It doesn't inspect the mod to find out what it changes in the game.</p>
+
 <p>Disabling a mod adds <code>DISABLED</code> followed by a space to the beginning of its folder name. Enabling it removes that prefix.</p>
 
 <h2>Namespaces</h2>
 
-<p>Namespaces allow different types of mods to coexist within the same Mods folder. There are two types of namespaces.</p>
+<p>Namespaces let you browse characters, weapons, and other types of mods separately while keeping them in the same <code>Mods</code> folder.</p>
 
 <h3>Managed namespaces</h3>
 
-<p>Managed namespaces are explicitly configured in a game profile.</p>
+<p>A managed namespace is configured in your game profile. The Genshin Impact profile includes <strong>Character</strong> and <strong>Weapon</strong>, each with predefined sections and targets.</p>
 
-<p>For example, the Genshin Impact profile includes Character and Weapon namespaces. Each contains predefined sections and targets, along with information used for browsing and filtering.</p>
-
-<p>This allows you to browse character mods by character and filter them by attributes such as element, weapon type, region, and rarity.</p>
+<p>For example, you can browse outfits by character and filter characters by element, weapon type, region, or rarity. The target in the folder name must match a target in the profile.</p>
 
 <h3>Inferred namespaces</h3>
 
@@ -75,7 +70,12 @@
 [Misc] Custom Loading Screen
 [UI] Minimal HUD</code></pre>
 
-<p>This is useful for mods that don't fit into any of the predefined categories or don't require a specific target.</p>
+<p>In an inferred namespace, you can leave out the target if there's no meaningful one or you don't need mutual exclusivity. For example, you can enable both <code>[Misc] TileGUI</code> and <code>[Misc] Custom Loading Screen</code> at the same time.</p>
+
+<p>If you want to switch between two loading screens, give them the same target instead.</p>
+
+<pre><code class="language-txt">[Misc] Loading Screen - Dawn
+[Misc] Loading Screen - Dusk</code></pre>
 
 <h3>Primary namespace</h3>
 
@@ -86,96 +86,26 @@
 <pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress
 Furina (Alice) - Summer Dress</code></pre>
 
-<h2>What about existing mod folders?</h2>
-
-<p>Folders that Mod Toggler cannot interpret are listed under <strong>Settings → Game Profiles → Genshin Impact → Unresolved mod folders</strong>.</p>
-
-<p>From there, you can see why a folder wasn't recognized and assign its target, name, author, and version through the application. Mod Toggler will rename the folder according to the naming convention.</p>
-
-<p>You can also rename folders manually through File Explorer.</p>
+<p>If you have a large collection, you can give the <a href="Public%20Docs/AI%20Assistance.html">AI assistance guide</a> directly to an external assistant. It explains how to create a game profile, add new characters, and review proposed folder names before renaming mods in bulk.</p>
 
 <h2>Features</h2>
 
-<h3>Mod browsing</h3>
-
-<p>Browse your collection using preview cards, navigate between characters and weapons, and filter mods using attributes configured in your game profile.</p>
-
-<p>Each mod can have multiple preview images. You can add images from local files or directly from the clipboard.</p>
-
-<p>Preview images are optional.</p>
-
-<h3>Selection and presets</h3>
-
-<p>The Selection page displays your currently enabled mods.</p>
-
-<p>You can save groups of mods as presets and combine multiple presets using layers. For example, you might have a preset containing your preferred character outfits, another containing summer outfits, and a separate collection of weapon mods.</p>
-
-<p>You can apply presets in two ways.</p>
-
 <ul>
-  <li><strong>Fill</strong> — adds mods for targets that don't already have an active mod.</li>
-  <li><strong>Override</strong> — replaces active mods for matching targets.</li>
+  <li><strong>Browse</strong> — find mods by character or weapon, filter your collection, and click a card to toggle a mod.</li>
+  <li><strong>Previews</strong> — add one or more images per mod from a file or the clipboard. Previews are optional.</li>
+  <li><strong>Selection</strong> — see which mods are active, including those you enabled in File Explorer.</li>
+  <li><strong>Presets and layers</strong> — save groups of mods and combine them in your selection. You can apply each preset in two ways.
+    <ul>
+      <li><strong>Fill</strong> — adds mods for targets that don't already have an active mod.</li>
+      <li><strong>Override</strong> — replaces active mods for matching targets.</li>
+    </ul>
+  </li>
+  <li><strong>In-game toggles</strong> — optionally save toggle settings when disabling a compatible mod and restore them when enabling it again. The settings stay with the mod in a separate file so its defaults remain unchanged.</li>
+  <li><strong>Mod details</strong> — edit names, authors, versions, links, and supported keybinds.</li>
+  <li><strong>Appearance</strong> — customize card layouts in the theme editor, share card themes, and choose color presets for light and dark modes.</li>
+  <li><strong>Game profiles</strong> — keep separate mod folders, categories, filters, and appearance settings for each game. You can import and export profiles.</li>
 </ul>
 
-<p>You can also make individual changes on top of applied presets or remove a layer to return to the underlying selection.</p>
+<p><strong>Using GIMI?</strong> After switching mods, use your <strong>GIMI reload keybind</strong> in-game before pressing any more toggle keys. Until you reload, the mod you just disabled can still respond to its keybinds.</p>
 
-<h3>In-game toggle persistence</h3>
-
-<p>For compatible mods, Mod Toggler can save your in-game toggle settings when disabling a mod and restore them when enabling it again.</p>
-
-<p>Toggle settings are stored alongside the individual mod, separately from its original configuration. This allows the saved state to travel with the mod without changing its default values.</p>
-
-<p>This feature is optional and can be enabled in the game profile settings.</p>
-
-<p>When using GIMI, it's recommended to press <strong>F10</strong> after switching mods before using any further mod keybinds.</p>
-
-<h3>Mod details</h3>
-
-<p>You can manage the following items in each mod's settings.</p>
-
-<ul>
-  <li>Mod name, author, and version</li>
-  <li>Preview images</li>
-  <li>Links to original mod pages</li>
-  <li>Supported in-game keybinds</li>
-</ul>
-
-<h3>Appearance</h3>
-
-<p>Mod Toggler includes a built-in card theme editor that allows you to customize card dimensions, layouts, typography, borders, backgrounds, and other visual properties.</p>
-
-<p>Card themes can be imported and exported.</p>
-
-<p>The application also supports light and dark modes, customizable color presets, and separate appearance settings for individual game profiles.</p>
-
-<h3>Multiple games</h3>
-
-<p>Although I originally developed Mod Toggler for Genshin Impact, the application itself isn't tied to a particular game.</p>
-
-<p>Game profiles define how mods are organized and interpreted. You can create your own profiles for other compatible games and share them with other users.</p>
-
-<h2>Requirements and limitations</h2>
-
-<ul>
-  <li>Windows 10 or Windows 11 (x64).</li>
-  <li>A separately installed, compatible mod loader.</li>
-  <li>Mods must be organized into individual folders within the configured Mods directory.</li>
-  <li>In-game toggle persistence and keybind editing depend on the structure of the mod's configuration files.</li>
-  <li>Mod Toggler does not download or install mods automatically.</li>
-</ul>
-
-<p>The application works locally and does not require an account or internet connection.</p>
-
-<h2>Downloads</h2>
-
-<ul>
-  <li>[Mod Toggler — Microsoft Store]</li>
-  <li>[Genshin Impact game profile]</li>
-  <li>[Documentation]</li>
-</ul>
-
-<h2>Feedback</h2>
-
-<p>I developed this application primarily for my own use, so some of its design decisions reflect how I organize and manage my mods.</p>
-
-<p>If you encounter any issues, have suggestions, or use a different approach to organizing your collection, I'd be interested in hearing about it.</p>
+<p>If you change one of its toggles during that gap, GIMI can write the new values back to <code>d3dx_user.ini</code> during the reload and mark them for deletion. If you then re-enable the same mod right away, the next reload can erase the values Mod Toggler restored, leaving you with the mod's default settings.</p>

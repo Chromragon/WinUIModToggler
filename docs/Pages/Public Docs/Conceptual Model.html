@@ -1,0 +1,46 @@
+<h1>How Mod Toggler reads your collection</h1>
+
+<p>A <strong>game profile</strong> tells Mod Toggler where to look for mods and how to group them. Imagine these folders in a Genshin Impact profile with Character as its primary namespace.</p>
+
+<pre><code class="language-txt">Mods/
+├── Furina (Alice) - Summer Dress
+├── DISABLED Furina (Bob) - Winter Coat
+├── [Weapon] Whiteblind - Golden Blade
+├── [Misc] TileGUI
+└── [Misc] Custom Loading Screen</code></pre>
+
+<h2>What a folder name means</h2>
+
+<pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress</code></pre>
+
+<ul>
+  <li><strong>Character</strong> is the namespace, the category you choose in Browse.</li>
+  <li><strong>Furina</strong> is a target keyword. It tells Mod Toggler which mods should replace one another.</li>
+  <li><strong>Alice</strong> is the optional author. Omit the parentheses if you don't know the author.</li>
+  <li><strong>Summer Dress</strong> is the name on the card. You can append a version, for example <code>Summer Dress v1.2</code>.</li>
+</ul>
+
+<p>Summer Dress and Winter Coat share a target. Enabling Winter Coat disables Summer Dress. This grouping comes from the names and profile settings. Two mods with different targets could still conflict in the game.</p>
+
+<h2>Managed and inferred namespaces</h2>
+
+<p>A <strong>managed namespace</strong> is one you configure in the profile. It contains sections, targets, and optional filters. A folder must match a target in that namespace. An unknown character will appear in <strong>Unresolved mod folders</strong>.</p>
+
+<p>An <strong>inferred namespace</strong> comes from a bracketed tag that isn't configured in the profile. In the example above, both <code>[Misc]</code> mods can stay enabled together because they have no target. To make two loading screens alternatives, give them the same target.</p>
+
+<pre><code class="language-txt">[Misc] Loading Screen - Dawn
+[Misc] Loading Screen - Dusk</code></pre>
+
+<p>If you later create a managed Misc namespace, its matching rules will apply to those existing folders, too. Review them before making the change.</p>
+
+<h2>When can I omit the tag?</h2>
+
+<p>Choose a managed namespace as the <strong>Primary Namespace</strong> in profile settings. With Character selected, <code>Furina - Summer Dress</code> and <code>[Character] Furina - Summer Dress</code> have the same meaning. Changing the primary namespace changes how all untagged folders are read. Keep explicit tags when you want the category to stay fixed.</p>
+
+<h2>Sections, targets, and filters</h2>
+
+<p>A <strong>section</strong> is a row in the Browse sidebar. For example, one Jean section could have separate targets for her default outfit and her summer outfit. Mods for those two targets can stay enabled together. To accept two spellings for the same outfit, give one target multiple keywords instead.</p>
+
+<p>A <strong>dimension</strong> is a filter such as Element. Assigning Hydro to the Furina section lets you find it with that filter. Filters change what you see in Browse without changing which mods are enabled.</p>
+
+<p><a href="Selection%20and%20Presets.html">Selection and presets</a> · <a href="../Public%20Docs.html">All guides</a></p>
