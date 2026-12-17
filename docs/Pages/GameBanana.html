@@ -1,0 +1,181 @@
+<h1>Mod Toggler</h1>
+
+<p>Mod Toggler is a desktop application I originally developed to manage my own collection of Genshin Impact mods.</p>
+
+<p>If you're familiar with enabling and disabling mods by adding or removing the <code>DISABLED</code> prefix from folder names, Mod Toggler works on the same principle.</p>
+
+<p>The idea is to provide a visual interpretation layer over your existing Mods folder. The application reads folder names to determine what each mod affects, organizes them into categories, and allows you to switch between them through a graphical interface.</p>
+
+<p>You can continue managing your mods through File Explorer, and changes made outside the application are reflected automatically.</p>
+
+<p>Mod Toggler works alongside your existing mod loader. It doesn't inject anything into the game or modify game executables.</p>
+
+<h2>Getting started</h2>
+
+<ol>
+  <li>Install Mod Toggler from the Microsoft Store.</li>
+  <li>Download the Genshin Impact game profile provided below.</li>
+  <li>Open <strong>Settings → Game Profiles → Add Game Profile</strong> and import the downloaded profile.</li>
+  <li>Specify your existing Mods folder and activate the profile.</li>
+  <li>Open <strong>Browse</strong> to see your collection.</li>
+</ol>
+
+<p>Depending on how your existing mod folders are named, you may need to rename some of them before they appear in the application.</p>
+
+<h2>Folder naming convention</h2>
+
+<p>Mod Toggler uses folder names to identify and organize mods. The general naming convention looks like this.</p>
+
+<pre><code class="language-txt">[Namespace] Target (Author) - Mod Name v1.0</code></pre>
+
+<p>Here's how a Furina outfit might be named.</p>
+
+<pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress v1.0</code></pre>
+
+<ul>
+  <li><strong>Namespace</strong> — the category the mod belongs to.</li>
+  <li><strong>Target</strong> — the character, weapon, or other object the mod affects.</li>
+  <li><strong>Author</strong> — the creator of the mod.</li>
+  <li><strong>Mod Name</strong> — the name displayed on the mod card.</li>
+  <li><strong>Version</strong> — the version of the mod.</li>
+</ul>
+
+<p>Author and version are optional.</p>
+
+<p>A typical Mods folder might look like this.</p>
+
+<pre><code class="language-txt">Mods/
+├── Furina (Alice) - Summer Dress
+├── DISABLED Furina (Bob) - Winter Coat
+├── Navia - Royal Guard
+├── Raiden Shogun - Alternate Outfit
+├── [Weapon] Whiteblind - Golden Blade
+├── [Misc] TileGUI
+└── [Misc] Custom Loading Screen</code></pre>
+
+<p>Disabling a mod adds <code>DISABLED</code> followed by a space to the beginning of its folder name. Enabling it removes that prefix.</p>
+
+<h2>Namespaces</h2>
+
+<p>Namespaces allow different types of mods to coexist within the same Mods folder. There are two types of namespaces.</p>
+
+<h3>Managed namespaces</h3>
+
+<p>Managed namespaces are explicitly configured in a game profile.</p>
+
+<p>For example, the Genshin Impact profile includes Character and Weapon namespaces. Each contains predefined sections and targets, along with information used for browsing and filtering.</p>
+
+<p>This allows you to browse character mods by character and filter them by attributes such as element, weapon type, region, and rarity.</p>
+
+<h3>Inferred namespaces</h3>
+
+<p>Mod Toggler infers namespaces directly from folder names when the profile has no configuration for the tag in brackets.</p>
+
+<pre><code class="language-txt">[Misc] TileGUI
+[Misc] Custom Loading Screen
+[UI] Minimal HUD</code></pre>
+
+<p>This is useful for mods that don't fit into any of the predefined categories or don't require a specific target.</p>
+
+<h3>Primary namespace</h3>
+
+<p>A game profile can have a primary namespace, which is used when a namespace is omitted from a folder name.</p>
+
+<p>The Genshin Impact profile uses Character as its primary namespace, so the following folder names are equivalent.</p>
+
+<pre><code class="language-txt">[Character] Furina (Alice) - Summer Dress
+Furina (Alice) - Summer Dress</code></pre>
+
+<h2>What about existing mod folders?</h2>
+
+<p>Folders that Mod Toggler cannot interpret are listed under <strong>Settings → Game Profiles → Genshin Impact → Unresolved mod folders</strong>.</p>
+
+<p>From there, you can see why a folder wasn't recognized and assign its target, name, author, and version through the application. Mod Toggler will rename the folder according to the naming convention.</p>
+
+<p>You can also rename folders manually through File Explorer.</p>
+
+<h2>Features</h2>
+
+<h3>Mod browsing</h3>
+
+<p>Browse your collection using preview cards, navigate between characters and weapons, and filter mods using attributes configured in your game profile.</p>
+
+<p>Each mod can have multiple preview images. You can add images from local files or directly from the clipboard.</p>
+
+<p>Preview images are optional.</p>
+
+<h3>Selection and presets</h3>
+
+<p>The Selection page displays your currently enabled mods.</p>
+
+<p>You can save groups of mods as presets and combine multiple presets using layers. For example, you might have a preset containing your preferred character outfits, another containing summer outfits, and a separate collection of weapon mods.</p>
+
+<p>You can apply presets in two ways.</p>
+
+<ul>
+  <li><strong>Fill</strong> — adds mods for targets that don't already have an active mod.</li>
+  <li><strong>Override</strong> — replaces active mods for matching targets.</li>
+</ul>
+
+<p>You can also make individual changes on top of applied presets or remove a layer to return to the underlying selection.</p>
+
+<h3>In-game toggle persistence</h3>
+
+<p>For compatible mods, Mod Toggler can save your in-game toggle settings when disabling a mod and restore them when enabling it again.</p>
+
+<p>Toggle settings are stored alongside the individual mod, separately from its original configuration. This allows the saved state to travel with the mod without changing its default values.</p>
+
+<p>This feature is optional and can be enabled in the game profile settings.</p>
+
+<p>When using GIMI, it's recommended to press <strong>F10</strong> after switching mods before using any further mod keybinds.</p>
+
+<h3>Mod details</h3>
+
+<p>You can manage the following items in each mod's settings.</p>
+
+<ul>
+  <li>Mod name, author, and version</li>
+  <li>Preview images</li>
+  <li>Links to original mod pages</li>
+  <li>Supported in-game keybinds</li>
+</ul>
+
+<h3>Appearance</h3>
+
+<p>Mod Toggler includes a built-in card theme editor that allows you to customize card dimensions, layouts, typography, borders, backgrounds, and other visual properties.</p>
+
+<p>Card themes can be imported and exported.</p>
+
+<p>The application also supports light and dark modes, customizable color presets, and separate appearance settings for individual game profiles.</p>
+
+<h3>Multiple games</h3>
+
+<p>Although I originally developed Mod Toggler for Genshin Impact, the application itself isn't tied to a particular game.</p>
+
+<p>Game profiles define how mods are organized and interpreted. You can create your own profiles for other compatible games and share them with other users.</p>
+
+<h2>Requirements and limitations</h2>
+
+<ul>
+  <li>Windows 10 or Windows 11 (x64).</li>
+  <li>A separately installed, compatible mod loader.</li>
+  <li>Mods must be organized into individual folders within the configured Mods directory.</li>
+  <li>In-game toggle persistence and keybind editing depend on the structure of the mod's configuration files.</li>
+  <li>Mod Toggler does not download or install mods automatically.</li>
+</ul>
+
+<p>The application works locally and does not require an account or internet connection.</p>
+
+<h2>Downloads</h2>
+
+<ul>
+  <li>[Mod Toggler — Microsoft Store]</li>
+  <li>[Genshin Impact game profile]</li>
+  <li>[Documentation]</li>
+</ul>
+
+<h2>Feedback</h2>
+
+<p>I developed this application primarily for my own use, so some of its design decisions reflect how I organize and manage my mods.</p>
+
+<p>If you encounter any issues, have suggestions, or use a different approach to organizing your collection, I'd be interested in hearing about it.</p>
