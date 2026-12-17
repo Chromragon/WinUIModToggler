@@ -47,7 +47,7 @@ namespace WinUIModToggler.UI
                 Environment.GetCommandLineArgs().Contains("--safe-mode", StringComparer.OrdinalIgnoreCase) ||
                 (args.Arguments ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .Contains("--safe-mode", StringComparer.OrdinalIgnoreCase);
-            await InitializeApplicationAsync(workspace, safeMode, interruptedTheme, recovery.HadProfileRecovery);
+            await InitializeApplicationAsync(workspace, safeMode, interruptedTheme);
         }
 
         internal static void ReloadForWorkspace()
@@ -56,8 +56,7 @@ namespace WinUIModToggler.UI
             throw new InvalidOperationException($"Couldn't reload the app automatically ({failure}). Close it and open it again to use the new workspace.");
         }
 
-        private async Task InitializeApplicationAsync(StartupWorkspace workspace, bool safeMode, string? interruptedTheme,
-            bool hadProfileRecovery)
+        private async Task InitializeApplicationAsync(StartupWorkspace workspace, bool safeMode, string? interruptedTheme)
         {
             var runtimeContext = Services.GetRequiredService<AppRuntimeContext>();
 
@@ -66,9 +65,7 @@ namespace WinUIModToggler.UI
             MainWindow.ApplyAppMode(runtimeContext.AppMode);
             MainWindow.ApplyAppBackdrop(runtimeContext.AppBackdrop);
             MainWindow.ApplyColorPreset();
-            bool openGameProfiles = runtimeContext.CurrentGameProfile is null &&
-                (hadProfileRecovery || launchProblems.Count > 0);
-            MainWindow.OpenMainContent(openGameProfiles ? AppRoute.GameProfiles : null);
+            MainWindow.OpenMainContent(runtimeContext.CurrentGameProfile is null ? AppRoute.GameProfiles : null);
             MainWindow.Activate();
 
             var notices = new List<string>();

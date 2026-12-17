@@ -13,7 +13,6 @@ namespace WinUIModToggler.UI.Services;
 internal sealed class StartupRecovery(MainWindow window, ModalService modal)
 {
     private bool _windowShown;
-    internal bool HadProfileRecovery { get; private set; }
 
     internal async Task<StartupWorkspace?> PrepareWorkspaceAsync()
     {
@@ -61,7 +60,6 @@ internal sealed class StartupRecovery(MainWindow window, ModalService modal)
                 workspace = await Task.Run(() => StartupWorkspace.Inspect(path, ignoredProfiles));
                 if (workspace.ProfileProblems.Count != 0)
                 {
-                    HadProfileRecovery = true;
                     workspace = await RecoverProfilesAsync(workspace, ignoredProfiles);
                 }
 

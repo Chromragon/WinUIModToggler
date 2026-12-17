@@ -20,6 +20,8 @@ public sealed partial class MainPageViewModel : ObservableObject
     // ==========================================
     public Selection<StringSelectionOption> GameProfileSelection { get; }
 
+    [ObservableProperty] public partial bool HasEnabledProfiles { get; private set; }
+
     [ObservableProperty] public partial LoadingState LoadingState { get; set; } = LoadingState.Loading;
 
     // ==========================================
@@ -86,6 +88,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             }
         }
 
+        HasEnabledProfiles = profiles.Count > 0;
         SyncSelectedGame(_runtime.CurrentGameProfile);
     }
 

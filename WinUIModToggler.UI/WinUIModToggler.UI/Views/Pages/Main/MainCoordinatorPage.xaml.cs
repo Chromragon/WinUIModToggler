@@ -93,14 +93,19 @@ public sealed partial class MainCoordinatorPage : Page
         GameProfileSelector.Visibility = Visibility.Visible;
         await Task.Delay(400);
 
-        var initialRoute = NavService.Graph.InitialTarget;
-        ContentFrame.Navigate(NavService.GetPageType(initialRoute));
-        SyncNavigationSelection(initialRoute);
-
         SubscribeToNavigation();
-        SubscribeToPreviewWarmup();
         if (_startupRoute is { } target)
+        {
             NavService.NavigateTo(target);
+        }
+        else
+        {
+            var initialRoute = NavService.Graph.InitialTarget;
+            ContentFrame.Navigate(NavService.GetPageType(initialRoute));
+            SyncNavigationSelection(initialRoute);
+        }
+
+        SubscribeToPreviewWarmup();
     }
 
     private void GameProfileSelector_ProfileRequested(object? sender, StringSelectionOption? option)

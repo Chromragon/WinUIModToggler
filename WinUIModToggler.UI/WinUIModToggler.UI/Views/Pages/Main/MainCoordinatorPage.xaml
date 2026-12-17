@@ -26,6 +26,7 @@
                 x:Name="GameProfileSelector"
                 Grid.Column="1"
                 Margin="12,4,0,0"
+                IsEnabled="{x:Bind ViewModel.HasEnabledProfiles, Mode=OneWay}"
                 Selection="{x:Bind ViewModel.GameProfileSelection, Mode=OneWay}"
                 Visibility="Collapsed" />
             <Grid x:Name="TitleBarDragArea" Grid.Column="2" Background="Transparent" />
@@ -54,7 +55,10 @@
 
 
                 <NavigationView.MenuItems>
-                    <NavigationViewItem Content="Selection" Tag="Selection">
+                    <NavigationViewItem
+                        Content="Selection"
+                        Tag="Selection"
+                        IsEnabled="{x:Bind ViewModel.HasEnabledProfiles, Mode=OneWay}">
                         <NavigationViewItem.Icon>
                             <PathIcon
                                 Style="{StaticResource MainNavigationIconStyle}"
@@ -69,7 +73,10 @@
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
 
-                    <NavigationViewItem Content="Browse" Tag="Browse">
+                    <NavigationViewItem
+                        Content="Browse"
+                        Tag="Browse"
+                        IsEnabled="{x:Bind ViewModel.HasEnabledProfiles, Mode=OneWay}">
                         <NavigationViewItem.Icon>
                             <PathIcon
                                 Style="{StaticResource MainNavigationIconStyle}"
@@ -92,7 +99,10 @@
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
 
-                    <NavigationViewItem Content="Presets" Tag="Presets">
+                    <NavigationViewItem
+                        Content="Presets"
+                        Tag="Presets"
+                        IsEnabled="{x:Bind ViewModel.HasEnabledProfiles, Mode=OneWay}">
                         <NavigationViewItem.Icon>
                             <PathIcon
                                 Style="{StaticResource MainNavigationIconStyle}"

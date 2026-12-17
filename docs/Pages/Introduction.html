@@ -6,7 +6,7 @@
 
 <b-callout color="blue" icon="💡" heading="How the Application Works at a Glance">
   <ol>
-    <li><strong>Initialize Workspace:</strong> At startup, the app opens the saved workspace, which defaults to <code>%USERPROFILE%\ModToggler\Workspace</code>. <code>AppRuntimeContext</code> loads its Game Profiles on a background thread and activates the first enabled profile.</li>
+    <li><strong>Initialize Workspace:</strong> At startup, the app opens the saved workspace, which defaults to <code>%USERPROFILE%\ModToggler\Workspace</code>. <code>AppRuntimeContext</code> loads game profiles in the background and applies the <a href="Features/Game%20Profiles%20%26%20Settings.html#game-profile-at-launch">launch preference</a>. If no profile can start, the app opens <strong>Settings → Game Profiles</strong>.</li>
     <li><strong>Scan &amp; Watch Disk:</strong> <code>ModScanner</code> enumerates top-level folders in the active profile's <code>ModsFolderPath</code>, parses folder names with <code>ModFolderParser</code>, and attaches a throttled <code>ModFolderWatcher</code> for live filesystem sync.</li>
     <li><strong>Resolve Semantics:</strong> <code>ModResolver</code> enriches parsed mods using managed namespace configurations (<code>Dimensions.json</code> and <code>Sections.json</code>) or falls back cleanly to convention-inferred namespaces and targets.</li>
     <li><strong>Browse, Toggle &amp; Customize:</strong> Users browse synchronized sections, toggle mods cleanly (adding or stripping <code>DISABLED </code> on disk), manage preview flip-views and clipboard images, and design JSON-based <code>CardTheme</code> skins visually.</li>
