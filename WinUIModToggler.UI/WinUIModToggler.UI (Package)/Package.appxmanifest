@@ -5,18 +5,17 @@
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap rescap systemai">
+  IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="17d27af6-2c07-49f1-a159-41bcbfc53bdc"
-    Publisher="CN=Chromragon"
-    Version="1.0.2.0" />
+    Name="Chromragon.ModToggler"
+    Publisher="CN=2C27CDAD-2124-4C98-B2DC-E016210B0B52"
+    Version="1.0.3.0" />
 
   <mp:PhoneIdentity PhoneProductId="17d27af6-2c07-49f1-a159-41bcbfc53bdc" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>WinUIModToggler.UI (Package)</DisplayName>
+    <DisplayName>Mod Toggler</DisplayName>
     <PublisherDisplayName>Chromragon</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
   </Properties>
@@ -35,8 +34,8 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="WinUIModToggler.UI (Package)"
-        Description="WinUIModToggler.UI (Package)"
+        DisplayName="Mod Toggler"
+        Description="Organize game mods, toggle them on or off, and switch between saved presets."
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png">
@@ -48,6 +47,5 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <systemai:Capability Name="systemAIModels"/>
   </Capabilities>
 </Package>
