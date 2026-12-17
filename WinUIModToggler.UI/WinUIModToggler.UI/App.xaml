@@ -53,6 +53,14 @@
             <converters:BoolToSelectedIndexConverter x:Key="BoolToSelectedIndexConverter"/>
             <converters:BrowseModeToSelectedIndexConverter x:Key="BrowseModeToSelectedIndexConverter" />
 
+            <x:Double x:Key="AppearancePickerWidth">250</x:Double>
+            <Style x:Key="AppearancePickerLabelStyle" TargetType="TextBlock">
+                <!-- Reserve space for the ComboBox padding and chevron in both presentations. -->
+                <Setter Property="MaxWidth" Value="200" />
+                <Setter Property="TextWrapping" Value="NoWrap" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>
             <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>
 

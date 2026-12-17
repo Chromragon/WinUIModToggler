@@ -15,8 +15,8 @@
     <Page.Resources>
         <DataTemplate x:Key="ProfileAppearanceOptionTemplate" x:DataType="uiModels:StringSelectionOption">
             <TextBlock
+                Style="{StaticResource AppearancePickerLabelStyle}"
                 Text="{x:Bind Label, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis"
                 ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}" />
         </DataTemplate>
     </Page.Resources>
@@ -315,7 +315,7 @@
                         <StackPanel>
                             <commonControls:SettingsCard Header="Light mode" MinHeight="52" Padding="58,8,44,8"
                                                          BorderThickness="0,1,0,0" CornerRadius="0">
-                                <ComboBox Width="256" MaxDropDownHeight="320"
+                                <ComboBox Width="{StaticResource AppearancePickerWidth}" MaxDropDownHeight="320"
                                           AutomationProperties.Name="Light mode color preset"
                                           ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
                                           ItemsSource="{x:Bind ViewModel.LightColorPresetSelection.Options, Mode=OneWay}"
@@ -323,7 +323,7 @@
                             </commonControls:SettingsCard>
                             <commonControls:SettingsCard Header="Dark mode" MinHeight="52" Padding="58,8,44,8"
                                                          BorderThickness="0,1,0,0" CornerRadius="0">
-                                <ComboBox Width="256" MaxDropDownHeight="320"
+                                <ComboBox Width="{StaticResource AppearancePickerWidth}" MaxDropDownHeight="320"
                                           AutomationProperties.Name="Dark mode color preset"
                                           ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
                                           ItemsSource="{x:Bind ViewModel.DarkColorPresetSelection.Options, Mode=OneWay}"
@@ -348,7 +348,7 @@
                                 CornerRadius="0"
                                 Header="Light mode">
                                 <ComboBox
-                                    Width="256"
+                                    Width="{StaticResource AppearancePickerWidth}"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Light mode card theme"
                                     ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"
@@ -362,7 +362,7 @@
                                 CornerRadius="0"
                                 Header="Dark mode">
                                 <ComboBox
-                                    Width="256"
+                                    Width="{StaticResource AppearancePickerWidth}"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Dark mode card theme"
                                     ItemTemplate="{StaticResource ProfileAppearanceOptionTemplate}"

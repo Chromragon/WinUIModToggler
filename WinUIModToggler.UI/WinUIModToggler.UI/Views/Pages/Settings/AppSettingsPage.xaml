@@ -12,10 +12,16 @@
 
     <Page.Resources>
         <DataTemplate x:Key="ColorPresetOptionTemplate" x:DataType="themeModels:AppColorPreset">
-            <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock
+                Style="{StaticResource AppearancePickerLabelStyle}"
+                Text="{x:Bind Name}"
+                ToolTipService.ToolTip="{x:Bind Name}" />
         </DataTemplate>
         <DataTemplate x:Key="CardThemeOptionTemplate" x:DataType="themeModels:CardTheme">
-            <TextBlock Text="{x:Bind DisplayName}" />
+            <TextBlock
+                Style="{StaticResource AppearancePickerLabelStyle}"
+                Text="{x:Bind DisplayName}"
+                ToolTipService.ToolTip="{x:Bind DisplayName}" />
         </DataTemplate>
     </Page.Resources>
 
@@ -100,14 +106,14 @@
                         <StackPanel>
                             <commonControls:SettingsCard Header="Light mode" MinHeight="52" Padding="58,8,44,8"
                                                          BorderThickness="0,1,0,0" CornerRadius="0">
-                                <ComboBox x:Name="LightColorPresetSelector" Width="180" MaxDropDownHeight="320"
+                                <ComboBox x:Name="LightColorPresetSelector" Width="{StaticResource AppearancePickerWidth}" MaxDropDownHeight="320"
                                           ItemTemplate="{StaticResource ColorPresetOptionTemplate}"
                                           AutomationProperties.Name="Light mode color preset"
                                           SelectionChanged="ColorPreset_SelectionChanged" />
                             </commonControls:SettingsCard>
                             <commonControls:SettingsCard Header="Dark mode" MinHeight="52" Padding="58,8,44,8"
                                                          BorderThickness="0,1,0,0" CornerRadius="0">
-                                <ComboBox x:Name="DarkColorPresetSelector" Width="180" MaxDropDownHeight="320"
+                                <ComboBox x:Name="DarkColorPresetSelector" Width="{StaticResource AppearancePickerWidth}" MaxDropDownHeight="320"
                                           ItemTemplate="{StaticResource ColorPresetOptionTemplate}"
                                           AutomationProperties.Name="Dark mode color preset"
                                           SelectionChanged="ColorPreset_SelectionChanged" />
@@ -136,7 +142,7 @@
                                 Header="Light mode">
                                 <ComboBox
                                     x:Name="LightCardThemeSelector"
-                                    MinWidth="180"
+                                    Width="{StaticResource AppearancePickerWidth}"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Light mode card theme"
                                     ItemTemplate="{StaticResource CardThemeOptionTemplate}"
@@ -150,7 +156,7 @@
                                 Header="Dark mode">
                                 <ComboBox
                                     x:Name="DarkCardThemeSelector"
-                                    MinWidth="180"
+                                    Width="{StaticResource AppearancePickerWidth}"
                                     MaxDropDownHeight="256"
                                     AutomationProperties.Name="Dark mode card theme"
                                     ItemTemplate="{StaticResource CardThemeOptionTemplate}"
