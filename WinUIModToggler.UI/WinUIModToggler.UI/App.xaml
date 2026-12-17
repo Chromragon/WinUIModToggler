@@ -194,6 +194,7 @@
             </Style>
 
             <Style x:Key="SearchTextBoxStyle" TargetType="commmonControls:SearchTextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+                <Setter Property="PlaceholderForeground" Value="{ThemeResource TextControlPlaceholderForeground}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="commmonControls:SearchTextBox">
@@ -368,7 +369,7 @@
                                     Grid.ColumnSpan="2"
                                     Margin="{TemplateBinding BorderThickness}"
                                     Padding="{TemplateBinding Padding}"
-                                    Foreground="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={ThemeResource TextControlPlaceholderForeground}}"
+                                    Foreground="{TemplateBinding PlaceholderForeground}"
                                     IsHitTestVisible="False"
                                     Text="{TemplateBinding PlaceholderText}"
                                     TextAlignment="{TemplateBinding TextAlignment}"
