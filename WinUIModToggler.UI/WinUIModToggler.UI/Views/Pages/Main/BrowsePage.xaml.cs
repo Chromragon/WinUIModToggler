@@ -102,7 +102,7 @@ public sealed partial class BrowsePage : Page
             ModsScrollView, _cardExits, transitionProvider,
             () => ViewModel.Mods.Count > 0 || ViewModel.ShowSectionPickerPrompt,
             _narrowingTransition.Cancel);
-        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater);
+        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater, ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) =>
         {

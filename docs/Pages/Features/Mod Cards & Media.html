@@ -64,9 +64,11 @@
 
 <h3 id="offscreen-card-shadows">Card shadows while scrolling</h3>
 
-<p>Browse, Selection, and Presets keep a card's drop shadows visible while any part of its row is in view. When the row clears either vertical edge, the card's root and stack shadows fade out over 100 ms and are then detached. Scrolling back into the row cancels the fade and restores the shadows immediately. Cards first realized offscreen start with their shadows hidden.</p>
+<p>Browse, Selection, and Presets keep shadows visible while any part of a card’s row is in view. Once a check finds that the row has left the viewport, the shadow casters fade out over 100 ms and their shadows detach. If a check finds the row back in view, it cancels any fade and restores the shadows. Cards first checked offscreen skip the fade. Transition overlay copies and the Card Theme Editor keep their regular shadows.</p>
 
-<p><code>ModGridShadowVisibility</code> compares each realized card's arranged row bounds with the repeater's effective viewport. It rechecks after layout so recycled cards follow their new row. The animation changes only the opacity of the shadow casters. Transition overlay copies and the Card Theme Editor keep their regular shadows.</p>
+<p>While scrolling, <code>ModGridShadowVisibility</code> saves the latest effective viewport and schedules a check of the realized cards after 50 ms. Further viewport changes update the bounds without restarting the timer, so checks continue during long scrolls. When the scroll view returns to <code>Idle</code>, it cancels the pending timer and checks immediately.</p>
+
+<p>Newly prepared, recycled, or reindexed cards can still have their previous row bounds until layout finishes. A one-time <code>LayoutUpdated</code> handler checks those cards after arrangement. Repeater size and theme changes request a full check after layout because they can move every row. Unrelated layout passes no longer scan the grid. Unloading the repeater or switching to a theme without shadows cancels pending work.</p>
 
 <hr>
 

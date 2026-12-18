@@ -71,7 +71,7 @@ public sealed partial class SelectionPage : Page
             // The grid also shows the empty selection message.
             hasVisibleContent: () => true,
             prepareSwap: _narrowingTransition.Cancel);
-        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater);
+        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater, ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) =>
         {

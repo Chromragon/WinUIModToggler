@@ -59,7 +59,7 @@ public sealed partial class PresetsPage : Page
         _contentTransition = new ModGridContentTransition(
             ModsScrollView, _cardExits, transitionProvider,
             () => ViewModel.HasMods || ViewModel.HasMissingMods || ViewModel.ShowEmptyModsMessage || ViewModel.HasNoPresets);
-        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater);
+        _shadowVisibility = new ModGridShadowVisibility(ModsRepeater, ModsScrollView);
         ModsRepeater.ItemTransitionProvider = transitionProvider;
         ModsRepeater.EffectiveViewportChanged += (_, args) =>
         {
