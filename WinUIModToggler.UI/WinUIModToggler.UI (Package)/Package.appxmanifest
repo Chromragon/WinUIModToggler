@@ -10,7 +10,7 @@
   <Identity
     Name="Chromragon.ModToggler"
     Publisher="CN=2C27CDAD-2124-4C98-B2DC-E016210B0B52"
-    Version="1.0.3.0" />
+    Version="1.0.4.0" />
 
   <mp:PhoneIdentity PhoneProductId="17d27af6-2c07-49f1-a159-41bcbfc53bdc" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
