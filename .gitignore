@@ -58,6 +58,12 @@ BundleArtifacts/
 *.msix
 *.msixbundle
 *.appinstaller
+*.pfx
+*.cer
+*.snk
+
+# Migration reports
+UpgradeLog*.htm
 
 # Windows
 Thumbs.db
